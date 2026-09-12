@@ -1,0 +1,118 @@
+import { randomUUID } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { Material, MaterialSource, StudyItem, StudyKind, SubjectId } from "@tilearn/shared";
+
+// Materials live on disk, one folder each:
+//   <dataDir>/materials/<id>/material.json    what it is
+//   <dataDir>/materials/<id>/source.<ext>     the upload or pasted text
+//   <dataDir>/materials/<id>/<kind>.json      a generated summary, quiz, ...
+// Plain files keep the first version free of a database to install. Everything
+// that touches the disk goes through this class, so swapping in one later
+// changes this file and nothing else.
+
+// Ids come back from the browser in URLs. Accepting only the UUIDs we issue
+// means an id like "../../somewhere" can never reach path.join.
+const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export interface SavedSource {
+  material: Material;
+  file?: Buffer;
+  text?: string;
+}
+
+export class MaterialStore {
+  constructor(private readonly dataDir: string) {}
+
+  private dir(id: string): string {
+    if (!ID_PATTERN.test(id)) throw new Error("Not a material id");
+    return path.join(this.dataDir, "materials", id);
+  }
+
+  async list(subject?: SubjectId): Promise<Material[]> {
+    const root = path.join(this.dataDir, "materials");
+    const ids = await fs.readdir(root).catch(() => [] as string[]);
+    const materials = await Promise.all(ids.filter((id) => ID_PATTERN.test(id)).map((id) => this.get(id)));
+    return materials
+      .filter((m): m is Material => m !== null && (!subject || m.subject === subject))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async get(id: string): Promise<Material | null> {
+    if (!ID_PATTERN.test(id)) return null;
+    return readJson<Material>(path.join(this.dir(id), "material.json"));
+  }
+
+  async create(input: {
+    subject: SubjectId;
+    title: string;
+    source: MaterialSource;
+    file?: { bytes: Buffer; extension: string };
+    text?: string;
+  }): Promise<Material> {
+    const material: Material = {
+      id: randomUUID(),
+      subject: input.subject,
+      title: input.title,
+      source: input.source,
+      createdAt: new Date().toISOString(),
+      study: {},
+    };
+    const dir = this.dir(material.id);
+    await fs.mkdir(dir, { recursive: true });
+    if (input.file) await fs.writeFile(path.join(dir, `source${input.file.extension}`), input.file.bytes);
+    if (input.text !== undefined) await fs.writeFile(path.join(dir, "source.txt"), input.text, "utf8");
+    await writeJson(path.join(dir, "material.json"), material);
+    return material;
+  }
+
+  async readSource(id: string): Promise<SavedSource | null> {
+    const material = await this.get(id);
+    if (!material) return null;
+    const dir = this.dir(id);
+    if (material.source.kind === "topic") return { material };
+    const names = await fs.readdir(dir);
+    const sourceName = names.find((n) => n.startsWith("source."));
+    if (!sourceName) return null;
+    const bytes = await fs.readFile(path.join(dir, sourceName));
+    return material.source.kind === "text" ? { material, text: bytes.toString("utf8") } : { material, file: bytes };
+  }
+
+  async getStudy(id: string, kind: StudyKind): Promise<StudyItem | null> {
+    if (!ID_PATTERN.test(id)) return null;
+    return readJson<StudyItem>(path.join(this.dir(id), `${kind}.json`));
+  }
+
+  async saveStudy(id: string, item: StudyItem): Promise<Material> {
+    const material = await this.get(id);
+    if (!material) throw new Error("Material not found");
+    const dir = this.dir(id);
+    await writeJson(path.join(dir, `${item.kind}.json`), item);
+    const updated: Material = { ...material, study: { ...material.study, [item.kind]: item.generatedAt } };
+    await writeJson(path.join(dir, "material.json"), updated);
+    return updated;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    if (!(await this.get(id))) return false;
+    await fs.rm(this.dir(id), { recursive: true, force: true });
+    return true;
+  }
+}
+
+async function readJson<T>(file: string): Promise<T | null> {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8")) as T;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+// Write to a temporary file and rename it over the old one, so a crash halfway
+// through leaves the previous version rather than half a JSON file.
+async function writeJson(file: string, value: unknown): Promise<void> {
+  const temp = `${file}.${randomUUID()}.tmp`;
+  await fs.writeFile(temp, JSON.stringify(value, null, 2), "utf8");
+  await fs.rename(temp, file);
+}

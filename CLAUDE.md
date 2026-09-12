@@ -1,0 +1,52 @@
+# TiLearn
+
+A study and revision app for students: maths, physics and chemistry to start.
+Students add material (a file, pasted notes, or a topic) and TiLearn makes a
+summary, an overview, a quiz and a mock exam from it. See README.md for the
+layout.
+
+This is not part of the TT House apps. None of their rules or business facts
+apply here.
+
+## Commands
+
+```bash
+npm run dev          # client :5173 + server :3001
+npm run typecheck
+npm test
+npm run build
+npm run seed:demo    # demo material, no API key needed
+```
+
+Run the typecheck and the tests before calling a change finished.
+
+## Rules
+
+**The Claude API key stays on the server.** It lives in `server/.env`, which is
+never committed. Nothing Claude-related goes in the client, and never put a
+secret behind a `VITE_` name: those are compiled into the public bundle.
+
+**Stage files by path, never `git add -A`.**
+
+**A change to what Claude returns starts in `shared/src/study.ts`.** Those Zod
+schemas are the structured-output formats sent to Claude and also the types the
+client renders. Keep them free of `.int()`, `.min()`, `.max()` and `.optional()`:
+the API accepts only part of JSON Schema. Enforce such limits in
+`shared/src/checks.ts` instead.
+
+**Generated text is Markdown with KaTeX.** Render it through
+`client/src/components/Rich.tsx`, never with `dangerouslySetInnerHTML`: it comes
+from uploads students control. Chemistry uses mhchem (`\ce{}`), which only works
+while there is one copy of `katex` installed (`npm ls katex`).
+
+**Every generation costs money.** Save what is generated. Never regenerate
+without the student asking.
+
+**Correctness matters more than anything else here.** A student revising from a
+wrong formula learns the mistake. Hand-written sample content (like the demo
+seed) gets checked by hand.
+
+## Tone
+
+TiLearn talks to the student in the second person ("Your materials"). Say what
+will happen or what to do next, not what went wrong in the abstract.
