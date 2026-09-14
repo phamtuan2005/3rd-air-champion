@@ -2,35 +2,41 @@ import {
   ACCEPTED_EXTENSIONS,
   MAX_PASTED_CHARACTERS,
   MAX_UPLOAD_BYTES,
-  SUBJECTS,
+  subjectText,
   type SubjectId,
 } from "@tilearn/shared";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useLanguage } from "../i18n";
 import { formatBytes } from "../labels";
 
 type Mode = "file" | "text" | "topic";
 
 export function AddMaterial({ subject }: { subject: SubjectId }) {
+  const { language, t } = useLanguage();
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("file");
   const [file, setFile] = useState<File | null>(null);
+  const [tooBig, setTooBig] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const size = (bytes: number) => formatBytes(bytes, t.locale);
 
   // Checked here as well as on the server, so a student learns a file is too
-  // big before waiting for all 30 MB of it to upload.
+  // big before waiting for all 30 MB of it to upload. The size is kept rather
+  // than the sentence, so the message follows a switch of language.
   function pickFile(picked: File | null) {
     setError(null);
     if (picked && picked.size > MAX_UPLOAD_BYTES) {
-      setError(`That file is ${formatBytes(picked.size)}. Files up to ${formatBytes(MAX_UPLOAD_BYTES)} can be uploaded, so split it into chapters.`);
+      setTooBig(picked.size);
       setFile(null);
       return;
     }
+    setTooBig(null);
     setFile(picked);
   }
 
@@ -58,16 +64,16 @@ export function AddMaterial({ subject }: { subject: SubjectId }) {
     }
   }
 
+  const modes: [Mode, string][] = [
+    ["file", t.add.file],
+    ["text", t.add.text],
+    ["topic", t.add.topic],
+  ];
+
   return (
     <form className="card add-material" onSubmit={submit}>
-      <div className="segmented" role="tablist" aria-label="How to add material">
-        {(
-          [
-            ["file", "Upload a file"],
-            ["text", "Paste notes"],
-            ["topic", "Learn a topic"],
-          ] as const
-        ).map(([value, label]) => (
+      <div className="segmented" role="tablist" aria-label={t.add.ways}>
+        {modes.map(([value, label]) => (
           <button
             key={value}
             type="button"
@@ -92,48 +98,41 @@ export function AddMaterial({ subject }: { subject: SubjectId }) {
             <span className="dropzone-text">
               {file ? (
                 <>
-                  <strong>{file.name}</strong> · {formatBytes(file.size)}
+                  <strong>{file.name}</strong> · {size(file.size)}
                 </>
               ) : (
                 <>
-                  <strong>Choose a file</strong> — PDF, photo or text, up to {formatBytes(MAX_UPLOAD_BYTES)}
+                  <strong>{t.add.chooseFile}</strong> — {t.add.fileKinds(size(MAX_UPLOAD_BYTES))}
                 </>
               )}
             </span>
           </label>
-          <p className="muted small">Word or PowerPoint files? Save them as PDF first and upload that.</p>
-          <TitleField value={title} onChange={setTitle} placeholder={file?.name.replace(/\.[^.]+$/, "") ?? "e.g. Worksheet 4: Kinematics"} />
+          <p className="muted small">{t.add.officeFiles}</p>
+          {tooBig !== null && <p className="notice notice-error">{t.add.fileTooBig(size(tooBig), size(MAX_UPLOAD_BYTES))}</p>}
+          <TitleField
+            label={t.add.titleOptional}
+            value={title}
+            onChange={setTitle}
+            placeholder={file?.name.replace(/\.[^.]+$/, "") ?? t.add.fileTitleExample}
+          />
         </>
       )}
 
       {mode === "text" && (
         <>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={8}
-            placeholder="Paste lecture notes, a textbook section or your own summary."
-          />
-          {text.length > MAX_PASTED_CHARACTERS && (
-            <p className="notice notice-error">That is more than one material can hold. Split it into chapters.</p>
-          )}
-          <TitleField value={title} onChange={setTitle} placeholder="Taken from the first line if left empty" />
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder={t.add.pastePlaceholder} />
+          {text.length > MAX_PASTED_CHARACTERS && <p className="notice notice-error">{t.add.tooMuchText}</p>}
+          <TitleField label={t.add.titleOptional} value={title} onChange={setTitle} placeholder={t.add.textTitlePlaceholder} />
         </>
       )}
 
       {mode === "topic" && (
         <>
-          <input
-            type="text"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="What do you want to learn?"
-            maxLength={500}
-          />
+          <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={t.add.topicPlaceholder} maxLength={500} />
           <div className="chips">
-            {SUBJECTS[subject].exampleTopics.map((t) => (
-              <button key={t} type="button" className="chip" onClick={() => setTopic(t)}>
-                {t}
+            {subjectText(subject, language).exampleTopics.map((example) => (
+              <button key={example} type="button" className="chip" onClick={() => setTopic(example)}>
+                {example}
               </button>
             ))}
           </div>
@@ -144,17 +143,27 @@ export function AddMaterial({ subject }: { subject: SubjectId }) {
 
       <div className="actions">
         <button type="submit" className="button" disabled={!ready || busy}>
-          {busy ? "Adding…" : "Add and start revising"}
+          {busy ? t.add.adding : t.add.submit}
         </button>
       </div>
     </form>
   );
 }
 
-function TitleField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+function TitleField({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+}) {
   return (
     <label className="field">
-      <span>Title (optional)</span>
+      <span>{label}</span>
       <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={200} />
     </label>
   );

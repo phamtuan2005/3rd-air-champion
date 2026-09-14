@@ -1,9 +1,10 @@
-import { SUBJECTS, STUDY_KINDS, isSubjectId, type Material, type SubjectId } from "@tilearn/shared";
+import { STUDY_KINDS, isSubjectId, subjectText, type Material, type SubjectId } from "@tilearn/shared";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { AddMaterial } from "../components/AddMaterial";
-import { KIND_LABELS, describeSource } from "../labels";
+import { useLanguage } from "../i18n";
+import { FORMULA_TOPIC_COUNTS, describeSource } from "../labels";
 
 export function SubjectPage() {
   const { subject } = useParams();
@@ -12,7 +13,8 @@ export function SubjectPage() {
 }
 
 function SubjectMaterials({ subject }: { subject: SubjectId }) {
-  const info = SUBJECTS[subject];
+  const { language, t, date } = useLanguage();
+  const info = subjectText(subject, language);
   const [materials, setMaterials] = useState<Material[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +23,7 @@ function SubjectMaterials({ subject }: { subject: SubjectId }) {
   }, [subject]);
 
   async function remove(material: Material) {
-    if (!confirm(`Delete "${material.title}" and everything made from it?`)) return;
+    if (!confirm(t.subject.confirmDelete(material.title))) return;
     try {
       await api.deleteMaterial(material.id);
       setMaterials((current) => current?.filter((m) => m.id !== material.id) ?? null);
@@ -33,36 +35,41 @@ function SubjectMaterials({ subject }: { subject: SubjectId }) {
   return (
     <div className={`subject-${subject}`}>
       <nav className="crumbs">
-        <Link to="/">Subjects</Link> / {info.name}
+        <Link to="/">{t.subjects}</Link> / {info.name}
       </nav>
       <h1 className="subject-heading">{info.name}</h1>
       <p className="lede">{info.tagline}</p>
 
+      <Link to={`/${subject}/formulas`} className="card sheet-link">
+        <span className="sheet-link-title">{t.subject.sheetLinkTitle(info.name)}</span>
+        <span className="muted small">{t.subject.sheetLinkText(FORMULA_TOPIC_COUNTS[subject])}</span>
+      </Link>
+
       <AddMaterial subject={subject} />
 
       <section>
-        <h2>Your materials</h2>
+        <h2>{t.subject.yourMaterials}</h2>
         {error && <p className="notice notice-error">{error}</p>}
-        {materials === null && !error && <p className="muted">Loading…</p>}
-        {materials?.length === 0 && <p className="muted">What you add above appears here, ready to revise from.</p>}
+        {materials === null && !error && <p className="muted">{t.loading}</p>}
+        {materials?.length === 0 && <p className="muted">{t.subject.noMaterials}</p>}
         <ul className="material-list">
           {materials?.map((m) => (
             <li key={m.id} className="material-row">
               <Link to={`/${subject}/${m.id}`} className="material-link">
                 <span className="material-title">{m.title}</span>
                 <span className="muted small">
-                  {describeSource(m.source)} · added {new Date(m.createdAt).toLocaleDateString()}
+                  {describeSource(m.source, t)} · {t.subject.added(date(m.createdAt))}
                 </span>
                 <span className="made">
                   {STUDY_KINDS.filter((k) => m.study[k]).map((k) => (
                     <span key={k} className="pill">
-                      {KIND_LABELS[k]}
+                      {t.kinds[k]}
                     </span>
                   ))}
                 </span>
               </Link>
-              <button className="button-quiet" onClick={() => remove(m)} aria-label={`Delete ${m.title}`}>
-                Delete
+              <button className="button-quiet" onClick={() => remove(m)} aria-label={t.subject.deleteNamed(m.title)}>
+                {t.subject.delete}
               </button>
             </li>
           ))}

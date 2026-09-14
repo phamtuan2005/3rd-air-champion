@@ -1,23 +1,42 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "katex/dist/katex.min.css";
 import "./styles.css";
 import { Layout } from "./Layout";
+import { LanguageProvider, useLanguage } from "./i18n";
 import { Home } from "./pages/Home";
 import { MaterialPage } from "./pages/MaterialPage";
 import { SubjectPage } from "./pages/SubjectPage";
 
+// Loaded on first visit: the three formula sheets are only needed on this page.
+const FormulaSheetPage = lazy(() => import("./pages/FormulaSheetPage"));
+
+function SheetLoading() {
+  const { t } = useLanguage();
+  return <p className="muted">{t.sheet.loading}</p>;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<Home />} />
-          <Route path=":subject" element={<SubjectPage />} />
-          <Route path=":subject/:id/:kind?" element={<MaterialPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <LanguageProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Home />} />
+            <Route path=":subject" element={<SubjectPage />} />
+            <Route
+              path=":subject/formulas"
+              element={
+                <Suspense fallback={<SheetLoading />}>
+                  <FormulaSheetPage />
+                </Suspense>
+              }
+            />
+            <Route path=":subject/:id/:kind?" element={<MaterialPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </LanguageProvider>
   </StrictMode>,
 );

@@ -1,7 +1,9 @@
 import type { Summary } from "@tilearn/shared";
 import { Formula, Rich } from "../components/Rich";
+import { useLanguage } from "../i18n";
 
 export function SummaryView({ content }: { content: Summary }) {
+  const { t } = useLanguage();
   return (
     <article className="study">
       <h2>{content.title}</h2>
@@ -11,7 +13,7 @@ export function SummaryView({ content }: { content: Summary }) {
 
       {content.key_formulas.length > 0 && (
         <section>
-          <h3>Key formulas</h3>
+          <h3>{t.summary.keyFormulas}</h3>
           <div className="formula-grid">
             {content.key_formulas.map((f, i) => (
               <div key={i} className="card formula">
@@ -28,13 +30,13 @@ export function SummaryView({ content }: { content: Summary }) {
 
       {content.key_terms.length > 0 && (
         <section>
-          <h3>Key terms</h3>
+          <h3>{t.summary.keyTerms}</h3>
           <dl className="terms">
-            {content.key_terms.map((t, i) => (
+            {content.key_terms.map((term, i) => (
               <div key={i}>
-                <dt>{t.term}</dt>
+                <dt>{term.term}</dt>
                 <dd>
-                  <Rich>{t.definition}</Rich>
+                  <Rich>{term.definition}</Rich>
                 </dd>
               </div>
             ))}
@@ -44,7 +46,7 @@ export function SummaryView({ content }: { content: Summary }) {
 
       {content.common_mistakes.length > 0 && (
         <section className="card mistakes">
-          <h3>Mistakes to avoid</h3>
+          <h3>{t.summary.mistakes}</h3>
           <ul>
             {content.common_mistakes.map((m, i) => (
               <li key={i}>

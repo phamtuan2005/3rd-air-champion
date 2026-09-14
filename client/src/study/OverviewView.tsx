@@ -1,9 +1,9 @@
 import type { Overview } from "@tilearn/shared";
 import { Rich } from "../components/Rich";
-
-const WEIGHT_LABELS = { low: "Comes up rarely", medium: "Comes up often", high: "Exam favourite" } as const;
+import { useLanguage } from "../i18n";
 
 export function OverviewView({ content }: { content: Overview }) {
+  const { t } = useLanguage();
   return (
     <article className="study">
       <h2>{content.title}</h2>
@@ -13,7 +13,7 @@ export function OverviewView({ content }: { content: Overview }) {
 
       {content.prerequisites.length > 0 && (
         <section>
-          <h3>Know these first</h3>
+          <h3>{t.overview.knowFirst}</h3>
           <div className="chips">
             {content.prerequisites.map((p, i) => (
               <span key={i} className="pill">
@@ -25,17 +25,17 @@ export function OverviewView({ content }: { content: Overview }) {
       )}
 
       <section>
-        <h3>Topics</h3>
+        <h3>{t.overview.topics}</h3>
         <div className="topic-grid">
-          {content.topics.map((t, i) => (
+          {content.topics.map((topic, i) => (
             <div key={i} className="card topic">
               <div className="topic-head">
-                <h4>{t.name}</h4>
-                <span className={`weight weight-${t.exam_weight}`}>{WEIGHT_LABELS[t.exam_weight]}</span>
+                <h4>{topic.name}</h4>
+                <span className={`weight weight-${topic.exam_weight}`}>{t.overview.weight[topic.exam_weight]}</span>
               </div>
-              <Rich>{t.description}</Rich>
+              <Rich>{topic.description}</Rich>
               <ul>
-                {t.key_points.map((p, j) => (
+                {topic.key_points.map((p, j) => (
                   <li key={j}>
                     <Rich inline>{p}</Rich>
                   </li>
@@ -48,7 +48,7 @@ export function OverviewView({ content }: { content: Overview }) {
 
       {content.connections.length > 0 && (
         <section>
-          <h3>How it connects</h3>
+          <h3>{t.overview.connections}</h3>
           <ul>
             {content.connections.map((c, i) => (
               <li key={i}>
@@ -61,7 +61,7 @@ export function OverviewView({ content }: { content: Overview }) {
 
       {content.revision_order.length > 0 && (
         <section>
-          <h3>Revise in this order</h3>
+          <h3>{t.overview.order}</h3>
           <ol className="steps">
             {content.revision_order.map((s, i) => (
               <li key={i}>

@@ -1,8 +1,8 @@
 import {
-  SUBJECTS,
   STUDY_KINDS,
   isStudyKind,
   isSubjectId,
+  subjectText,
   type Material,
   type StudyItem,
   type StudyKind,
@@ -12,7 +12,8 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { StudyOptionsForm } from "../components/StudyOptionsForm";
-import { KIND_BLURBS, KIND_LABELS, describeSource } from "../labels";
+import { useLanguage } from "../i18n";
+import { describeSource } from "../labels";
 import { ExamView } from "../study/ExamView";
 import { OverviewView } from "../study/OverviewView";
 import { QuizView } from "../study/QuizView";
@@ -28,6 +29,7 @@ export function MaterialPage() {
 }
 
 function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
+  const { language, t, dateTime } = useLanguage();
   const [material, setMaterial] = useState<Material | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
   const [items, setItems] = useState<Partial<Record<StudyKind, Loaded>>>({});
@@ -55,7 +57,9 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
     setMaking((current) => ({ ...current, [target]: true }));
     setErrors((current) => ({ ...current, [target]: undefined }));
     try {
-      const { item, material: updated } = await api.generate(id, target, options);
+      // Always in the language the student has TiLearn in right now, even when
+      // the form was filled in from an item made in the other language.
+      const { item, material: updated } = await api.generate(id, target, { ...options, language });
       setItems((current) => ({ ...current, [target]: item }));
       setMaterial(updated);
       setRemaking(false);
@@ -70,39 +74,39 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
     return (
       <div className="card">
         <p>{missing}</p>
-        <Link to="/">Back to subjects</Link>
+        <Link to="/">{t.material.backToSubjects}</Link>
       </div>
     );
   }
-  if (!material) return <p className="muted">Loading…</p>;
+  if (!material) return <p className="muted">{t.loading}</p>;
 
-  const subject = SUBJECTS[material.subject];
+  const subject = { id: material.subject, ...subjectText(material.subject, language) };
   const item = items[kind];
   const error = errors[kind];
 
   return (
     <div className={`subject-${material.subject}`}>
       <nav className="crumbs">
-        <Link to="/">Subjects</Link> / <Link to={`/${subject.id}`}>{subject.name}</Link>
+        <Link to="/">{t.subjects}</Link> / <Link to={`/${subject.id}`}>{subject.name}</Link>
       </nav>
       <header className="material-header">
         <h1>{material.title}</h1>
         <p className="muted small">
-          {describeSource(material.source)}
+          {describeSource(material.source, t)}
           {material.source.kind === "file" && (
             <>
               {" · "}
-              <a href={api.fileUrl(material.id)}>Download original</a>
+              <a href={api.fileUrl(material.id)}>{t.material.downloadOriginal}</a>
             </>
           )}
         </p>
       </header>
 
-      <nav className="tabs" aria-label="Study material">
+      <nav className="tabs" aria-label={t.material.tabs}>
         {STUDY_KINDS.map((k) => (
           <NavLink key={k} to={`/${subject.id}/${material.id}/${k}`} className={() => (k === kind ? "tab active" : "tab")}>
-            {KIND_LABELS[k]}
-            {making[k] && <span className="dot" aria-label="being made" />}
+            {t.kinds[k]}
+            {making[k] && <span className="dot" aria-label={t.material.beingMade} />}
           </NavLink>
         ))}
       </nav>
@@ -114,36 +118,45 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
           <div className="spinner" aria-hidden />
           <div>
             <p>
-              <strong>Writing your {KIND_LABELS[kind].toLowerCase()}…</strong>
+              <strong>{t.writing[kind]}</strong>
             </p>
-            <p className="muted">
-              This usually takes one to three minutes. You can read another tab meanwhile; it will be here when you come back.
-            </p>
+            <p className="muted">{t.material.writingTakes}</p>
           </div>
         </div>
       ) : item === undefined && !error ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t.loading}</p>
       ) : item === null || item === undefined || remaking ? (
         <div className="card">
-          <h2>{remaking ? `Make a new ${KIND_LABELS[kind].toLowerCase()}` : KIND_LABELS[kind]}</h2>
-          <p>{KIND_BLURBS[kind]}</p>
+          <h2>{remaking ? t.makeNewTitle[kind] : t.kinds[kind]}</h2>
+          <p>{t.blurbs[kind]}</p>
           <StudyOptionsForm
             kind={kind}
             initial={item?.options}
             onSubmit={(options) => make(kind, options)}
             onCancel={remaking ? () => setRemaking(false) : undefined}
-            submitLabel={remaking ? "Replace it" : `Make my ${KIND_LABELS[kind].toLowerCase()}`}
+            submitLabel={remaking ? t.material.replace : t.make[kind]}
+            cancelLabel={t.material.keepCurrent}
           />
         </div>
       ) : (
         <>
+          {/* Items made before languages existed carry no language; only a known
+              mismatch gets the note. */}
+          {item.options.language && item.options.language !== language && (
+            <p className="notice">
+              {t.material.otherLanguage(t.languageName[item.options.language])}{" "}
+              <button className="link-button" onClick={() => setRemaking(true)}>
+                {t.material.makeNew}
+              </button>
+            </p>
+          )}
           <StudyView item={item} />
           <footer className="study-footer muted small">
-            Made {new Date(item.generatedAt).toLocaleString()} ·{" "}
+            {t.material.made(dateTime(item.generatedAt))} ·{" "}
             <button className="link-button" onClick={() => setRemaking(true)}>
-              Make a new one
+              {t.material.makeNew}
             </button>
-            <span className="disclaimer">Written by AI from your material. Check anything that looks wrong against your notes.</span>
+            <span className="disclaimer">{t.material.disclaimer}</span>
           </footer>
         </>
       )}

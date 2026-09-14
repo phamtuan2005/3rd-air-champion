@@ -1,12 +1,19 @@
+import type { Language } from "./language.js";
+
 export const SUBJECT_IDS = ["maths", "physics", "chemistry"] as const;
 export type SubjectId = (typeof SUBJECT_IDS)[number];
 
-export interface Subject {
-  id: SubjectId;
+export interface SubjectText {
   name: string;
   tagline: string;
   /** Offered when a student wants to learn a topic but has nothing to upload yet. */
   exampleTopics: string[];
+}
+
+export interface Subject extends SubjectText {
+  id: SubjectId;
+  /** The same text in German. English is the default on the object itself. */
+  de: SubjectText;
 }
 
 export const SUBJECTS: Record<SubjectId, Subject> = {
@@ -20,6 +27,16 @@ export const SUBJECTS: Record<SubjectId, Subject> = {
       "Vectors, lines and planes",
       "Binomial distribution",
     ],
+    de: {
+      name: "Mathematik",
+      tagline: "Funktionen, Analysis, Vektoren, Stochastik",
+      exampleTopics: [
+        "Ableitungsregeln und Kurvendiskussion",
+        "Integration durch Substitution",
+        "Vektoren, Geraden und Ebenen",
+        "Binomialverteilung",
+      ],
+    },
   },
   physics: {
     id: "physics",
@@ -31,6 +48,16 @@ export const SUBJECTS: Record<SubjectId, Subject> = {
       "Interference and diffraction",
       "The photoelectric effect",
     ],
+    de: {
+      name: "Physik",
+      tagline: "Mechanik, Felder, Wellen, Quantenphysik",
+      exampleTopics: [
+        "Newtonsche Gesetze und Kräfteplan",
+        "Elektrische Felder und Kondensatoren",
+        "Interferenz und Beugung",
+        "Der Photoeffekt",
+      ],
+    },
   },
   chemistry: {
     id: "chemistry",
@@ -42,8 +69,22 @@ export const SUBJECTS: Record<SubjectId, Subject> = {
       "Acids, bases and pH",
       "Organic reaction mechanisms",
     ],
+    de: {
+      name: "Chemie",
+      tagline: "Reaktionen, Gleichgewichte, organische Chemie",
+      exampleTopics: [
+        "Redoxgleichungen aufstellen",
+        "Chemisches Gleichgewicht und Le Chatelier",
+        "Säuren, Basen und pH-Wert",
+        "Organische Reaktionsmechanismen",
+      ],
+    },
   },
 };
+
+export function subjectText(id: SubjectId, language: Language): SubjectText {
+  return language === "de" ? SUBJECTS[id].de : SUBJECTS[id];
+}
 
 export function isSubjectId(value: unknown): value is SubjectId {
   return typeof value === "string" && (SUBJECT_IDS as readonly string[]).includes(value);

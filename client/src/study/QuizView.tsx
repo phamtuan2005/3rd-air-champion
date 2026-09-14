@@ -1,10 +1,12 @@
 import { scoreQuiz, type Quiz } from "@tilearn/shared";
 import { useState } from "react";
 import { Rich } from "../components/Rich";
+import { useLanguage } from "../i18n";
 
 const LETTERS = "ABCDEFGH";
 
 export function QuizView({ quiz }: { quiz: Quiz }) {
+  const { t } = useLanguage();
   const [answers, setAnswers] = useState<(number | null)[]>(() => quiz.questions.map(() => null));
   const [checked, setChecked] = useState(false);
   const answered = answers.filter((a) => a !== null).length;
@@ -22,7 +24,7 @@ export function QuizView({ quiz }: { quiz: Quiz }) {
   }
 
   if (quiz.questions.length === 0) {
-    return <p className="notice">This quiz came back without usable questions. Make a new one.</p>;
+    return <p className="notice">{t.quiz.empty}</p>;
   }
 
   return (
@@ -34,11 +36,11 @@ export function QuizView({ quiz }: { quiz: Quiz }) {
         {quiz.questions.map((q, qi) => (
           <li key={qi} className="card question">
             <div className="question-head">
-              <span className="question-number">Question {qi + 1}</span>
+              <span className="question-number">{t.quiz.question(qi + 1)}</span>
               <span className="pill">{q.topic}</span>
             </div>
             <Rich>{q.question}</Rich>
-            <div className="options-list" role="radiogroup" aria-label={`Question ${qi + 1} options`}>
+            <div className="options-list" role="radiogroup" aria-label={t.quiz.optionsFor(qi + 1)}>
               {q.options.map((option, oi) => {
                 const chosen = answers[qi] === oi;
                 const state = !checked ? (chosen ? "chosen" : "") : oi === q.correct_option ? "correct" : chosen ? "wrong" : "faded";
@@ -62,10 +64,10 @@ export function QuizView({ quiz }: { quiz: Quiz }) {
               <div className={`explanation ${answers[qi] === q.correct_option ? "is-correct" : "is-wrong"}`}>
                 <strong>
                   {answers[qi] === q.correct_option
-                    ? "Right."
+                    ? t.quiz.right
                     : answers[qi] === null
-                      ? `Skipped. The answer is ${LETTERS[q.correct_option]}.`
-                      : `The answer is ${LETTERS[q.correct_option]}.`}
+                      ? t.quiz.skipped(LETTERS[q.correct_option])
+                      : t.quiz.answerIs(LETTERS[q.correct_option])}
                 </strong>{" "}
                 <Rich>{q.explanation}</Rich>
               </div>
@@ -79,10 +81,10 @@ export function QuizView({ quiz }: { quiz: Quiz }) {
       ) : (
         <div className="actions sticky-actions">
           <span className="muted small">
-            {answered} of {quiz.questions.length} answered
+            {t.quiz.answered(answered, quiz.questions.length)}
           </span>
           <button className="button" onClick={() => setChecked(true)} disabled={answered === 0}>
-            Check my answers
+            {t.quiz.check}
           </button>
         </div>
       )}
@@ -91,9 +93,9 @@ export function QuizView({ quiz }: { quiz: Quiz }) {
 }
 
 function ScoreBanner({ correct, total, onRestart }: { correct: number; total: number; onRestart: () => void }) {
+  const { t } = useLanguage();
   const percent = Math.round((correct / total) * 100);
-  const message =
-    percent === 100 ? "Every one right." : percent >= 70 ? "Solid. Read the explanations for the ones you missed." : "Read the explanations below, then try again.";
+  const message = percent === 100 ? t.quiz.allRight : percent >= 70 ? t.quiz.solid : t.quiz.readAndRetry;
   return (
     <div className="card score">
       <span className="score-number">
@@ -101,7 +103,7 @@ function ScoreBanner({ correct, total, onRestart }: { correct: number; total: nu
       </span>
       <span>{message}</span>
       <button className="button-quiet" onClick={onRestart}>
-        Try again
+        {t.quiz.tryAgain}
       </button>
     </div>
   );

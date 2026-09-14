@@ -14,8 +14,15 @@ material TiLearn can make:
 - **Mock exam**: a timed paper in exam style, with a point-by-point mark scheme
   the student ticks off, and worked solutions.
 
-Claude writes each one in the language of the material, so German worksheets
-get German quizzes. Formulas render with KaTeX, including chemical equations.
+TiLearn works in **English and German**, switched with EN | DE in the top bar.
+The choice is remembered, and a browser set to German starts in German. Claude
+writes study material in the language chosen in the app, whatever language the
+upload is in. Formulas render with KaTeX, including chemical equations.
+
+Each subject also has a **formula sheet**: every formula for school and
+first-year university work, grouped by topic, with what each symbol means and
+the mistakes to watch for. Students can search it, link to a topic, and print
+it. The sheets are written by hand, not generated, so they cost nothing to open.
 
 TiLearn is its own project. It shares a repository with the TT House apps
 (TiMag, TiBook, TiWork) but no code, data or history with them.
@@ -62,6 +69,16 @@ npm run build
   `claude-opus-5` with structured outputs, so the reply always matches the
   schema in `shared/`. Refused requests fall back server-side to the model
   Anthropic recommends.
+- **Formula sheets** live in [shared/src/formulas/](shared/src/formulas/), one
+  file per subject, with the German versions in `de/`.
+  [client/src/formulas.test.ts](client/src/formulas.test.ts) renders every
+  formula in both languages with KaTeX, fails on a typo naming the formula, and
+  fails if a formula has no German translation.
+- **Languages**: every word of the interface is in
+  [client/src/i18n/messages.ts](client/src/i18n/messages.ts); the German half
+  is typed against the English, so a missing string fails the typecheck. The
+  server's messages are in [server/src/messages.ts](server/src/messages.ts) and
+  follow the `x-tilearn-language` header the client sends.
 - **Storage** is plain files under `server/data/`, one folder per material.
   Everything that touches it goes through
   [server/src/store.ts](server/src/store.ts), so moving to a database later means

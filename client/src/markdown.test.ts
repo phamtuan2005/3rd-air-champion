@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { normaliseDisplayMath } from "./markdown";
+import { normaliseDisplayMath, splitSideBySide } from "./markdown";
+
+describe("splitSideBySide", () => {
+  it("puts equations set side by side with \\qquad on their own lines", () => {
+    expect(splitSideBySide(String.raw`v = u + at \qquad s = ut \qquad v^2 = u^2 + 2as`)).toEqual([
+      "v = u + at",
+      "s = ut",
+      "v^2 = u^2 + 2as",
+    ]);
+  });
+
+  it("leaves a \\qquad inside braces, and other commands starting with qquad, where they are", () => {
+    const inBraces = String.raw`\text{a \qquad b} = 1`;
+    expect(splitSideBySide(inBraces)).toEqual([inBraces]);
+    expect(splitSideBySide(String.raw`\{ a \} \qquad b`)).toEqual([String.raw`\{ a \}`, "b"]);
+    expect(splitSideBySide(String.raw`a \quad b`)).toEqual([String.raw`a \quad b`]);
+  });
+});
 
 describe("normaliseDisplayMath", () => {
   it("turns a one-line $$...$$ into a display block, which otherwise renders inline and wraps", () => {

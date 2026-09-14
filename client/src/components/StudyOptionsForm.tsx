@@ -1,11 +1,6 @@
 import { DIFFICULTIES, EXAM_MINUTES, QUIZ_LENGTHS, type StudyKind, type StudyOptions } from "@tilearn/shared";
 import { useState } from "react";
-
-const DIFFICULTY_LABELS: Record<StudyOptions["difficulty"], string> = {
-  foundation: "Getting started",
-  standard: "Exam level",
-  advanced: "Stretch me",
-};
+import { useLanguage } from "../i18n";
 
 export function StudyOptionsForm({
   kind,
@@ -13,15 +8,18 @@ export function StudyOptionsForm({
   onSubmit,
   onCancel,
   submitLabel,
+  cancelLabel,
 }: {
   kind: StudyKind;
   initial?: StudyOptions;
   onSubmit: (options: StudyOptions) => void;
   onCancel?: () => void;
   submitLabel: string;
+  cancelLabel: string;
 }) {
+  const { language, t } = useLanguage();
   const [options, setOptions] = useState<StudyOptions>(
-    initial ?? { difficulty: "standard", questionCount: 10, examMinutes: 60 },
+    initial ?? { difficulty: "standard", questionCount: 10, examMinutes: 60, language },
   );
   const set = <K extends keyof StudyOptions>(key: K, value: StudyOptions[K]) => setOptions((o) => ({ ...o, [key]: value }));
   const asksDifficulty = kind === "quiz" || kind === "exam";
@@ -30,16 +28,16 @@ export function StudyOptionsForm({
     <div className="options">
       {asksDifficulty && (
         <Choice
-          label="Level"
+          label={t.options.level}
           values={DIFFICULTIES}
           value={options.difficulty}
-          format={(d) => DIFFICULTY_LABELS[d]}
+          format={(d) => t.options.difficulty[d]}
           onChange={(d) => set("difficulty", d)}
         />
       )}
       {kind === "quiz" && (
         <Choice
-          label="Questions"
+          label={t.options.questions}
           values={QUIZ_LENGTHS}
           value={options.questionCount}
           format={String}
@@ -48,10 +46,10 @@ export function StudyOptionsForm({
       )}
       {kind === "exam" && (
         <Choice
-          label="Length"
+          label={t.options.length}
           values={EXAM_MINUTES}
           value={options.examMinutes}
-          format={(m) => `${m} min`}
+          format={t.options.minutes}
           onChange={(m) => set("examMinutes", m)}
         />
       )}
@@ -61,7 +59,7 @@ export function StudyOptionsForm({
         </button>
         {onCancel && (
           <button className="button-quiet" onClick={onCancel}>
-            Keep the current one
+            {cancelLabel}
           </button>
         )}
       </div>

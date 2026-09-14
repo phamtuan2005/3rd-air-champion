@@ -106,7 +106,7 @@ describe("study material", () => {
     const made = await request(app).post(`/api/materials/${id}/study/quiz`).send({ questionCount: 5, difficulty: "advanced" });
     expect(made.status).toBe(201);
     expect(made.body.material.study.quiz).toBeTruthy();
-    expect(generator.calls[0].options).toEqual({ questionCount: 5, difficulty: "advanced", examMinutes: 60 });
+    expect(generator.calls[0].options).toEqual({ questionCount: 5, difficulty: "advanced", examMinutes: 60, language: "en" });
 
     const read = await request(app).get(`/api/materials/${id}/study/quiz`);
     expect(read.status).toBe(200);
@@ -123,11 +123,42 @@ describe("study material", () => {
 
   it("passes a generation failure to the student with its own message", async () => {
     const id = await addTopic();
-    generator.failWith = new GenerationError("Split it into chapters.", 422);
+    generator.failWith = new GenerationError("tooLong", 422);
     const res = await request(app).post(`/api/materials/${id}/study/exam`).send({});
     expect(res.status).toBe(422);
-    expect(res.body.error).toBe("Split it into chapters.");
+    expect(res.body.error).toMatch(/Split it into chapters/);
     expect((await store.get(id))?.study.exam).toBeUndefined();
+  });
+
+  it("asks for material in the language the student has TiLearn in", async () => {
+    const id = await addTopic();
+    await request(app).post(`/api/materials/${id}/study/summary`).send({ language: "de" });
+    expect(generator.calls[0].options).toMatchObject({ language: "de" });
+    expect((await request(app).post(`/api/materials/${id}/study/summary`).send({ language: "fr" })).status).toBe(400);
+  });
+});
+
+describe("language", () => {
+  it("answers in German when the client asks for German, and in English otherwise", async () => {
+    const german = await request(app).post("/api/materials").set("x-tilearn-language", "de").send({ subject: "biology", topic: "Zellen" });
+    expect(german.body.error).toBe("Wähle Mathematik, Physik oder Chemie.");
+
+    const english = await request(app).post("/api/materials").send({ subject: "biology", topic: "cells" });
+    expect(english.body.error).toBe("Choose maths, physics or chemistry.");
+
+    const unknown = await request(app).post("/api/materials").set("x-tilearn-language", "fr").send({ subject: "biology" });
+    expect(unknown.body.error).toBe("Choose maths, physics or chemistry.");
+  });
+
+  it("words a generation failure in the student's language", async () => {
+    const res = await request(app).post("/api/materials").send({ subject: "maths", topic: "Grenzwerte" });
+    generator.failWith = new GenerationError("notConnected", 503);
+    const failed = await request(app)
+      .post(`/api/materials/${res.body.material.id}/study/quiz`)
+      .set("x-tilearn-language", "de")
+      .send({ language: "de" });
+    expect(failed.status).toBe(503);
+    expect(failed.body.error).toMatch(/noch nicht mit Claude verbunden/);
   });
 });
 

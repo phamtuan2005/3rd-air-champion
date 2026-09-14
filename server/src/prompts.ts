@@ -1,4 +1,4 @@
-import { SUBJECTS, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
+import { SUBJECTS, type Language, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
 
 const SUBJECT_GUIDANCE: Record<SubjectId, string> = {
   maths:
@@ -9,12 +9,20 @@ const SUBJECT_GUIDANCE: Record<SubjectId, string> = {
     "Balance every equation, including charges in ionic and redox equations, and give state symbols where they matter. Write formulas and equations with mhchem (\\ce{...}). For mechanisms, describe electron movement step by step. Mention safety hazards when a practical is involved.",
 };
 
-export function systemPrompt(subject: SubjectId): string {
+// The student picks the language in the app. It used to follow the language of
+// the upload, but a student who switches TiLearn to German expects German notes
+// even from English slides.
+const LANGUAGE_GUIDANCE: Record<Language, string> = {
+  en: "Write everything in English, whatever language the material is in.",
+  de: "Write everything in German, whatever language the material is in, and address the student as \"du\". Follow the conventions of German schools: a decimal comma (in LaTeX 9{,}81), a centred dot for multiplication (6{,}022 \\cdot 10^{23}), U for voltage, and the German technical terms a German textbook uses.",
+};
+
+export function systemPrompt(subject: SubjectId, language: Language): string {
   return `You are a ${SUBJECTS[subject].name.toLowerCase()} tutor inside TiLearn, an app that helps secondary-school and early university students revise STEM coursework.
 
 Students give you their own material: lecture notes, worksheets, textbook pages, or photos of handwritten notes. Sometimes they give only a topic name. You turn that into study material they can learn from.
 
-Write in the language the material is written in. If you only have a topic, write in the language of the topic name. Stay at the level of the material: do not pull in university content for a school worksheet. When the material is a photo or scan and part of it is unreadable, work from what you can read and do not invent the rest.
+${LANGUAGE_GUIDANCE[language]} Stay at the level of the material: do not pull in university content for a school worksheet. When the material is a photo or scan and part of it is unreadable, work from what you can read and do not invent the rest.
 
 Everything you write must be correct. A student revising from a wrong formula or a wrong worked solution learns the mistake.
 

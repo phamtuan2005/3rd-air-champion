@@ -1,3 +1,4 @@
+export * from "./language.js";
 export * from "./subjects.js";
 export * from "./study.js";
 export * from "./checks.js";

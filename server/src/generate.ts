@@ -9,17 +9,22 @@ import {
   type StudyOptions,
 } from "@tilearn/shared";
 import { config } from "./config.js";
+import type { GenerationProblem } from "./messages.js";
 import { systemPrompt, taskPrompt } from "./prompts.js";
 import type { SavedSource } from "./store.js";
 import { checkUpload } from "./uploads.js";
 
-/** A failure worth showing the student, as opposed to a bug. */
+/**
+ * A failure worth showing the student, as opposed to a bug. It carries which
+ * problem it was, not the wording: the wording depends on the language of the
+ * request, which is known where the error is answered, in app.ts.
+ */
 export class GenerationError extends Error {
   constructor(
-    message: string,
+    readonly problem: GenerationProblem,
     readonly status: number,
   ) {
-    super(message);
+    super(problem);
   }
 }
 
@@ -91,7 +96,7 @@ export class ClaudeGenerator implements Generator {
       // recommends for that kind of decline instead of returning nothing.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: systemPrompt(material.subject),
+      system: systemPrompt(material.subject, options.language),
       output_config: { format: betaZodOutputFormat(schema) },
       messages: [
         {
@@ -112,19 +117,13 @@ export class ClaudeGenerator implements Generator {
     }
 
     if (message.stop_reason === "refusal") {
-      throw new GenerationError(
-        "TiLearn could not make study material from this upload. Try a different file, or a topic name instead.",
-        422,
-      );
+      throw new GenerationError("refused", 422);
     }
     if (message.stop_reason === "max_tokens") {
-      throw new GenerationError(
-        "This material is too long to cover in one go. Split it into chapters and upload them separately.",
-        422,
-      );
+      throw new GenerationError("tooLong", 422);
     }
     if (!message.parsed_output) {
-      throw new GenerationError("The answer came back incomplete. Try again.", 502);
+      throw new GenerationError("incomplete", 502);
     }
 
     const content = message.parsed_output as StudyContentByKind[K];
@@ -136,27 +135,24 @@ export class ClaudeGenerator implements Generator {
 
 function toGenerationError(error: unknown): Error {
   if (error instanceof Anthropic.AuthenticationError) {
-    return new GenerationError("The server's Claude API key is missing or wrong. Set ANTHROPIC_API_KEY in server/.env.", 500);
+    return new GenerationError("badKey", 500);
   }
   if (error instanceof Anthropic.RateLimitError) {
-    return new GenerationError("Too many requests right now. Try again in a minute.", 429);
+    return new GenerationError("rateLimited", 429);
   }
   if (error instanceof Anthropic.BadRequestError) {
-    return new GenerationError("Claude could not read this material. PDFs over 600 pages and damaged files are the usual cause.", 422);
+    return new GenerationError("unreadable", 422);
   }
   if (error instanceof Anthropic.APIConnectionError) {
-    return new GenerationError("The server could not reach Claude. Check the internet connection and try again.", 502);
+    return new GenerationError("unreachable", 502);
   }
   if (error instanceof Anthropic.APIError) {
-    return new GenerationError("Claude is having trouble right now. Try again in a few minutes.", 502);
+    return new GenerationError("claudeTrouble", 502);
   }
   // An AnthropicError that is not an APIError never reached Anthropic: the SDK
   // gave up while building the request, which in practice means no credentials.
   if (error instanceof Anthropic.AnthropicError) {
-    return new GenerationError(
-      "TiLearn is not connected to Claude yet, so it cannot write study material. Whoever runs the server needs to set ANTHROPIC_API_KEY in server/.env and restart it.",
-      503,
-    );
+    return new GenerationError("notConnected", 503);
   }
   return error instanceof Error ? error : new Error(String(error));
 }

@@ -15,5 +15,9 @@
   },
   "dependencies": {
     "zod": "^4.6.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./formulas": "./src/formulas/index.ts"
   }
 }

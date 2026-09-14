@@ -10,6 +10,7 @@ import {
 } from "@tilearn/shared";
 import { config } from "./config.js";
 import { GenerationError, type Generator } from "./generate.js";
+import { messagesFor } from "./messages.js";
 import type { MaterialStore } from "./store.js";
 import { checkUpload } from "./uploads.js";
 
@@ -38,7 +39,7 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   app.post("/api/materials", upload.single("file"), async (req, res) => {
     const subject = req.body.subject;
     if (!isSubjectId(subject)) {
-      res.status(400).json({ error: "Choose maths, physics or chemistry." });
+      res.status(400).json({ error: messagesFor(req).chooseSubject });
       return;
     }
     const text = typeof req.body.text === "string" ? req.body.text.trim() : "";
@@ -49,7 +50,7 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
       const fileName = req.file.originalname;
       const checked = checkUpload(fileName, req.file.buffer);
       if (!checked) {
-        res.status(415).json({ error: `TiLearn reads ${ACCEPTED_EXTENSIONS.join(", ")} files. Export other formats to PDF first.` });
+        res.status(415).json({ error: messagesFor(req).unsupportedFile(ACCEPTED_EXTENSIONS.join(", ")) });
         return;
       }
       const source: MaterialSource = { kind: "file", fileName, mediaType: checked.mediaType, bytes: req.file.size };
@@ -61,7 +62,7 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
 
     if (text) {
       if (text.length > config.maxPastedCharacters) {
-        res.status(413).json({ error: "That is more text than one material can hold. Split it into chapters." });
+        res.status(413).json({ error: messagesFor(req).tooMuchText });
         return;
       }
       const title = givenTitle || text.split("\n")[0].slice(0, 80);
@@ -76,13 +77,13 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
       return;
     }
 
-    res.status(400).json({ error: "Add a file, paste some notes, or name a topic." });
+    res.status(400).json({ error: messagesFor(req).nothingToLearnFrom });
   });
 
   app.get("/api/materials/:id", async (req, res) => {
     const material = await store.get(req.params.id);
     if (!material) {
-      res.status(404).json({ error: "This material no longer exists." });
+      res.status(404).json({ error: messagesFor(req).materialGone });
       return;
     }
     res.json({ material });
@@ -91,7 +92,7 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   app.get("/api/materials/:id/file", async (req, res) => {
     const saved = await store.readSource(req.params.id);
     if (!saved?.file || saved.material.source.kind !== "file") {
-      res.status(404).json({ error: "There is no file for this material." });
+      res.status(404).json({ error: messagesFor(req).noFile });
       return;
     }
     res.type(saved.material.source.mediaType);
@@ -112,7 +113,7 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   app.get("/api/materials/:id/study/:kind", async (req, res) => {
     const { id, kind } = req.params;
     if (!isStudyKind(kind) || !(await store.get(id))) {
-      res.status(404).json({ error: "This material no longer exists." });
+      res.status(404).json({ error: messagesFor(req).materialGone });
       return;
     }
     res.json({ item: await store.getStudy(id, kind) });
@@ -123,17 +124,17 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   app.post("/api/materials/:id/study/:kind", async (req, res) => {
     const { id, kind } = req.params;
     if (!isStudyKind(kind)) {
-      res.status(404).json({ error: "Unknown study type." });
+      res.status(404).json({ error: messagesFor(req).unknownStudyType });
       return;
     }
     const options = StudyOptionsSchema.safeParse(req.body ?? {});
     if (!options.success) {
-      res.status(400).json({ error: "Those quiz or exam settings are not available." });
+      res.status(400).json({ error: messagesFor(req).unavailableSettings });
       return;
     }
     const source = await store.readSource(id);
     if (!source) {
-      res.status(404).json({ error: "This material no longer exists." });
+      res.status(404).json({ error: messagesFor(req).materialGone });
       return;
     }
     const content = await generator.generate(kind, source, options.data);
@@ -142,17 +143,18 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     res.status(201).json({ item, material });
   });
 
-  const handleErrors: ErrorRequestHandler = (error, _req, res, _next) => {
+  const handleErrors: ErrorRequestHandler = (error, req, res, _next) => {
+    const messages = messagesFor(req);
     if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
-      res.status(413).json({ error: `Files up to ${config.maxUploadBytes / 1024 / 1024} MB can be uploaded. Split larger ones into chapters.` });
+      res.status(413).json({ error: messages.fileTooBig(config.maxUploadBytes / 1024 / 1024) });
       return;
     }
     if (error instanceof GenerationError) {
-      res.status(error.status).json({ error: error.message });
+      res.status(error.status).json({ error: messages.generation[error.problem] });
       return;
     }
     console.error(error);
-    res.status(500).json({ error: "Something went wrong on the server. Try again." });
+    res.status(500).json({ error: messages.serverError });
   };
   app.use(handleErrors);
 

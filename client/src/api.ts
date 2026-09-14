@@ -1,15 +1,20 @@
-import type { Material, StudyItem, StudyKind, StudyOptions, SubjectId } from "@tilearn/shared";
+import { LANGUAGE_HEADER, type Material, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
+import { MESSAGES, currentLanguage } from "./i18n";
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const t = MESSAGES[currentLanguage()];
+  // Tells the server which language to word its errors in.
+  const headers = new Headers(init.headers);
+  headers.set(LANGUAGE_HEADER, currentLanguage());
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, init);
+    res = await fetch(`/api${path}`, { ...init, headers });
   } catch {
-    throw new Error("TiLearn's server is not reachable. Check that it is running, then try again.");
+    throw new Error(t.serverUnreachable);
   }
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(body.error ?? "Something went wrong. Try again.", res.status);
+  if (!res.ok) throw new ApiError(body.error ?? t.somethingWrong, res.status);
   return body as T;
 }
 

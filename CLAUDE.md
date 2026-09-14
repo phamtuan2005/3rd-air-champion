@@ -43,10 +43,31 @@ while there is one copy of `katex` installed (`npm ls katex`).
 without the student asking.
 
 **Correctness matters more than anything else here.** A student revising from a
-wrong formula learns the mistake. Hand-written sample content (like the demo
-seed) gets checked by hand.
+wrong formula learns the mistake. Hand-written content (the formula sheets in
+`shared/src/formulas/`, the demo seed) gets checked by hand. The formula test
+only proves the LaTeX renders, not that the physics is right.
+
+**Formula sheets:** separate equations in one entry go side by side with
+`\qquad`, which the page splits onto their own lines. Topic ids are link
+anchors, so do not rename them. Adding or removing a topic means updating
+`FORMULA_TOPIC_COUNTS` in `client/src/labels.ts`; the test says so if you
+forget.
+
+**Everything a student reads exists in English and German.** Interface text
+goes in `client/src/i18n/messages.ts` (both halves), server replies in
+`server/src/messages.ts`, subject names in `shared/src/subjects.ts`. Never put
+an English sentence straight into a component. Write whole phrases per case
+rather than gluing words together: German changes articles and endings
+("meine Zusammenfassung", "mein Quiz").
+
+**German formulas follow German schools**: decimal commas and · come
+automatically from `germanNumbers()`, but symbols that differ (U for voltage, D
+for the spring constant, K_S for the acid constant) need a `latex` override in
+`shared/src/formulas/de/`. A new English formula needs its German entry, keyed
+by the English name, or the test fails.
 
 ## Tone
 
-TiLearn talks to the student in the second person ("Your materials"). Say what
-will happen or what to do next, not what went wrong in the abstract.
+TiLearn talks to the student in the second person ("Your materials"); in German
+informally, with "du" ("Deine Materialien"). Say what will happen or what to do
+next, not what went wrong in the abstract.

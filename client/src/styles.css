@@ -61,6 +61,8 @@ section { margin-top: 2rem; }
 .topbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 14px max(16px, calc((100vw - 900px) / 2));
   border-bottom: 1px solid var(--line);
   background: var(--surface);
@@ -77,6 +79,13 @@ section { margin-top: 2rem; }
   font-size: 0.8rem;
 }
 .page { max-width: 900px; margin: 0 auto; padding: 32px 16px 96px; }
+
+/* German runs to long compound words (Stoffmengenkonzentration) that would
+   otherwise push past a narrow card on a phone. The browser hyphenates by the
+   page language, which the language switch sets. */
+h1, h2, h3, h4, .formula-name, .topic-table td, .material-title, .option, .question-head { hyphens: auto; overflow-wrap: break-word; }
+
+.language-switch button { padding: 5px 11px; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.03em; }
 
 .lede { font-size: 1.1rem; color: var(--muted); max-width: 60ch; margin-top: 0; }
 .muted { color: var(--muted); }
@@ -280,6 +289,137 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .mark-point input { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--accent); }
 .mark-value { flex: none; font-weight: 700; color: var(--accent); min-width: 1.5em; }
 details summary { cursor: pointer; color: var(--accent); font-weight: 600; margin-top: 8px; }
+
+.sheet-link { display: flex; flex-direction: column; gap: 4px; margin-top: 20px; text-decoration: none; color: var(--text); border-left: 5px solid var(--accent); }
+.sheet-link:hover { border-color: var(--accent); background: var(--accent-soft); }
+.sheet-link-title { font-weight: 700; color: var(--accent); }
+
+.sheet-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 20px 0 14px; }
+.sheet-tools input { flex: 1 1 260px; width: auto; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; }
+/* .card.topic-table, not .topic-table: the phone rule that pads every card
+   comes later in this file and would otherwise pad the table twice. */
+.card.topic-table { padding: 0; margin-bottom: 8px; }
+.topic-table summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.topic-table summary::-webkit-details-marker { display: none; }
+.topic-table summary::before {
+  content: "";
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.topic-table[open] summary::before { transform: rotate(45deg); }
+.topic-table-title { font-weight: 700; }
+.topic-table-scroll { overflow-x: auto; border-top: 1px solid var(--line); }
+.topic-table table { width: 100%; border-collapse: collapse; }
+.topic-table th {
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 10px 20px 6px;
+}
+.topic-table td { padding: 9px 20px; border-top: 1px solid var(--line); vertical-align: baseline; }
+.topic-table td a { font-weight: 600; text-decoration: none; }
+.topic-table td a:hover { text-decoration: underline; }
+.topic-table tbody tr:hover { background: var(--accent-soft); }
+.topic-table .topic-table-count { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The pinned copy of the topics header. Fixed rather than sticky, and lined up
+   with the page column, so opening its list never moves the page underneath. */
+.card.topic-bar {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(868px, calc(100vw - 32px));
+  z-index: 20;
+  margin: 0;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.14);
+  animation: drop 0.15s ease-out;
+}
+.topic-bar summary { padding-block: 11px; }
+.topic-bar[open] { border-radius: var(--radius) var(--radius) 0 0; }
+.topic-bar .topic-table-scroll {
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  right: -1px;
+  max-height: min(65vh, 560px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: 0 12px 24px rgb(0 0 0 / 0.16);
+}
+.topic-bar thead th { position: sticky; top: 0; background: var(--surface); }
+@keyframes drop { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) { .card.topic-bar { animation: none; } }
+/* Room above each topic heading for the pinned bar, so a jump does not land
+   the heading underneath it. */
+.formula-sheet .formula-topic { scroll-margin-top: 76px; }
+.formula-topic h2:focus { outline: none; }
+
+@media (max-width: 600px) {
+  /* The description would squeeze the topic names into a narrow column. */
+  .topic-table .topic-table-covers { display: none; }
+  .topic-table summary, .topic-table th, .topic-table td { padding-left: 16px; padding-right: 16px; }
+}
+
+.back-to-top {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+  animation: rise 0.15s ease-out;
+}
+.back-to-top:hover { background: var(--accent); color: #fff; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .back-to-top { animation: none; } }
+/* On narrower screens the arrow sits over the page itself, where it would
+   cover the quiz's "Check my answers" button in the sticky bar. */
+@media (max-width: 1000px) { .sticky-actions { padding-right: 64px; } }
+.formula-topic > p { margin-top: 0; }
+.formula-note { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; }
+.formula-note p, .formula .small p { margin: 0.25em 0; }
+/* No "dense" packing: it filled gaps by moving later cards forward, which put
+   the discriminant before the quadratic formula it belongs to. */
+.formula-sheet .formula-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+/* 1 / -1 rather than span 2: on a phone the grid has one column, and span 2
+   would add a second one and push the page sideways. */
+.formula-wide { grid-column: 1 / -1; }
+.formula .katex-display { margin: 0.5em 0; }
+
+@media print {
+  .topbar, .crumbs, .sheet-tools, .topic-table, .back-to-top, .formula-sheet .lede { display: none; }
+  .page { padding: 0; max-width: none; }
+  .card { box-shadow: none; }
+  .formula { break-inside: avoid; }
+  .formula-topic h2 { break-after: avoid; }
+}
 
 .study-footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
 .disclaimer { flex-basis: 100%; }

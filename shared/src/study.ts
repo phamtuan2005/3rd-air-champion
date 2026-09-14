@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES } from "./language.js";
 import type { SubjectId } from "./subjects.js";
 
 // These schemas are sent to Claude as structured-output formats, so they avoid
@@ -109,6 +110,7 @@ export const STUDY_SCHEMAS = {
 } as const;
 
 export const DIFFICULTIES = ["foundation", "standard", "advanced"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
 export const QUIZ_LENGTHS = [5, 10, 15] as const;
 export const EXAM_MINUTES = [30, 60, 90] as const;
 
@@ -116,6 +118,9 @@ export const StudyOptionsSchema = z.object({
   difficulty: z.enum(DIFFICULTIES).default("standard"),
   questionCount: z.union([z.literal(5), z.literal(10), z.literal(15)]).default(10),
   examMinutes: z.union([z.literal(30), z.literal(60), z.literal(90)]).default(60),
+  // The language the student has TiLearn in, not the language of the upload:
+  // a German student revising from English slides wants German notes.
+  language: z.enum(LANGUAGES).default("en"),
 });
 export type StudyOptions = z.infer<typeof StudyOptionsSchema>;
 
