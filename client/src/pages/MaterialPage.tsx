@@ -11,9 +11,13 @@ import {
 import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import { api } from "../api";
+import { FormulaTopicsCard, ProgressCard, Rail } from "../components/Rail";
 import { StudyOptionsForm } from "../components/StudyOptionsForm";
+import { StudySkeleton } from "../components/StudySkeleton";
 import { useLanguage } from "../i18n";
+import { ICON_STROKE, KIND_ICONS } from "../icons";
 import { describeSource } from "../labels";
+import { rememberOpened } from "../lastOpened";
 import { ExamView } from "../study/ExamView";
 import { OverviewView } from "../study/OverviewView";
 import { QuizView } from "../study/QuizView";
@@ -53,6 +57,13 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
 
   useEffect(() => setRemaking(false), [kind]);
 
+  // For the home page's Continue card. Only once the material has loaded, so a
+  // broken or deleted link never becomes the place the student is sent back to.
+  const materialId = material?.id;
+  useEffect(() => {
+    if (materialId) rememberOpened({ id: materialId, kind });
+  }, [materialId, kind]);
+
   async function make(target: StudyKind, options: StudyOptions) {
     setMaking((current) => ({ ...current, [target]: true }));
     setErrors((current) => ({ ...current, [target]: undefined }));
@@ -83,6 +94,8 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
   const subject = { id: material.subject, ...subjectText(material.subject, language) };
   const item = items[kind];
   const error = errors[kind];
+  const madeCount = STUDY_KINDS.filter((k) => material.study[k]).length;
+  const KindIcon = KIND_ICONS[kind];
 
   return (
     <div className={`subject-${material.subject}`}>
@@ -102,64 +115,102 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
         </p>
       </header>
 
-      <nav className="tabs" aria-label={t.material.tabs}>
-        {STUDY_KINDS.map((k) => (
-          <NavLink key={k} to={`/${subject.id}/${material.id}/${k}`} className={() => (k === kind ? "tab active" : "tab")}>
-            {t.kinds[k]}
-            {making[k] && <span className="dot" aria-label={t.material.beingMade} />}
-          </NavLink>
-        ))}
-      </nav>
+      <div className="with-rail">
+        <div>
+          <nav className="tabs" aria-label={t.material.tabs}>
+            {STUDY_KINDS.map((k) => {
+              const Icon = KIND_ICONS[k];
+              return (
+                <NavLink key={k} to={`/${subject.id}/${material.id}/${k}`} className={() => (k === kind ? "tab active" : "tab")}>
+                  <Icon className="icon" size={17} strokeWidth={ICON_STROKE} aria-hidden />
+                  {t.kinds[k]}
+                  {making[k] && <span className="dot" aria-label={t.material.beingMade} />}
+                </NavLink>
+              );
+            })}
+          </nav>
 
-      {error && <p className="notice notice-error">{error}</p>}
+          {error && <p className="notice notice-error">{error}</p>}
 
-      {making[kind] ? (
-        <div className="card making">
-          <div className="spinner" aria-hidden />
-          <div>
-            <p>
-              <strong>{t.writing[kind]}</strong>
-            </p>
-            <p className="muted">{t.material.writingTakes}</p>
-          </div>
-        </div>
-      ) : item === undefined && !error ? (
-        <p className="muted">{t.loading}</p>
-      ) : item === null || item === undefined || remaking ? (
-        <div className="card">
-          <h2>{remaking ? t.makeNewTitle[kind] : t.kinds[kind]}</h2>
-          <p>{t.blurbs[kind]}</p>
-          <StudyOptionsForm
-            kind={kind}
-            initial={item?.options}
-            onSubmit={(options) => make(kind, options)}
-            onCancel={remaking ? () => setRemaking(false) : undefined}
-            submitLabel={remaking ? t.material.replace : t.make[kind]}
-            cancelLabel={t.material.keepCurrent}
-          />
-        </div>
-      ) : (
-        <>
-          {/* Items made before languages existed carry no language; only a known
-              mismatch gets the note. */}
-          {item.options.language && item.options.language !== language && (
-            <p className="notice">
-              {t.material.otherLanguage(t.languageName[item.options.language])}{" "}
-              <button className="link-button" onClick={() => setRemaking(true)}>
-                {t.material.makeNew}
-              </button>
-            </p>
+          {making[kind] ? (
+            <div className="card making">
+              <div className="spinner" aria-hidden />
+              <div>
+                <p>
+                  <strong>{t.writing[kind]}</strong>
+                </p>
+                <p className="muted">{t.material.writingTakes}</p>
+              </div>
+            </div>
+          ) : item === undefined && !error ? (
+            <p className="muted">{t.loading}</p>
+          ) : item === null && !remaking ? (
+            // Not made yet: the shape of what it will be, with the button on top,
+            // so the student sees what a generation gets them before paying for one.
+            <div className="preview">
+              <StudySkeleton kind={kind} />
+              <div className="card preview-card">
+                <span className="title-icon" aria-hidden>
+                  <KindIcon className="icon" size={22} strokeWidth={ICON_STROKE} />
+                </span>
+                <h2>{t.kinds[kind]}</h2>
+                <p>{t.blurbs[kind]}</p>
+                <StudyOptionsForm
+                  kind={kind}
+                  onSubmit={(options) => make(kind, options)}
+                  submitLabel={t.make[kind]}
+                  cancelLabel={t.material.keepCurrent}
+                />
+              </div>
+            </div>
+          ) : item === null || item === undefined || remaking ? (
+            <div className="card">
+              <h2>{remaking ? t.makeNewTitle[kind] : t.kinds[kind]}</h2>
+              <p>{t.blurbs[kind]}</p>
+              <StudyOptionsForm
+                kind={kind}
+                initial={item?.options}
+                onSubmit={(options) => make(kind, options)}
+                onCancel={remaking ? () => setRemaking(false) : undefined}
+                submitLabel={remaking ? t.material.replace : t.make[kind]}
+                cancelLabel={t.material.keepCurrent}
+              />
+            </div>
+          ) : (
+            <>
+              {/* Items made before languages existed carry no language; only a known
+                  mismatch gets the note. */}
+              {item.options.language && item.options.language !== language && (
+                <p className="notice">
+                  {t.material.otherLanguage(t.languageName[item.options.language])}{" "}
+                  <button className="link-button" onClick={() => setRemaking(true)}>
+                    {t.material.makeNew}
+                  </button>
+                </p>
+              )}
+              <StudyView item={item} />
+              <footer className="study-footer muted small">
+                {t.material.made(dateTime(item.generatedAt))} ·{" "}
+                <button className="link-button" onClick={() => setRemaking(true)}>
+                  {t.material.makeNew}
+                </button>
+                <span className="disclaimer">{t.material.disclaimer}</span>
+              </footer>
+            </>
           )}
-          <StudyView item={item} />
-          <footer className="study-footer muted small">
-            {t.material.made(dateTime(item.generatedAt))} ·{" "}
-            <button className="link-button" onClick={() => setRemaking(true)}>
-              {t.material.makeNew}
-            </button>
-            <span className="disclaimer">{t.material.disclaimer}</span>
-          </footer>
-        </>
-      )}
+        </div>
+
+        <Rail
+          summary={
+            <>
+              <strong>{t.rail.madeOf(madeCount, STUDY_KINDS.length)}</strong> <span className="muted">· {t.sheet.title(subject.name)}</span>
+            </>
+          }
+        >
+          <ProgressCard material={material} active={kind} making={making} />
+          <FormulaTopicsCard subject={material.subject} />
+        </Rail>
+      </div>
     </div>
   );
 }

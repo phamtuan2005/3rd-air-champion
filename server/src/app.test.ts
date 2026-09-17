@@ -141,13 +141,13 @@ describe("study material", () => {
 describe("language", () => {
   it("answers in German when the client asks for German, and in English otherwise", async () => {
     const german = await request(app).post("/api/materials").set("x-tilearn-language", "de").send({ subject: "biology", topic: "Zellen" });
-    expect(german.body.error).toBe("Wähle Mathematik, Physik oder Chemie.");
+    expect(german.body.error).toBe("Such dir Mathe, Physik oder Chemie aus.");
 
     const english = await request(app).post("/api/materials").send({ subject: "biology", topic: "cells" });
-    expect(english.body.error).toBe("Choose maths, physics or chemistry.");
+    expect(english.body.error).toBe("Pick maths, physics or chemistry.");
 
     const unknown = await request(app).post("/api/materials").set("x-tilearn-language", "fr").send({ subject: "biology" });
-    expect(unknown.body.error).toBe("Choose maths, physics or chemistry.");
+    expect(unknown.body.error).toBe("Pick maths, physics or chemistry.");
   });
 
   it("words a generation failure in the student's language", async () => {

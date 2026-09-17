@@ -34,6 +34,9 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const api = {
+  // Every subject at once, for the home page's dashboard.
+  allMaterials: () => call<{ materials: Material[] }>("/materials").then((r) => r.materials),
+
   materials: (subject: SubjectId) => call<{ materials: Material[] }>(`/materials?subject=${subject}`).then((r) => r.materials),
 
   material: (id: string) => call<{ material: Material }>(`/materials/${id}`).then((r) => r.material),

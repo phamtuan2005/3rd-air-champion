@@ -68,6 +68,12 @@ by the English name, or the test fails.
 
 ## Tone
 
-TiLearn talks to the student in the second person ("Your materials"); in German
-informally, with "du" ("Deine Materialien"). Say what will happen or what to do
-next, not what went wrong in the abstract.
+TiLearn's students are teenagers and young adults, so it talks the way they do,
+like a friendly older student: everyday words, contractions ("you're", "it's"),
+short sentences, no officialese ("Give it another go", not "Please retry").
+Always second person ("Your materials"); in German a casual "du" with everyday
+forms ("Probier's nochmal", "Check, was du schon kannst", not "Versuchen Sie" or
+"Wähle"). Friendly, not try-hard: no memes or forced slang, which dates fast and
+reads as fake. Say what will happen or what to do next, not what went wrong in
+the abstract. Anything about correctness (the AI disclaimer, a wrong answer)
+stays plain and clear, however casual the rest is.

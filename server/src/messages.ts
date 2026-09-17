@@ -1,8 +1,9 @@
 import { LANGUAGE_HEADER, isLanguage, type Language } from "@tilearn/shared";
 import type { Request } from "express";
 
-// Everything the server says to a student, in both languages. German talks to
-// the student as "du", like the German side of the app.
+// Everything the server says to a student, in both languages, in the same
+// everyday voice as the app (German with a casual "du"). The two messages
+// about the API key stay technical: they are for whoever runs the server.
 
 export type GenerationProblem =
   | "refused"
@@ -30,52 +31,52 @@ interface Messages {
 }
 
 const en: Messages = {
-  chooseSubject: "Choose maths, physics or chemistry.",
-  unsupportedFile: (extensions) => `TiLearn reads ${extensions} files. Export other formats to PDF first.`,
-  fileTooBig: (mb) => `Files up to ${mb} MB can be uploaded. Split larger ones into chapters.`,
-  tooMuchText: "That is more text than one material can hold. Split it into chapters.",
-  nothingToLearnFrom: "Add a file, paste some notes, or name a topic.",
-  materialGone: "This material no longer exists.",
-  noFile: "There is no file for this material.",
-  unknownStudyType: "Unknown study type.",
-  unavailableSettings: "Those quiz or exam settings are not available.",
-  serverError: "Something went wrong on the server. Try again.",
+  chooseSubject: "Pick maths, physics or chemistry.",
+  unsupportedFile: (extensions) => `TiLearn can read ${extensions} files. Got something else? Save it as a PDF first.`,
+  fileTooBig: (mb) => `Files can be up to ${mb} MB. Split bigger ones into chapters.`,
+  tooMuchText: "That's too much text for one go. Split it into chapters.",
+  nothingToLearnFrom: "Add a file, paste some notes or type in a topic.",
+  materialGone: "This material doesn't exist anymore.",
+  noFile: "There's no file for this material.",
+  unknownStudyType: "TiLearn doesn't know that study type.",
+  unavailableSettings: "Those quiz or exam settings aren't available.",
+  serverError: "Something went wrong on the server. Give it another go.",
   generation: {
-    refused: "TiLearn could not make study material from this upload. Try a different file, or a topic name instead.",
-    tooLong: "This material is too long to cover in one go. Split it into chapters and upload them separately.",
-    incomplete: "The answer came back incomplete. Try again.",
+    refused: "TiLearn couldn't make anything from this upload. Try a different file, or just type in a topic.",
+    tooLong: "This is too long to do in one go. Split it into chapters and upload them one by one.",
+    incomplete: "The answer got cut off. Try again.",
     badKey: "The server's Claude API key is missing or wrong. Set ANTHROPIC_API_KEY in server/.env.",
-    rateLimited: "Too many requests right now. Try again in a minute.",
-    unreadable: "Claude could not read this material. PDFs over 600 pages and damaged files are the usual cause.",
-    unreachable: "The server could not reach Claude. Check the internet connection and try again.",
-    claudeTrouble: "Claude is having trouble right now. Try again in a few minutes.",
+    rateLimited: "Too many requests right now. Wait a minute and try again.",
+    unreadable: "Claude couldn't read this. That usually happens with PDFs over 600 pages or broken files.",
+    unreachable: "The server can't reach Claude right now. Check the internet connection and try again.",
+    claudeTrouble: "Claude's having trouble right now. Try again in a few minutes.",
     notConnected:
-      "TiLearn is not connected to Claude yet, so it cannot write study material. Whoever runs the server needs to set ANTHROPIC_API_KEY in server/.env and restart it.",
+      "TiLearn isn't connected to Claude yet, so it can't write study material. Whoever runs the server needs to set ANTHROPIC_API_KEY in server/.env and restart it.",
   },
 };
 
 const de: Messages = {
-  chooseSubject: "Wähle Mathematik, Physik oder Chemie.",
-  unsupportedFile: (extensions) => `TiLearn liest Dateien vom Typ ${extensions}. Exportiere andere Formate zuerst als PDF.`,
-  fileTooBig: (mb) => `Dateien bis ${mb} MB können hochgeladen werden. Teile größere Dateien in Kapitel auf.`,
-  tooMuchText: "Das ist mehr Text, als in ein Material passt. Teile ihn in Kapitel auf.",
-  nothingToLearnFrom: "Lade eine Datei hoch, füge Notizen ein oder nenne ein Thema.",
-  materialGone: "Dieses Material gibt es nicht mehr.",
-  noFile: "Zu diesem Material gibt es keine Datei.",
-  unknownStudyType: "Diese Lernart gibt es nicht.",
-  unavailableSettings: "Diese Quiz- oder Prüfungseinstellungen gibt es nicht.",
-  serverError: "Auf dem Server ist etwas schiefgelaufen. Versuch es noch einmal.",
+  chooseSubject: "Such dir Mathe, Physik oder Chemie aus.",
+  unsupportedFile: (extensions) => `TiLearn kann diese Dateien lesen: ${extensions}. Alles andere speicherst du am besten erst als PDF.`,
+  fileTooBig: (mb) => `Dateien dürfen bis zu ${mb} MB groß sein. Teil größere in Kapitel auf.`,
+  tooMuchText: "Das ist zu viel Text auf einmal. Teil ihn in Kapitel auf.",
+  nothingToLearnFrom: "Lad eine Datei hoch, füg Notizen ein oder gib ein Thema ein.",
+  materialGone: "Dieses Material gibt's nicht mehr.",
+  noFile: "Zu diesem Material gibt's keine Datei.",
+  unknownStudyType: "Diese Lernart kennt TiLearn nicht.",
+  unavailableSettings: "Diese Quiz- oder Klausur-Einstellungen gibt's nicht.",
+  serverError: "Auf dem Server ist was schiefgelaufen. Probier's nochmal.",
   generation: {
-    refused: "Aus diesem Upload konnte TiLearn kein Lernmaterial erstellen. Versuch es mit einer anderen Datei oder stattdessen mit einem Thema.",
-    tooLong: "Dieses Material ist zu lang für einen Durchgang. Teile es in Kapitel auf und lade sie einzeln hoch.",
-    incomplete: "Die Antwort kam unvollständig zurück. Versuch es noch einmal.",
-    badKey: "Der Claude-API-Schlüssel des Servers fehlt oder ist falsch. Trage ANTHROPIC_API_KEY in server/.env ein.",
-    rateLimited: "Gerade gibt es zu viele Anfragen. Versuch es in einer Minute noch einmal.",
-    unreadable: "Claude konnte dieses Material nicht lesen. Meist liegt es an PDFs mit mehr als 600 Seiten oder an beschädigten Dateien.",
-    unreachable: "Der Server konnte Claude nicht erreichen. Prüfe die Internetverbindung und versuch es noch einmal.",
-    claudeTrouble: "Claude hat gerade Probleme. Versuch es in ein paar Minuten noch einmal.",
+    refused: "Aus diesem Upload konnte TiLearn nichts machen. Probier eine andere Datei oder gib einfach ein Thema ein.",
+    tooLong: "Das ist zu lang für einen Durchgang. Teil es in Kapitel auf und lad sie einzeln hoch.",
+    incomplete: "Die Antwort ist abgebrochen. Probier's nochmal.",
+    badKey: "Der Claude-API-Schlüssel des Servers fehlt oder stimmt nicht. Trag ANTHROPIC_API_KEY in server/.env ein.",
+    rateLimited: "Gerade kommen zu viele Anfragen rein. Wart kurz und probier's in einer Minute nochmal.",
+    unreadable: "Claude konnte das nicht lesen. Meistens liegt's an PDFs mit über 600 Seiten oder an kaputten Dateien.",
+    unreachable: "Der Server kommt gerade nicht an Claude ran. Check die Internetverbindung und probier's nochmal.",
+    claudeTrouble: "Claude hat gerade Probleme. Probier's in ein paar Minuten nochmal.",
     notConnected:
-      "TiLearn ist noch nicht mit Claude verbunden und kann deshalb kein Lernmaterial schreiben. Wer den Server betreibt, muss ANTHROPIC_API_KEY in server/.env eintragen und den Server neu starten.",
+      "TiLearn ist noch nicht mit Claude verbunden und kann deshalb kein Lernmaterial schreiben. Wer den Server betreibt, muss ANTHROPIC_API_KEY in server/.env eintragen und ihn neu starten.",
   },
 };
 
