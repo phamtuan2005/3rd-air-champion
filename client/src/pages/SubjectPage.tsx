@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { AddMaterial } from "../components/AddMaterial";
-import { FormulaTopicsCard, Rail } from "../components/Rail";
+import { FormulaTopicsCard, PracticeCard, Rail } from "../components/Rail";
 import { useLanguage } from "../i18n";
 import { SubjectIcon } from "../icons";
-import { FORMULA_TOPIC_COUNTS, describeSource } from "../labels";
+import { FORMULA_TOPIC_COUNTS, PRACTICE_PROBLEM_COUNTS, describeSource } from "../labels";
 
 export function SubjectPage() {
   const { subject } = useParams();
@@ -101,11 +101,18 @@ function SubjectMaterials({ subject }: { subject: SubjectId }) {
         <Rail
           summary={
             <>
-              <strong>{t.sheet.title(info.name)}</strong> <span className="muted">· {t.sheet.topicCount(FORMULA_TOPIC_COUNTS[subject])}</span>
+              <strong>{t.sheet.title(info.name)}</strong>{" "}
+              <span className="muted">
+                · {t.sheet.topicCount(FORMULA_TOPIC_COUNTS[subject])}
+                {/* Only mentioned once there is something to practise, so the
+                    folded bar on a phone does not promise an empty page. */}
+                {PRACTICE_PROBLEM_COUNTS[subject] > 0 && ` · ${t.practice.problemCount(PRACTICE_PROBLEM_COUNTS[subject])}`}
+              </span>
             </>
           }
         >
           <FormulaTopicsCard subject={subject} />
+          {PRACTICE_PROBLEM_COUNTS[subject] > 0 && <PracticeCard subject={subject} />}
         </Rail>
       </div>
     </div>

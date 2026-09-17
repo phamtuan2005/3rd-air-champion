@@ -21,3 +21,10 @@ export function formatBytes(bytes: number, locale: string): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(locale)} KB`;
   return `${Number((bytes / 1024 / 1024).toFixed(1)).toLocaleString(locale)} MB`;
 }
+
+// Same idea for the practice sets, which are longer again. A zero means that
+// subject has no problems written yet, and the subject page leaves the card out
+// rather than linking to an empty page. practice.test.ts checks both numbers
+// against the real sets.
+export const PRACTICE_TOPIC_COUNTS: Record<SubjectId, number> = { maths: 8, physics: 12, chemistry: 10 };
+export const PRACTICE_PROBLEM_COUNTS: Record<SubjectId, number> = { maths: 48, physics: 72, chemistry: 60 };

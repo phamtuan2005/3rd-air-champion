@@ -12,9 +12,18 @@ import { SubjectPage } from "./pages/SubjectPage";
 // Loaded on first visit: the three formula sheets are only needed on this page.
 const FormulaSheetPage = lazy(() => import("./pages/FormulaSheetPage"));
 
+// Same again: the problem sets are far longer than the sheets, and only this
+// page needs them.
+const PracticePage = lazy(() => import("./pages/PracticePage"));
+
 function SheetLoading() {
   const { t } = useLanguage();
   return <p className="muted">{t.sheet.loading}</p>;
+}
+
+function PracticeLoading() {
+  const { t } = useLanguage();
+  return <p className="muted">{t.practice.loading}</p>;
 }
 
 createRoot(document.getElementById("root")!).render(
@@ -30,6 +39,14 @@ createRoot(document.getElementById("root")!).render(
               element={
                 <Suspense fallback={<SheetLoading />}>
                   <FormulaSheetPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path=":subject/practice"
+              element={
+                <Suspense fallback={<PracticeLoading />}>
+                  <PracticePage />
                 </Suspense>
               }
             />

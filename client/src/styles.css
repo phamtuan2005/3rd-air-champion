@@ -552,3 +552,45 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
   .choice-label { min-width: 0; flex-basis: 100%; }
   .tab { padding: 10px 10px; }
 }
+
+/* Practice problems ------------------------------------------------------ */
+
+/* 76px like the formula sheet: room for the pinned topics bar, so a jump does
+   not land the heading underneath it. */
+.practice-page .practice-topic { margin-top: 36px; scroll-margin-top: 76px; }
+.practice-page .practice-topic h2 { margin-bottom: 4px; }
+.practice-page .practice-topic h2:focus { outline: none; }
+.practice-page .practice-topic > p { margin-top: 0; }
+.practice-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 18px 0 6px; }
+
+.problem-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.problem-card { display: flex; flex-direction: column; gap: 10px; }
+.problem-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.problem-number { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.problem-text > :first-child { margin-top: 0; }
+.problem-text > :last-child { margin-bottom: 0; }
+
+/* Green, then the subject accent, then red: the ramp says at a glance how far
+   a problem is going to make you reach. */
+.pill.level-foundation { background: var(--good-soft); color: var(--good); }
+.pill.level-advanced { background: var(--bad-soft); color: var(--bad); }
+
+.reveal-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.reveal-row .button-quiet { display: inline-flex; align-items: center; gap: 6px; }
+.reveal-panel { border-left: 3px solid var(--line); padding-left: 14px; }
+.reveal-panel h3 { margin: 0 0 2px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.reveal-panel > :last-child { margin-bottom: 0; }
+.reveal-hint { border-left-color: var(--accent); }
+.reveal-answer { border-left-color: var(--good); }
+.reveal-solution ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+/* The steps are joined with blank lines, so Markdown wraps each one in a
+   paragraph. Without this they sit a full paragraph gap apart. */
+.reveal-solution li > p { margin: 0; }
+
+@media print {
+  /* Printed, this is a worksheet: the problems only. Nothing is learned from
+     a sheet that already has the answers printed under every question. */
+  .practice-tools, .practice-page .lede, .practice-page .rail-link, .reveal-row, .reveal-panel { display: none !important; }
+  .problem-card { break-inside: avoid; }
+  .practice-topic h2 { break-after: avoid; }
+}

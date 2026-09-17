@@ -18,6 +18,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./formulas": "./src/formulas/index.ts"
+    "./formulas": "./src/formulas/index.ts",
+    "./practice": "./src/practice/index.ts"
   }
 }

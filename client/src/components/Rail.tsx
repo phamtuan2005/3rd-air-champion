@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type MouseEvent, type ReactNode } from "rea
 import { Link } from "react-router-dom";
 import { useLanguage } from "../i18n";
 import { ICON_STROKE, KIND_ICONS } from "../icons";
-import { FORMULA_TOPIC_COUNTS } from "../labels";
+import { FORMULA_TOPIC_COUNTS, PRACTICE_PROBLEM_COUNTS, PRACTICE_TOPIC_COUNTS } from "../labels";
 
 /**
  * The column beside a subject or material. On a phone it folds into one bar
@@ -148,6 +148,34 @@ export function FormulaTopicsCard({ subject }: { subject: SubjectId }) {
       )}
       <Link to={sheet} className="rail-link">
         {t.rail.openSheet} →
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * The way in to the practice problems.
+ *
+ * Deliberately without a topic list: the formula card right above already
+ * lists the same topics, and the counts come from labels.ts, so this card
+ * costs the main bundle nothing and needs no dynamic import of its own.
+ */
+export function PracticeCard({ subject }: { subject: SubjectId }) {
+  const { language, t } = useLanguage();
+  const info = subjectText(subject, language);
+  const page = `/${subject}/practice`;
+
+  return (
+    <div className="card rail-card">
+      <h2>
+        <Link to={page}>{t.practice.title(info.name)}</Link>
+      </h2>
+      <p className="muted small">
+        {t.sheet.topicCount(PRACTICE_TOPIC_COUNTS[subject])} · {t.practice.problemCount(PRACTICE_PROBLEM_COUNTS[subject])}
+      </p>
+      <p className="muted small">{t.practice.checkedByHand}</p>
+      <Link to={page} className="rail-link">
+        {t.practice.openPractice} →
       </Link>
     </div>
   );
