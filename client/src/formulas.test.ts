@@ -1,7 +1,7 @@
 import katex from "katex";
 import "katex/contrib/mhchem";
 import { LANGUAGES, SUBJECT_IDS } from "@tilearn/shared";
-import { FORMULA_SHEETS, GERMAN_SHEETS, formulaSheet, germanNumbers } from "@tilearn/shared/formulas";
+import { FORMULA_SHEETS, GERMAN_SHEETS, englishNames, findFormula, formulaSheet, germanNumbers } from "@tilearn/shared/formulas";
 import { describe, expect, it } from "vitest";
 import { matchFormulas } from "./formulaSearch";
 import { FORMULA_TOPIC_COUNTS } from "./labels";
@@ -115,5 +115,40 @@ describe("matchFormulas", () => {
   it("searches the German sheet in German", () => {
     const names = matchFormulas(formulaSheet("physics", "de"), "halbwertszeit").flatMap((t) => t.formulas.map((f) => f.name));
     expect(names).toEqual(["Halbwertszeit"]);
+  });
+});
+
+// A formula explanation is saved under the English name in both languages. If
+// the way back from a shown name to its English one ever broke, a German
+// student would pay for a second explanation of a formula already explained.
+describe.each(LANGUAGES)("finding a formula from what the sheet shows (%s)", (language) => {
+  it("gets from every shown name back to the English one, and to the same formula", () => {
+    for (const subject of SUBJECT_IDS) {
+      const names = englishNames(subject, language);
+      for (const topic of formulaSheet(subject, language)) {
+        for (const shown of topic.formulas) {
+          const english = names.get(`${topic.id}/${shown.name}`);
+          expect(english, `${subject} ${topic.id} / ${shown.name}`).toBeTruthy();
+          const found = findFormula(subject, topic.id, english!, language);
+          expect(found?.formula.name, `${subject} ${topic.id} / ${shown.name}`).toBe(shown.name);
+          expect(found?.topic.id).toBe(topic.id);
+        }
+      }
+    }
+  });
+});
+
+describe("findFormula", () => {
+  it("finds nothing that is not on the sheet, so nothing unchecked gets explained", () => {
+    expect(findFormula("physics", "forces", "Made up law", "en")).toBeNull();
+    expect(findFormula("physics", "no-such-topic", "Weight", "en")).toBeNull();
+    // The German name is not the key: the English one is, in both languages.
+    expect(findFormula("physics", "forces", "Gewichtskraft", "de")).toBeNull();
+  });
+
+  it("returns the German wording of the formula the English name picks out", () => {
+    const found = findFormula("physics", "forces", "Hooke's law", "de");
+    expect(found?.formula.name).toBe(GERMAN_SHEETS.physics.forces.formulas["Hooke's law"].name);
+    expect(found?.topic.name).toBe(GERMAN_SHEETS.physics.forces.name);
   });
 });

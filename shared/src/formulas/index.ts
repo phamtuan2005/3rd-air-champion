@@ -6,7 +6,7 @@ import { MATHS_DE } from "./de/maths.js";
 import { PHYSICS_DE } from "./de/physics.js";
 import { MATHS_FORMULAS } from "./maths.js";
 import { PHYSICS_FORMULAS } from "./physics.js";
-import type { FormulaSheets, FormulaTopic, SheetTranslation } from "./types.js";
+import type { Formula, FormulaSheets, FormulaTopic, SheetTranslation } from "./types.js";
 
 export * from "./types.js";
 
@@ -61,4 +61,41 @@ export function formulaSheet(subject: SubjectId, language: Language): FormulaTop
       }),
     };
   });
+}
+
+/**
+ * One formula off the sheet, worded for the language asked for, looked up by
+ * the ENGLISH name it is filed under everywhere (the German sheet is keyed by
+ * it too). Returns null for anything not on the sheet, so a request cannot ask
+ * for an explanation of a formula nobody has checked by hand.
+ */
+export function findFormula(
+  subject: SubjectId,
+  topicId: string,
+  englishName: string,
+  language: Language,
+): { topic: FormulaTopic; formula: Formula } | null {
+  const source = FORMULA_SHEETS[subject].find((t) => t.id === topicId);
+  if (!source) return null;
+  const index = source.formulas.findIndex((f) => f.name === englishName);
+  if (index === -1) return null;
+  const topic = formulaSheet(subject, language).find((t) => t.id === topicId)!;
+  return { topic, formula: topic.formulas[index] };
+}
+
+/**
+ * The English name each formula is filed under, keyed by the name the sheet
+ * shows in this language ("topic id/shown name"). An explanation is saved under
+ * the English name in both languages, so a page showing the German sheet needs
+ * a way back to it from what the student actually tapped.
+ */
+export function englishNames(subject: SubjectId, language: Language): Map<string, string> {
+  const shown = formulaSheet(subject, language);
+  const names = new Map<string, string>();
+  FORMULA_SHEETS[subject].forEach((topic, t) => {
+    topic.formulas.forEach((formula, f) => {
+      names.set(`${topic.id}/${shown[t].formulas[f].name}`, formula.name);
+    });
+  });
+  return names;
 }

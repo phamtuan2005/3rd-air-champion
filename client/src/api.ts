@@ -1,4 +1,4 @@
-import { LANGUAGE_HEADER, type Material, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
+import { LANGUAGE_HEADER, type FormulaExplanationItem, type Material, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
 import { MESSAGES, currentLanguage } from "./i18n";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -64,4 +64,15 @@ export const api = {
 
   generate: <K extends StudyKind>(id: string, kind: K, options: StudyOptions) =>
     call<{ item: StudyItem<K>; material: Material }>(`/materials/${id}/study/${kind}`, json(options)),
+
+  // A formula is addressed by its English name whatever language the student is
+  // in, because that is what the sheet files it under on both sides.
+  formulaExplanation: (subject: SubjectId, topicId: string, englishName: string) =>
+    call<{ item: FormulaExplanationItem | null }>(formulaPath(subject, topicId, englishName)).then((r) => r.item),
+
+  explainFormula: (subject: SubjectId, topicId: string, englishName: string) =>
+    call<{ item: FormulaExplanationItem }>(formulaPath(subject, topicId, englishName), { method: "POST" }).then((r) => r.item),
 };
+
+const formulaPath = (subject: SubjectId, topicId: string, englishName: string) =>
+  `/formulas/${subject}/${topicId}/${encodeURIComponent(englishName)}`;

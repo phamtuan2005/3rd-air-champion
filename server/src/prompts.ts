@@ -1,4 +1,5 @@
 import { SUBJECTS, type Language, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
+import type { Formula, FormulaTopic } from "@tilearn/shared/formulas";
 
 const SUBJECT_GUIDANCE: Record<SubjectId, string> = {
   maths:
@@ -47,4 +48,31 @@ export function taskPrompt(kind: StudyKind, options: StudyOptions, hasMaterial: 
     case "exam":
       return `Write a mock exam on ${from} that takes about ${options.examMinutes} minutes. ${DIFFICULTY[options.difficulty]} Use the question styles a real exam in this subject uses: calculations, explanations, derivations, and data or graph questions where they fit. Give each question a mark scheme a student can mark their own answer against, point by point, and a full worked solution. Set duration_minutes to ${options.examMinutes}.`;
   }
+}
+
+/**
+ * Explaining one formula off the hand-written sheet. The formula itself is
+ * given rather than asked for: the sheet is checked by hand and is the thing a
+ * student trusts, so Claude explains that exact version, including a symbol a
+ * German textbook writes differently, instead of writing the form it would
+ * have picked and leaving the student with two different formulas.
+ */
+export function explainPrompt(topic: FormulaTopic, formula: Formula): string {
+  const lines = [
+    `This formula is on TiLearn's formula sheet, under the topic "${topic.name}" (${topic.description}).`,
+    "",
+    `Name: ${formula.name}`,
+    `Formula (LaTeX): ${formula.latex}`,
+  ];
+  if (formula.symbols) lines.push(`Symbols, as the sheet gives them: ${formula.symbols}`);
+  if (formula.note) lines.push(`Note on the sheet: ${formula.note}`);
+  lines.push(
+    "",
+    "A student has tapped this formula because knowing it is not the same as understanding it. Explain it properly: where it comes from and how it is derived step by step, what every symbol stands for and what it does to the result, what it is really saying in a situation the student could meet, when it applies and when it does not, and the mistakes people make with it.",
+    "",
+    "The formula above is the one the sheet shows and has been checked by hand, so explain exactly it: keep its symbols, its letters and its form even where you would have written it differently. If another form is more common, that belongs in the conditions as a remark, not in place of this one. Do not restate the formula as the whole explanation, and do not invent a derivation for something that is a definition — say it is one.",
+    "",
+    "Stay at the level of the sheet: this is the formula sheet a student revises from, not a research paper.",
+  );
+  return lines.join("\n");
 }

@@ -196,6 +196,29 @@ const en = {
     columnCovers: "What's in it",
     columnFormulas: "Formulas",
     columnMatches: "Matches",
+
+    // Tapping a formula opens the longer explanation. Writing one is a paid
+    // request, so the first tap on a formula nobody has opened yet offers it
+    // rather than spending on its own; after that it is saved and free.
+    explain: "Explain this one",
+    explainHint: "Where it comes from, what every symbol means, and what it is telling you.",
+    explaining: "Working out the explanation…",
+    explainingTakes: "This takes about a minute. It gets saved, so every time after this it is right there.",
+    hideExplanation: "Hide the explanation",
+    explanation: "Explanation",
+    inShort: "In short",
+    whatTheSymbolsMean: "What each symbol means",
+    columnSymbol: "Symbol",
+    columnQuantity: "Quantity",
+    columnUnit: "Unit",
+    columnMeaning: "What it does",
+    noUnit: "no unit",
+    whereItComesFrom: "Where it comes from",
+    whenItApplies: "When it applies",
+    inContext: "What it means in practice",
+    pitfalls: "Watch out for",
+    explanationDisclaimer:
+      "The formula itself is written and checked by hand. This explanation of it is written by AI — if a step does not add up, trust the formula and your teacher over it.",
   },
   practice: {
     title: (subject: string) => `${subject} practice`,
@@ -423,6 +446,26 @@ const de: Messages = {
     columnCovers: "Was drin ist",
     columnFormulas: "Formeln",
     columnMatches: "Treffer",
+
+    explain: "Erklär mir die",
+    explainHint: "Wo sie herkommt, was jedes Symbol bedeutet und was sie dir eigentlich sagt.",
+    explaining: "Die Erklärung entsteht gerade…",
+    explainingTakes: "Das dauert ungefähr eine Minute. Sie wird gespeichert, danach ist sie sofort da.",
+    hideExplanation: "Erklärung ausblenden",
+    explanation: "Erklärung",
+    inShort: "Kurz gesagt",
+    whatTheSymbolsMean: "Was die einzelnen Symbole bedeuten",
+    columnSymbol: "Symbol",
+    columnQuantity: "Größe",
+    columnUnit: "Einheit",
+    columnMeaning: "Was sie bewirkt",
+    noUnit: "einheitenlos",
+    whereItComesFrom: "Wo sie herkommt",
+    whenItApplies: "Wann sie gilt",
+    inContext: "Was das in der Praxis heißt",
+    pitfalls: "Pass auf bei",
+    explanationDisclaimer:
+      "Die Formel selbst ist von Hand geschrieben und geprüft. Diese Erklärung dazu kommt von einer KI – wenn ein Schritt nicht aufgeht, verlass dich auf die Formel und deine Lehrkraft, nicht auf sie.",
   },
   practice: {
     title: (subject) => `Übungsaufgaben ${subject}`,

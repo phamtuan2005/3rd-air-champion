@@ -24,6 +24,14 @@ first-year university work, grouped by topic, with what each symbol means and
 the mistakes to watch for. Students can search it, link to a topic, and print
 it. The sheets are written by hand, not generated, so they cost nothing to open.
 
+Tapping a formula opens the longer version: where it comes from and how it is
+derived step by step, what each symbol stands for and what it does to the
+result, when the formula applies, what it is saying in a real situation, and
+what people get wrong with it. Unlike the sheet itself this part is written by
+Claude, so it is labelled as such. It belongs to the formula rather than to a
+student, so it is written once per language and saved: the first person to ask
+for it pays for it and every tap after that is free.
+
 TiLearn is its own project. It shares a repository with the TT House apps
 (TiMag, TiBook, TiWork) but no code, data or history with them.
 
@@ -79,7 +87,9 @@ npm run build
   is typed against the English, so a missing string fails the typecheck. The
   server's messages are in [server/src/messages.ts](server/src/messages.ts) and
   follow the `x-tilearn-language` header the client sends.
-- **Storage** is plain files under `server/data/`, one folder per material.
+- **Storage** is plain files under `server/data/`, one folder per material, and
+  formula explanations under `server/data/explanations/`, filed by subject,
+  topic and the English formula name.
   Everything that touches it goes through
   [server/src/store.ts](server/src/store.ts), so moving to a database later means
   changing that one file.

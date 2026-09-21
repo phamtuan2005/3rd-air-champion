@@ -24,6 +24,7 @@ interface Messages {
   nothingToLearnFrom: string;
   materialGone: string;
   noFile: string;
+  formulaGone: string;
   unknownStudyType: string;
   unavailableSettings: string;
   serverError: string;
@@ -38,6 +39,7 @@ const en: Messages = {
   nothingToLearnFrom: "Add a file, paste some notes or type in a topic.",
   materialGone: "This material doesn't exist anymore.",
   noFile: "There's no file for this material.",
+  formulaGone: "That formula isn't on the sheet. Open the formula sheet and tap one there.",
   unknownStudyType: "TiLearn doesn't know that study type.",
   unavailableSettings: "Those quiz or exam settings aren't available.",
   serverError: "Something went wrong on the server. Give it another go.",
@@ -63,6 +65,7 @@ const de: Messages = {
   nothingToLearnFrom: "Lad eine Datei hoch, füg Notizen ein oder gib ein Thema ein.",
   materialGone: "Dieses Material gibt's nicht mehr.",
   noFile: "Zu diesem Material gibt's keine Datei.",
+  formulaGone: "Diese Formel steht nicht auf der Formelsammlung. Mach die Formelsammlung auf und tipp dort eine an.",
   unknownStudyType: "Diese Lernart kennt TiLearn nicht.",
   unavailableSettings: "Diese Quiz- oder Klausur-Einstellungen gibt's nicht.",
   serverError: "Auf dem Server ist was schiefgelaufen. Probier's nochmal.",

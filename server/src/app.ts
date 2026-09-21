@@ -6,11 +6,13 @@ import {
   StudyOptionsSchema,
   isStudyKind,
   isSubjectId,
+  type Language,
   type MaterialSource,
 } from "@tilearn/shared";
+import { findFormula } from "@tilearn/shared/formulas";
 import { config } from "./config.js";
 import { GenerationError, type Generator } from "./generate.js";
-import { messagesFor } from "./messages.js";
+import { languageOf, messagesFor } from "./messages.js";
 import type { MaterialStore } from "./store.js";
 import { checkUpload } from "./uploads.js";
 
@@ -141,6 +143,52 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     const item = { kind, options: options.data, generatedAt: new Date().toISOString(), content };
     const material = await store.saveStudy(id, item);
     res.status(201).json({ item, material });
+  });
+
+  // A formula sheet explanation. It hangs off the sheet, not off a material, so
+  // it is addressed by where the formula sits on the sheet, in the ENGLISH name
+  // the German sheet is keyed by too. Anything not on the sheet is a 404: a
+  // formula nobody has checked by hand never gets explained.
+  function onSheet(params: { subject: string; topic: string; formula: string }, language: Language) {
+    const { subject, topic, formula } = params;
+    if (!isSubjectId(subject)) return null;
+    const found = findFormula(subject, topic, formula, language);
+    return found && { ...found, key: { subject, topicId: topic, formula, language } };
+  }
+
+  app.get("/api/formulas/:subject/:topic/:formula", async (req, res) => {
+    const found = onSheet(req.params, languageOf(req));
+    if (!found) {
+      res.status(404).json({ error: messagesFor(req).formulaGone });
+      return;
+    }
+    res.json({ item: await store.getExplanation(found.key) });
+  });
+
+  // Writing one is a paid Claude request, so it is saved and shared: the first
+  // student to ask pays for it and everyone after that reads the saved copy.
+  // A formula on the sheet never changes, so there is nothing to remake — an
+  // ask for one that already exists answers with it rather than spending again.
+  app.post("/api/formulas/:subject/:topic/:formula", async (req, res) => {
+    const found = onSheet(req.params, languageOf(req));
+    if (!found) {
+      res.status(404).json({ error: messagesFor(req).formulaGone });
+      return;
+    }
+    const saved = await store.getExplanation(found.key);
+    if (saved) {
+      res.json({ item: saved });
+      return;
+    }
+    const content = await generator.explain({
+      subject: found.key.subject,
+      language: found.key.language,
+      topic: found.topic,
+      formula: found.formula,
+    });
+    const item = { ...found.key, generatedAt: new Date().toISOString(), content };
+    await store.saveExplanation(item);
+    res.status(201).json({ item });
   });
 
   const handleErrors: ErrorRequestHandler = (error, req, res, _next) => {

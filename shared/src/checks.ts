@@ -1,4 +1,4 @@
-import type { Exam, Quiz } from "./study.js";
+import type { Exam, FormulaExplanation, Quiz } from "./study.js";
 
 // Structured outputs guarantee the shape, not the sense. A quiz question whose
 // correct_option points past its options would mark every student wrong, so
@@ -44,4 +44,22 @@ export function scoreExam(exam: Exam, awarded: boolean[][]) {
     });
   });
   return { scored, total };
+}
+
+// Same idea for a formula explanation. An empty symbol row or a blank bullet
+// renders as a stray dot next to nothing, which reads like the page is broken
+// rather than like a short explanation.
+export function tidyFormulaExplanation(explanation: FormulaExplanation): FormulaExplanation {
+  const kept = (lines: string[]) => lines.filter((line) => line.trim() !== "");
+  return {
+    ...explanation,
+    symbols: explanation.symbols.filter((s) => s.symbol.trim() !== "" && s.meaning.trim() !== ""),
+    derivation: {
+      ...explanation.derivation,
+      steps: explanation.derivation.steps.filter((step) => step.maths.trim() !== "" || step.why.trim() !== ""),
+    },
+    conditions: kept(explanation.conditions),
+    in_context: kept(explanation.in_context),
+    pitfalls: kept(explanation.pitfalls),
+  };
 }

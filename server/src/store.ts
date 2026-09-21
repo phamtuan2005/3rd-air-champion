@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { Material, MaterialSource, StudyItem, StudyKind, SubjectId } from "@tilearn/shared";
+import { isSubjectId, type FormulaExplanationItem, type FormulaKey, type Material, type MaterialSource, type StudyItem, type StudyKind, type SubjectId } from "@tilearn/shared";
 
 // Materials live on disk, one folder each:
 //   <dataDir>/materials/<id>/material.json    what it is
@@ -14,6 +14,14 @@ import type { Material, MaterialSource, StudyItem, StudyKind, SubjectId } from "
 // Ids come back from the browser in URLs. Accepting only the UUIDs we issue
 // means an id like "../../somewhere" can never reach path.join.
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Formula explanations live outside the materials, because they belong to the
+// hand-written sheet rather than to anybody's upload:
+//   <dataDir>/explanations/<subject>/<topic>/<formula>.<language>.json
+// Every student shares them, so a formula is explained once per language and
+// every later tap on it is free. Topic ids are the ones on the sheet, which
+// formulas.test.ts holds to this shape.
+const TOPIC_PATTERN = /^[a-z-]+$/;
 
 export interface SavedSource {
   material: Material;
@@ -91,6 +99,26 @@ export class MaterialStore {
     const updated: Material = { ...material, study: { ...material.study, [item.kind]: item.generatedAt } };
     await writeJson(path.join(dir, "material.json"), updated);
     return updated;
+  }
+
+  private explanationFile(key: FormulaKey): string {
+    if (!isSubjectId(key.subject) || !TOPIC_PATTERN.test(key.topicId)) throw new Error("Not a formula on the sheet");
+    // The formula name becomes a file name. The slug keeps the folder readable
+    // while the hash of the full name keeps two formulas apart that slugify the
+    // same ("Half-life" and "Half life"), and neither can contain a separator.
+    const slug = key.formula.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "formula";
+    const hash = createHash("sha256").update(key.formula).digest("hex").slice(0, 8);
+    return path.join(this.dataDir, "explanations", key.subject, key.topicId, `${slug}-${hash}.${key.language}.json`);
+  }
+
+  async getExplanation(key: FormulaKey): Promise<FormulaExplanationItem | null> {
+    return readJson<FormulaExplanationItem>(this.explanationFile(key));
+  }
+
+  async saveExplanation(item: FormulaExplanationItem): Promise<void> {
+    const file = this.explanationFile(item);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await writeJson(file, item);
   }
 
   async delete(id: string): Promise<boolean> {

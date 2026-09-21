@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LANGUAGES } from "./language.js";
+import { LANGUAGES, type Language } from "./language.js";
 import type { SubjectId } from "./subjects.js";
 
 // These schemas are sent to Claude as structured-output formats, so they avoid
@@ -144,4 +144,65 @@ export interface StudyItem<K extends StudyKind = StudyKind> {
   options: StudyOptions;
   generatedAt: string;
   content: StudyContentByKind[K];
+}
+
+// A formula explanation is not one of the four study kinds above: it belongs to
+// a formula on the hand-written sheet, not to a student's material, so every
+// student sees the same one and it is made at most once per language. The sheet
+// itself stays hand-written — this explains the formula the sheet shows, and
+// never replaces it.
+export const FormulaExplanationSchema = z.object({
+  in_short: markdown("Two or three sentences in plain words: what the formula says and what a student uses it for"),
+  symbols: z.array(
+    z.object({
+      symbol: z.string().describe("The symbol as it appears in the formula, LaTeX without surrounding $ signs"),
+      name: z.string().describe("What the symbol is called"),
+      unit: z
+        .string()
+        .describe("Its unit, LaTeX without surrounding $ signs. An empty string when the quantity has no unit"),
+      meaning: markdown(
+        "What this quantity is, and what happens to the result when it gets bigger or smaller. This is the part a student is stuck on, so be concrete",
+      ),
+    }),
+  ),
+  derivation: z.object({
+    start: markdown(
+      "Where the formula comes from: the definition, law or earlier formula it is built on. When it is itself a definition and there is nothing to derive, say that plainly instead of inventing a derivation",
+    ),
+    steps: z
+      .array(
+        z.object({
+          maths: z
+            .string()
+            .describe("The line of maths for this step, LaTeX without surrounding $ signs. An empty string when the step is words only"),
+          why: markdown("Why this step is allowed and what it gets you"),
+        }),
+      )
+      .describe("The steps from the starting point to the formula. An empty array when the formula is a definition"),
+  }),
+  conditions: z.array(markdown("One condition or assumption the formula needs, and what goes wrong when it does not hold")),
+  in_context: z.array(
+    markdown("One real situation a student would meet, saying what the formula tells you there and what the numbers mean"),
+  ),
+  pitfalls: z.array(markdown("One mistake students make with this formula and how to avoid it")),
+});
+
+export type FormulaExplanation = z.infer<typeof FormulaExplanationSchema>;
+
+/**
+ * Which formula an explanation belongs to. `formula` is always the ENGLISH
+ * name, because that is what the German sheet is keyed by too: a student who
+ * switches language gets the German explanation of the same formula rather
+ * than paying for a second one under a German name.
+ */
+export interface FormulaKey {
+  subject: SubjectId;
+  topicId: string;
+  formula: string;
+  language: Language;
+}
+
+export interface FormulaExplanationItem extends FormulaKey {
+  generatedAt: string;
+  content: FormulaExplanation;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { scoreExam, scoreQuiz, tidyExam, tidyQuiz } from "./checks.js";
-import type { Exam, Quiz } from "./study.js";
+import { scoreExam, scoreQuiz, tidyExam, tidyFormulaExplanation, tidyQuiz } from "./checks.js";
+import type { Exam, FormulaExplanation, Quiz } from "./study.js";
 
 const question = (correct_option: number, options = ["a", "b", "c", "d"]) => ({
   question: "?",
@@ -74,5 +74,33 @@ describe("scoring", () => {
       ],
     });
     expect(scoreExam(exam, [[true, false], []])).toEqual({ scored: 1, total: 7 });
+  });
+});
+
+describe("tidyFormulaExplanation", () => {
+  const explanation: FormulaExplanation = {
+    in_short: "Force is mass times acceleration.",
+    symbols: [
+      { symbol: "F", name: "force", unit: "N", meaning: "The resultant force." },
+      { symbol: "", name: "", unit: "", meaning: "" },
+      { symbol: "m", name: "mass", unit: "kg", meaning: "   " },
+    ],
+    derivation: { start: "From momentum.", steps: [{ maths: "F = ma", why: "" }, { maths: "", why: "" }] },
+    conditions: ["Constant mass.", "  "],
+    in_context: [""],
+    pitfalls: ["Using one force, not the resultant."],
+  };
+
+  // Structured outputs guarantee the shape, not that every slot was worth
+  // filling. A blank bullet renders as a dot next to nothing, which reads as a
+  // broken page rather than as a short explanation.
+  it("drops symbols and bullets that say nothing, and keeps the rest", () => {
+    const tidy = tidyFormulaExplanation(explanation);
+    expect(tidy.symbols.map((s) => s.symbol)).toEqual(["F"]);
+    expect(tidy.derivation.steps).toEqual([{ maths: "F = ma", why: "" }]);
+    expect(tidy.conditions).toEqual(["Constant mass."]);
+    expect(tidy.in_context).toEqual([]);
+    expect(tidy.pitfalls).toHaveLength(1);
+    expect(tidy.in_short).toBe(explanation.in_short);
   });
 });

@@ -3,9 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { StudyContentByKind, StudyKind } from "@tilearn/shared";
+import type { FormulaExplanation, StudyContentByKind, StudyKind } from "@tilearn/shared";
 import { createApp } from "./app.js";
-import { GenerationError, sourceBlocks, type Generator } from "./generate.js";
+import { GenerationError, sourceBlocks, type ExplainRequest, type Generator } from "./generate.js";
 import { MaterialStore } from "./store.js";
 
 const PDF = Buffer.from("%PDF-1.4\n%fake but starts right\n");
@@ -19,13 +19,28 @@ const quiz: StudyContentByKind["quiz"] = {
   ],
 };
 
+const explanation: FormulaExplanation = {
+  in_short: "Force is mass times acceleration.",
+  symbols: [{ symbol: "F", name: "force", unit: String.raw`	ext{N}`, meaning: "The resultant force." }],
+  derivation: { start: "From the rate of change of momentum.", steps: [{ maths: "F = ma", why: "Constant mass." }] },
+  conditions: ["Constant mass."],
+  in_context: ["A trolley pushed across a bench."],
+  pitfalls: ["Using one force instead of the resultant."],
+};
+
 class FakeGenerator implements Generator {
   calls: { kind: StudyKind; options: unknown }[] = [];
+  explained: ExplainRequest[] = [];
   failWith?: Error;
   async generate<K extends StudyKind>(kind: K, _source: unknown, options: unknown): Promise<StudyContentByKind[K]> {
     this.calls.push({ kind, options });
     if (this.failWith) throw this.failWith;
     return quiz as StudyContentByKind[K];
+  }
+  async explain(request: ExplainRequest): Promise<FormulaExplanation> {
+    this.explained.push(request);
+    if (this.failWith) throw this.failWith;
+    return explanation;
   }
 }
 
@@ -201,5 +216,73 @@ describe("what Claude is sent", () => {
     expect(await blocks(photo.id)).toMatchObject([{ type: "image", source: { type: "base64", media_type: "image/png" } }]);
     expect(await blocks(notes.id)).toMatchObject([{ type: "document", source: { type: "text", data: "OIL RIG" } }]);
     expect(await blocks(topic.id)).toEqual([{ type: "text", text: "Topic: Limits" }]);
+  });
+});
+
+describe("explaining a formula", () => {
+  const url = "/api/formulas/physics/forces/Newton%27s%20second%20law";
+
+  it("explains a formula once, saves it, and serves the saved copy to everyone after", async () => {
+    const before = await request(app).get(url);
+    expect(before.status).toBe(200);
+    expect(before.body.item).toBeNull();
+
+    const made = await request(app).post(url);
+    expect(made.status).toBe(201);
+    expect(made.body.item.content).toEqual(explanation);
+    expect(made.body.item.formula).toBe("Newton's second law");
+
+    const read = await request(app).get(url);
+    expect(read.body.item.content).toEqual(explanation);
+    expect(generator.explained).toHaveLength(1);
+  });
+
+  // The formula never changes, so a second ask has nothing to remake and must
+  // not quietly cost a second request.
+  it("answers a second ask from the saved copy instead of paying again", async () => {
+    await request(app).post(url);
+    const again = await request(app).post(url);
+    expect(again.status).toBe(200);
+    expect(again.body.item.content).toEqual(explanation);
+    expect(generator.explained).toHaveLength(1);
+  });
+
+  it("sends Claude the formula off the sheet, in the language the student is in", async () => {
+    await request(app).post(url).set("x-tilearn-language", "de");
+    expect(generator.explained[0]).toMatchObject({ subject: "physics", language: "de" });
+    expect(generator.explained[0].formula.name).toBe("Zweites Newtonsches Gesetz");
+    expect(generator.explained[0].formula.latex).toContain("F = ma");
+  });
+
+  // Filed under the English name, so the German explanation of the same formula
+  // is a separate file rather than a separate formula.
+  it("keeps the two languages apart under the one English name", async () => {
+    await request(app).post(url);
+    const german = await request(app).get(url).set("x-tilearn-language", "de");
+    expect(german.body.item).toBeNull();
+    await request(app).post(url).set("x-tilearn-language", "de");
+    expect(generator.explained.map((e) => e.language)).toEqual(["en", "de"]);
+    expect((await request(app).get(url)).body.item.language).toBe("en");
+  });
+
+  it("explains nothing that is not on the hand-checked sheet", async () => {
+    for (const bad of [
+      "/api/formulas/physics/forces/Made%20up%20law",
+      "/api/formulas/physics/no-such-topic/Newton%27s%20second%20law",
+      "/api/formulas/biology/forces/Newton%27s%20second%20law",
+      "/api/formulas/physics/..%2F..%2Fsecrets/x",
+    ]) {
+      expect((await request(app).post(bad)).status, bad).toBe(404);
+      expect((await request(app).get(bad)).status, bad).toBe(404);
+    }
+    expect(generator.explained).toHaveLength(0);
+  });
+
+  it("passes a failure on in the student's language and saves nothing", async () => {
+    generator.failWith = new GenerationError("notConnected", 503);
+    const res = await request(app).post(url).set("x-tilearn-language", "de");
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatch(/noch nicht mit Claude verbunden/);
+    expect((await request(app).get(url)).body.item).toBeNull();
   });
 });

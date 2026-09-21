@@ -534,11 +534,49 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .formula-wide { grid-column: 1 / -1; }
 .formula .katex-display { margin: 0.5em 0; }
 
+/* Tapping the formula itself opens its explanation. The button holds only the
+   words — a button may not contain the divs KaTeX draws display maths in — and
+   stretches its hit area over the name and the formula above it. */
+.formula-head { position: relative; }
+.formula-open {
+  display: block; background: none; border: 0; padding: 0; margin-top: 2px;
+  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--accent);
+  cursor: pointer; text-align: left; opacity: 0; transition: opacity 0.12s;
+}
+.formula-open::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+.formula-head:hover .formula-open, .formula-open:focus-visible, .formula-open[aria-expanded="true"] { opacity: 1; }
+.formula-open:focus-visible { outline: none; }
+.formula-open:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* Without a pointer there is no hover to reveal it, so it is always there. */
+@media (hover: none) { .formula-open { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .formula-open { transition: none; } }
+.formula-explanation { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; display: flex; flex-direction: column; gap: 12px; }
+.formula-explanation section { display: flex; flex-direction: column; gap: 4px; }
+.formula-explanation h3 { margin: 0; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.formula-explanation p { margin: 0; }
+.formula-explanation ul, .formula-explanation ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.formula-explanation li > p { margin: 0; }
+.formula-explanation-note { border-top: 1px dashed var(--line); padding-top: 8px; }
+
+/* A table would be four columns wide inside a card that is 280px at its
+   narrowest, so each symbol is a row of its own with its meaning beneath. */
+.symbol-list { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.symbol-list dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-weight: 600; }
+.symbol-list dd { margin: 2px 0 0; font-size: 0.875rem; }
+.symbol-name { font-weight: 400; }
+.symbol-unit { font-weight: 400; font-size: 0.8rem; }
+
+/* The derivation is the part students read line by line, so each step keeps its
+   own maths above the sentence that says why it is allowed. */
+.derivation > li { padding-left: 2px; }
+.derivation .katex-display { margin: 0.3em 0; }
+
 @media print {
   .topbar, .crumbs, .sheet-tools, .topic-table, .back-to-top, .formula-sheet .lede, .rail { display: none; }
   .with-rail { display: block; }
   .page { padding: 0; max-width: none; }
   .card { box-shadow: none; }
+  .formula-open { display: none; }
   .formula { break-inside: avoid; }
   .formula-topic h2 { break-after: avoid; }
 }

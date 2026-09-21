@@ -47,6 +47,14 @@ wrong formula learns the mistake. Hand-written content (the formula sheets in
 `shared/src/formulas/`, the demo seed) gets checked by hand. The formula test
 only proves the LaTeX renders, not that the physics is right.
 
+**A formula sheet stays hand-written; its explanations are not.** Tapping a
+formula asks Claude to explain that exact entry — the entry is sent to it, so it
+explains the sheet's version rather than the one it would have written. The
+formula a student reads is still the checked one, and the explanation under it
+says plainly that it is not. Explanations are filed by the ENGLISH formula name
+in both languages, so renaming an English formula orphans its saved
+explanations as well as its translation.
+
 **Formula sheets:** separate equations in one entry go side by side with
 `\qquad`, which the page splits onto their own lines. Topic ids are link
 anchors, so do not rename them. Adding or removing a topic means updating
