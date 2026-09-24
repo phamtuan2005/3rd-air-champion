@@ -149,6 +149,9 @@ export function FormulaTopicsCard({ subject }: { subject: SubjectId }) {
       <Link to={sheet} className="rail-link">
         {t.rail.openSheet} →
       </Link>
+      <Link to={`/${subject}/flashcards`} className="rail-link">
+        {t.flashcards.open} →
+      </Link>
     </div>
   );
 }

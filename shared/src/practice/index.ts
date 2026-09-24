@@ -3,8 +3,10 @@ import type { Language } from "../language.js";
 import type { SubjectId } from "../subjects.js";
 import { CHEMISTRY_PRACTICE } from "./chemistry.js";
 import { CHEMISTRY_PRACTICE_DE } from "./de/chemistry.js";
+import { ENGINEERING_PRACTICE_DE } from "./de/engineering.js";
 import { MATHS_PRACTICE_DE } from "./de/maths.js";
 import { PHYSICS_PRACTICE_DE } from "./de/physics.js";
+import { ENGINEERING_PRACTICE } from "./engineering.js";
 import { MATHS_PRACTICE } from "./maths.js";
 import { PHYSICS_PRACTICE } from "./physics.js";
 import type { PracticeProblem, PracticeSets, PracticeTranslation } from "./types.js";
@@ -17,7 +19,8 @@ export * from "./types.js";
  * loads them only on the practice page.
  *
  * Every formula-sheet topic has a set except the two "constants" tables, which
- * are for looking things up, not for practising. A subject added later can
+ * are for looking things up, not for practising, and the eight engineering
+ * topics nobody has written problems for yet. A subject added later can
  * start with an empty list: everything that reads this copes with one rather
  * than assuming every subject has problems.
  */
@@ -25,12 +28,18 @@ export const PRACTICE_SETS: PracticeSets = {
   maths: MATHS_PRACTICE,
   physics: PHYSICS_PRACTICE,
   chemistry: CHEMISTRY_PRACTICE,
+  // Engineering has three of its eleven topics so far, the ones a chemical
+  // engineer's first year is actually spent in. The other eight sheet topics
+  // have no set, which practiceSet() handles by skipping them: the page shows
+  // the three that exist rather than listing eight empty ones.
+  engineering: ENGINEERING_PRACTICE,
 };
 
 export const GERMAN_PRACTICE: Record<SubjectId, PracticeTranslation> = {
   maths: MATHS_PRACTICE_DE,
   physics: PHYSICS_PRACTICE_DE,
   chemistry: CHEMISTRY_PRACTICE_DE,
+  engineering: ENGINEERING_PRACTICE_DE,
 };
 
 /** A topic's problems, with the name and description the formula sheet gives it. */

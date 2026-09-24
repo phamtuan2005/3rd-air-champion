@@ -53,6 +53,9 @@ function FormulaSheet({ subject }: { subject: SubjectId }) {
           placeholder={t.sheet.searchPlaceholder}
           aria-label={t.sheet.searchLabel}
         />
+        <Link className="button-quiet" to={`/${subject}/flashcards`}>
+          {t.flashcards.open}
+        </Link>
         <button className="button-quiet" onClick={() => window.print()}>
           {t.sheet.print}
         </button>

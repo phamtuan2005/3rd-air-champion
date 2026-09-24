@@ -158,6 +158,10 @@ const en = {
     allRight: "All correct – nice work!",
     solid: "Solid! Read the explanations for the ones you missed.",
     readAndRetry: "Have a look at the explanations below, then give it another go.",
+    // Shown when an attempt is restored. Said plainly rather than left for the
+    // student to work out from answers they do not remember giving.
+    resumed: "Your answers from last time are still here.",
+    startFresh: "Start fresh",
   },
 
   exam: {
@@ -177,6 +181,8 @@ const en = {
     timeLeft: (clock: string) => `${clock} left`,
     timeUp: "Time's up! Finish your sentence, then mark your paper.",
     stop: "Stop",
+    resumed: "Your ticks and your clock from last time are still here.",
+    startFresh: "Start fresh",
   },
 
   sheet: {
@@ -246,6 +252,29 @@ const en = {
     print: "Print these problems",
     openPractice: "Open the practice problems",
     checkedByHand: "These are written and checked by hand, not by AI, so you can trust the answers.",
+  },
+
+  flashcards: {
+    title: (subject: string) => `${subject} flashcards`,
+    lede: "The name is on the front. Say the formula out loud, then turn the card over and see how you did.",
+    // The cards are the sheet dealt out one at a time, so they cost nothing to
+    // open and nothing here is AI-written. Worth saying, because everything
+    // else that quizzes a student in TiLearn is generated.
+    fromTheSheet: "Straight off the formula sheet, so these are the versions written and checked by hand.",
+    loading: "Shuffling the cards…",
+    open: "Test yourself on these",
+    topic: "Topic",
+    allTopics: "All topics",
+    shuffle: "Shuffle",
+    cardOf: (n: number, total: number) => `Card ${n} of ${total}`,
+    turnOver: "Turn it over",
+    knew: "I knew it",
+    notYet: "Not yet",
+    back: "Back a card",
+    done: (knew: number, total: number) => `You knew ${knew} of ${total}.`,
+    allKnown: "Every card, first time. Pick another topic, or shuffle this one and go again.",
+    againWithMissed: (n: number) => (n === 1 ? "Go again with the one you missed" : `Go again with the ${n} you missed`),
+    startOver: "Start over",
   },
 };
 
@@ -408,6 +437,8 @@ const de: Messages = {
     allRight: "Alles richtig – stark!",
     solid: "Gut gemacht! Lies dir die Erklärungen zu den Fragen durch, die du falsch hattest.",
     readAndRetry: "Lies dir die Erklärungen unten durch und probier's dann nochmal.",
+    resumed: "Deine Antworten von letztem Mal sind noch da.",
+    startFresh: "Neu anfangen",
   },
 
   exam: {
@@ -427,6 +458,8 @@ const de: Messages = {
     timeLeft: (clock) => `noch ${clock}`,
     timeUp: "Zeit ist um! Schreib noch deinen Satz fertig und bewerte dann deine Klausur.",
     stop: "Stopp",
+    resumed: "Deine Häkchen und deine Uhr von letztem Mal sind noch da.",
+    startFresh: "Neu anfangen",
   },
 
   sheet: {
@@ -491,6 +524,26 @@ const de: Messages = {
     print: "Aufgaben drucken",
     openPractice: "Zu den Übungsaufgaben",
     checkedByHand: "Diese Aufgaben sind von Hand geschrieben und geprüft, nicht von einer KI – auf die Lösungen kannst du dich verlassen.",
+  },
+
+  flashcards: {
+    title: (subject) => `Karteikarten ${subject}`,
+    lede: "Vorne steht der Name. Sag die Formel laut auf und dreh die Karte dann um.",
+    fromTheSheet: "Direkt aus der Formelsammlung – also die von Hand geschriebenen und geprüften Versionen.",
+    loading: "Karten werden gemischt…",
+    open: "Dich selbst abfragen",
+    topic: "Thema",
+    allTopics: "Alle Themen",
+    shuffle: "Mischen",
+    cardOf: (n, total) => `Karte ${n} von ${total}`,
+    turnOver: "Umdrehen",
+    knew: "Wusste ich",
+    notYet: "Noch nicht",
+    back: "Eine Karte zurück",
+    done: (knew, total) => `Du wusstest ${knew} von ${total}.`,
+    allKnown: "Alle Karten auf Anhieb. Nimm dir ein anderes Thema vor oder misch dieses nochmal.",
+    againWithMissed: (n) => (n === 1 ? "Nochmal mit der einen, die du nicht wusstest" : `Nochmal mit den ${n}, die du nicht wusstest`),
+    startOver: "Von vorne",
   },
 };
 

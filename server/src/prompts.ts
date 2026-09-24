@@ -8,6 +8,11 @@ const SUBJECT_GUIDANCE: Record<SubjectId, string> = {
     "Carry units through every calculation and give answers to a sensible number of significant figures. Name the law or principle a step uses. Where a diagram would help, describe it in words: what is drawn, which way the arrows point, what is labelled.",
   chemistry:
     "Balance every equation, including charges in ionic and redox equations, and give state symbols where they matter. Write formulas and equations with mhchem (\\ce{...}). For mechanisms, describe electron movement step by step. Mention safety hazards when a practical is involved.",
+  // The one subject whose students have finished school, so the usual "do not
+  // pull in university content" rule would aim too low here: first-year degree
+  // content is exactly what they are preparing for.
+  engineering:
+    "This student has finished school and is preparing for the first year of an engineering degree, so first-year university level is the right level, not school level. Carry units through every calculation, state every assumption a model makes (rigid body, incompressible flow, small angles, linear elasticity) and say when it stops holding. Name the law or principle each step uses. Where a free-body diagram, a circuit or a section would help, describe it in words: what is drawn, which way the arrows point, what is labelled. Say which sign convention you are using before you use it. Give answers to a sensible number of significant figures, and sanity-check the magnitude against a value a student could recognise.",
 };
 
 // The student picks the language in the app. It used to follow the language of

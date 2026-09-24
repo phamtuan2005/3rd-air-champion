@@ -1,25 +1,41 @@
 import { scoreQuiz, type Quiz } from "@tilearn/shared";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { forgetAttempt, loadQuizAttempt, saveAttempt } from "../attempts";
 import { Rich } from "../components/Rich";
 import { useLanguage } from "../i18n";
 
 const LETTERS = "ABCDEFGH";
 
-export function QuizView({ quiz }: { quiz: Quiz }) {
+export function QuizView({ quiz, attemptId }: { quiz: Quiz; attemptId: string }) {
   const { t } = useLanguage();
-  const [answers, setAnswers] = useState<(number | null)[]>(() => quiz.questions.map(() => null));
-  const [checked, setChecked] = useState(false);
+  // Read once, on mount. After that the state below is the truth, and re-reading
+  // storage would fight the student's own clicks.
+  const saved = useMemo(() => loadQuizAttempt(attemptId, quiz), [attemptId, quiz]);
+  const [answers, setAnswers] = useState<(number | null)[]>(() => saved?.answers ?? quiz.questions.map(() => null));
+  const [checked, setChecked] = useState(() => saved?.checked ?? false);
+  // Only so it can be said once, and only while the restored answers are untouched.
+  const [resumed, setResumed] = useState(() => saved !== null);
   const answered = answers.filter((a) => a !== null).length;
   const score = scoreQuiz(quiz, answers);
 
+  // An untouched quiz saves nothing, so merely opening one does not use up a
+  // slot in the store — and starting again clears the attempt by the same
+  // route, rather than needing a call of its own.
+  useEffect(() => {
+    if (checked || answers.some((a) => a !== null)) saveAttempt(attemptId, { answers, checked });
+    else forgetAttempt(attemptId);
+  }, [attemptId, answers, checked]);
+
   function pick(question: number, option: number) {
     if (checked) return;
+    setResumed(false);
     setAnswers((current) => current.map((a, i) => (i === question ? option : a)));
   }
 
   function restart() {
     setAnswers(quiz.questions.map(() => null));
     setChecked(false);
+    setResumed(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -30,6 +46,14 @@ export function QuizView({ quiz }: { quiz: Quiz }) {
   return (
     <article className="study">
       <h2>{quiz.title}</h2>
+      {resumed && !checked && (
+        <p className="notice resumed">
+          {t.quiz.resumed}{" "}
+          <button className="link-button" onClick={restart}>
+            {t.quiz.startFresh}
+          </button>
+        </p>
+      )}
       {checked && <ScoreBanner correct={score.correct} total={score.total} onRestart={restart} />}
 
       <ol className="questions">

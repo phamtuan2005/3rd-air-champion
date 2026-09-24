@@ -2,8 +2,10 @@ import type { Language } from "../language.js";
 import type { SubjectId } from "../subjects.js";
 import { CHEMISTRY_FORMULAS } from "./chemistry.js";
 import { CHEMISTRY_DE } from "./de/chemistry.js";
+import { ENGINEERING_DE } from "./de/engineering.js";
 import { MATHS_DE } from "./de/maths.js";
 import { PHYSICS_DE } from "./de/physics.js";
+import { ENGINEERING_FORMULAS } from "./engineering.js";
 import { MATHS_FORMULAS } from "./maths.js";
 import { PHYSICS_FORMULAS } from "./physics.js";
 import type { Formula, FormulaSheets, FormulaTopic, SheetTranslation } from "./types.js";
@@ -17,12 +19,14 @@ export const FORMULA_SHEETS: FormulaSheets = {
   maths: MATHS_FORMULAS,
   physics: PHYSICS_FORMULAS,
   chemistry: CHEMISTRY_FORMULAS,
+  engineering: ENGINEERING_FORMULAS,
 };
 
 export const GERMAN_SHEETS: Record<SubjectId, SheetTranslation> = {
   maths: MATHS_DE,
   physics: PHYSICS_DE,
   chemistry: CHEMISTRY_DE,
+  engineering: ENGINEERING_DE,
 };
 
 /**

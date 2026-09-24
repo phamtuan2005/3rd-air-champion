@@ -1,9 +1,10 @@
 # TiLearn
 
-A study and revision app for students: maths, physics and chemistry to start.
-Students add material (a file, pasted notes, or a topic) and TiLearn makes a
-summary, an overview, a quiz and a mock exam from it. See README.md for the
-layout.
+A study and revision app for students: maths, physics and chemistry at school
+level, plus Engineering Fundamentals for the step from school into an
+engineering degree. Students add material (a file, pasted notes, or a topic)
+and TiLearn makes a summary, an overview, a quiz and a mock exam from it. See
+README.md for the layout.
 
 This is not part of the TT House apps. None of their rules or business facts
 apply here.

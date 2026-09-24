@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import { api } from "../api";
+import { attemptKey } from "../attempts";
 import { FormulaTopicsCard, ProgressCard, Rail } from "../components/Rail";
 import { StudyOptionsForm } from "../components/StudyOptionsForm";
 import { StudySkeleton } from "../components/StudySkeleton";
@@ -188,7 +189,7 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
                   </button>
                 </p>
               )}
-              <StudyView item={item} />
+              <StudyView item={item} materialId={material.id} />
               <footer className="study-footer muted small">
                 {t.material.made(dateTime(item.generatedAt))} ·{" "}
                 <button className="link-button" onClick={() => setRemaking(true)}>
@@ -215,17 +216,19 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
   );
 }
 
-function StudyView({ item }: { item: StudyItem }) {
+function StudyView({ item, materialId }: { item: StudyItem; materialId: string }) {
   // Keyed by generatedAt so answers and marks from an old quiz do not carry
-  // over onto the questions of a new one.
+  // over onto the questions of a new one. The saved attempt is keyed on it too,
+  // for the same reason.
+  const attemptId = attemptKey(materialId, item.kind, item.generatedAt);
   switch (item.kind) {
     case "summary":
       return <SummaryView content={(item as StudyItem<"summary">).content} />;
     case "overview":
       return <OverviewView content={(item as StudyItem<"overview">).content} />;
     case "quiz":
-      return <QuizView key={item.generatedAt} quiz={(item as StudyItem<"quiz">).content} />;
+      return <QuizView key={item.generatedAt} attemptId={attemptId} quiz={(item as StudyItem<"quiz">).content} />;
     case "exam":
-      return <ExamView key={item.generatedAt} exam={(item as StudyItem<"exam">).content} />;
+      return <ExamView key={item.generatedAt} attemptId={attemptId} exam={(item as StudyItem<"exam">).content} />;
   }
 }

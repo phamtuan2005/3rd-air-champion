@@ -3,7 +3,7 @@ import type { Messages } from "./i18n/messages";
 
 // Only the counts, so the subject page does not pull the formula sheets into
 // the main bundle. formulas.test.ts fails if these fall out of step.
-export const FORMULA_TOPIC_COUNTS: Record<SubjectId, number> = { maths: 8, physics: 13, chemistry: 11 };
+export const FORMULA_TOPIC_COUNTS: Record<SubjectId, number> = { maths: 8, physics: 13, chemistry: 11, engineering: 12 };
 
 export function describeSource(source: MaterialSource, t: Messages): string {
   switch (source.kind) {
@@ -26,5 +26,5 @@ export function formatBytes(bytes: number, locale: string): string {
 // subject has no problems written yet, and the subject page leaves the card out
 // rather than linking to an empty page. practice.test.ts checks both numbers
 // against the real sets.
-export const PRACTICE_TOPIC_COUNTS: Record<SubjectId, number> = { maths: 8, physics: 12, chemistry: 10 };
-export const PRACTICE_PROBLEM_COUNTS: Record<SubjectId, number> = { maths: 48, physics: 72, chemistry: 60 };
+export const PRACTICE_TOPIC_COUNTS: Record<SubjectId, number> = { maths: 8, physics: 12, chemistry: 10, engineering: 3 };
+export const PRACTICE_PROBLEM_COUNTS: Record<SubjectId, number> = { maths: 48, physics: 72, chemistry: 60, engineering: 18 };

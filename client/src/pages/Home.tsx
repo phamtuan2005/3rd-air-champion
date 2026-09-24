@@ -133,6 +133,7 @@ function SubjectCard({ id, materialCount, firstVisit }: { id: SubjectId; materia
         <span className="subject-name">{subject.name}</span>
         <span className="subject-tagline">{subject.tagline}</span>
       </span>
+      <span className="subject-description">{subject.description}</span>
       <span className="subject-facts">
         <span>
           {materialCount !== null && `${t.home.materialCount(materialCount)} · `}

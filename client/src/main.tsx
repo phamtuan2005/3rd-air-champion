@@ -16,6 +16,10 @@ const FormulaSheetPage = lazy(() => import("./pages/FormulaSheetPage"));
 // page needs them.
 const PracticePage = lazy(() => import("./pages/PracticePage"));
 
+// And again for the flashcards, which are the formula sheets dealt out one at
+// a time rather than a second copy of them.
+const FlashcardsPage = lazy(() => import("./pages/FlashcardsPage"));
+
 function SheetLoading() {
   const { t } = useLanguage();
   return <p className="muted">{t.sheet.loading}</p>;
@@ -24,6 +28,11 @@ function SheetLoading() {
 function PracticeLoading() {
   const { t } = useLanguage();
   return <p className="muted">{t.practice.loading}</p>;
+}
+
+function FlashcardsLoading() {
+  const { t } = useLanguage();
+  return <p className="muted">{t.flashcards.loading}</p>;
 }
 
 createRoot(document.getElementById("root")!).render(
@@ -47,6 +56,14 @@ createRoot(document.getElementById("root")!).render(
               element={
                 <Suspense fallback={<PracticeLoading />}>
                   <PracticePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path=":subject/flashcards"
+              element={
+                <Suspense fallback={<FlashcardsLoading />}>
+                  <FlashcardsPage />
                 </Suspense>
               }
             />

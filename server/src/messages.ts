@@ -32,7 +32,7 @@ interface Messages {
 }
 
 const en: Messages = {
-  chooseSubject: "Pick maths, physics or chemistry.",
+  chooseSubject: "Pick maths, physics, chemistry or engineering.",
   unsupportedFile: (extensions) => `TiLearn can read ${extensions} files. Got something else? Save it as a PDF first.`,
   fileTooBig: (mb) => `Files can be up to ${mb} MB. Split bigger ones into chapters.`,
   tooMuchText: "That's too much text for one go. Split it into chapters.",
@@ -58,7 +58,7 @@ const en: Messages = {
 };
 
 const de: Messages = {
-  chooseSubject: "Such dir Mathe, Physik oder Chemie aus.",
+  chooseSubject: "Such dir Mathe, Physik, Chemie oder Ingenieurgrundlagen aus.",
   unsupportedFile: (extensions) => `TiLearn kann diese Dateien lesen: ${extensions}. Alles andere speicherst du am besten erst als PDF.`,
   fileTooBig: (mb) => `Dateien dürfen bis zu ${mb} MB groß sein. Teil größere in Kapitel auf.`,
   tooMuchText: "Das ist zu viel Text auf einmal. Teil ihn in Kapitel auf.",

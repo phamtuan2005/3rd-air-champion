@@ -7,6 +7,10 @@
   --line: #e2dfd6;
   --accent: #2f5bd3;
   --accent-soft: #e6ecfb;
+  /* The logo blue. Deliberately not --accent: the mark sits on its own tile,
+     which is the opposite of the page, so a colour tuned for a dark page is
+     washed out on the near-white dark-mode tile. This one holds in both. */
+  --brand: #2f5bd3;
   --good: #1d7a4a;
   --good-soft: #e3f3ea;
   --bad: #b3372b;
@@ -42,10 +46,12 @@
 .subject-maths { --accent: #2f5bd3; --accent-soft: #e6ecfb; }
 .subject-physics { --accent: #c05a12; --accent-soft: #fbeee3; }
 .subject-chemistry { --accent: #178467; --accent-soft: #e1f3ed; }
+.subject-engineering { --accent: #6b46c1; --accent-soft: #ede7f9; }
 @media (prefers-color-scheme: dark) {
   .subject-maths { --accent: #7c9bff; --accent-soft: #232b45; }
   .subject-physics { --accent: #f29a57; --accent-soft: #3a2a1d; }
   .subject-chemistry { --accent: #4fcfa6; --accent-soft: #183a30; }
+  .subject-engineering { --accent: #b49bf0; --accent-soft: #2c2447; }
 }
 
 * { box-sizing: border-box; }
@@ -68,16 +74,9 @@ section { margin-top: 2rem; }
   background: var(--surface);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; color: var(--text); text-decoration: none; }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--text);
-  color: var(--bg);
-  font-size: 0.8rem;
-}
+/* The mark carries its own size and colours (components/Logo.tsx); all this
+   has to do is stop the flex row squashing it when the wordmark has room. */
+.brand .logo { flex: none; }
 /* 1180px rather than the old 900px: on a laptop the narrow column left about
    40% of the screen blank on each side and the pages felt empty. Reading text
    keeps its own shorter measure (.prose), and the side rail takes the rest. */
@@ -122,6 +121,10 @@ h1, h2, h3, h4, .formula-name, .topic-table td, .material-title, .option, .quest
 .subject-text { display: flex; flex-direction: column; gap: 2px; }
 .subject-name { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
 .subject-tagline { color: var(--muted); }
+/* A size below the tagline, so the two muted lines read as a heading and a
+   sentence rather than as one block of grey. The facts row keeps its
+   margin-top:auto, so cards stay aligned however long the sentence runs. */
+.subject-description { font-size: 0.9rem; line-height: 1.5; color: var(--muted); }
 .subject-facts { display: flex; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--muted); }
 .subject-go { color: var(--accent); font-weight: 600; }
 .subject-heading { color: var(--accent); }
@@ -631,4 +634,60 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
   .practice-tools, .practice-page .lede, .practice-page .rail-link, .reveal-row, .reveal-panel { display: none !important; }
   .problem-card { break-inside: avoid; }
   .practice-topic h2 { break-after: avoid; }
+}
+
+/* The "still here" line above a restored quiz or mock exam. Quieter than a
+   notice proper: it is good news, not something that needs attention. */
+.notice.resumed { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0 0 16px; font-size: 0.9rem; color: var(--muted); }
+
+.flashcard-tools { display: flex; align-items: flex-end; gap: 10px 16px; flex-wrap: wrap; margin: 20px 0 14px; }
+.flashcard-topic { display: flex; flex-direction: column; gap: 4px; }
+.flashcard-topic select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 14px;
+  max-width: min(100%, 22rem);
+}
+
+/* A whole card that turns over on a tap, so the answer is never a small target
+   to hunt for on a phone. min-height keeps the front and the back roughly the
+   same size: the page jumping as the card turns is what makes a deck tiring. */
+.flashcard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Centred, so a short back (a formula with no symbols and no note) does not
+     leave the card looking half empty. The prompt keeps its auto margin and
+     still sits at the foot. */
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 250px;
+  margin: 10px 0 16px;
+  padding: 24px 20px;
+  text-align: center;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.flashcard:hover { border-color: var(--accent); }
+.flashcard-name { font-size: 1.5rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.flashcard-prompt { margin-top: auto; }
+.flashcard-back { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+/* The card centres its front; the explanation on the back reads as prose and
+   would be hard work centred. */
+.flashcard.turned .flashcard-back { text-align: left; }
+
+.flashcard-actions { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
+/* "Back a card" sits in the 1fr column that pushes the other two to the right,
+   so it has to be told not to stretch across it. */
+.flashcard-actions > :first-child { justify-self: start; }
+.flashcard-done { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+
+@media (max-width: 520px) {
+  .flashcard-actions { grid-template-columns: 1fr 1fr; }
+  .flashcard-actions > :first-child { grid-column: 1 / -1; justify-self: start; }
 }

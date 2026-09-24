@@ -1,22 +1,47 @@
 import { scoreExam, type Exam } from "@tilearn/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { forgetAttempt, loadExamAttempt, saveAttempt } from "../attempts";
 import { Rich } from "../components/Rich";
 import { useLanguage } from "../i18n";
 
-export function ExamView({ exam }: { exam: Exam }) {
+export function ExamView({ exam, attemptId }: { exam: Exam; attemptId: string }) {
   const { t } = useLanguage();
-  const [revealed, setRevealed] = useState<boolean[]>(() => exam.questions.map(() => false));
-  const [awarded, setAwarded] = useState<boolean[][]>(() => exam.questions.map((q) => q.mark_scheme.map(() => false)));
+  // Read once, on mount — see QuizView for why.
+  const saved = useMemo(() => loadExamAttempt(attemptId, exam), [attemptId, exam]);
+  const [revealed, setRevealed] = useState<boolean[]>(() => saved?.revealed ?? exam.questions.map(() => false));
+  const [awarded, setAwarded] = useState<boolean[][]>(
+    () => saved?.awarded ?? exam.questions.map((q) => q.mark_scheme.map(() => false)),
+  );
+  // The clock lives up here rather than inside Timer so that it can be saved
+  // with the rest. Marking a whole paper takes longer than one sitting, and a
+  // refresh used to restart the exam with the timer back at the beginning.
+  const [endsAt, setEndsAt] = useState<number | null>(() => saved?.endsAt ?? null);
+  const [resumed, setResumed] = useState(() => saved !== null);
   const totalMarks = exam.questions.reduce((sum, q) => sum + q.marks, 0);
   const { scored } = scoreExam(exam, awarded);
   const markedAny = revealed.some(Boolean);
 
+  useEffect(() => {
+    const touched = endsAt !== null || revealed.some(Boolean) || awarded.some((points) => points.some(Boolean));
+    if (touched) saveAttempt(attemptId, { revealed, awarded, endsAt });
+    else forgetAttempt(attemptId);
+  }, [attemptId, revealed, awarded, endsAt]);
+
   function toggleRevealed(qi: number) {
+    setResumed(false);
     setRevealed((current) => current.map((r, i) => (i === qi ? !r : r)));
   }
 
   function toggleAwarded(qi: number, pi: number) {
+    setResumed(false);
     setAwarded((current) => current.map((points, i) => (i === qi ? points.map((p, j) => (j === pi ? !p : p)) : points)));
+  }
+
+  function startFresh() {
+    setRevealed(exam.questions.map(() => false));
+    setAwarded(exam.questions.map((q) => q.mark_scheme.map(() => false)));
+    setEndsAt(null);
+    setResumed(false);
   }
 
   if (exam.questions.length === 0) {
@@ -33,7 +58,15 @@ export function ExamView({ exam }: { exam: Exam }) {
           <span>{t.exam.marks(totalMarks)}</span>
         </p>
         <Rich>{exam.instructions}</Rich>
-        <Timer minutes={exam.duration_minutes} />
+        <Timer minutes={exam.duration_minutes} endsAt={endsAt} onEndsAt={setEndsAt} />
+        {resumed && (
+          <p className="notice resumed">
+            {t.exam.resumed}{" "}
+            <button className="link-button" onClick={startFresh}>
+              {t.exam.startFresh}
+            </button>
+          </p>
+        )}
         <p className="muted small">{t.exam.onPaperFirst}</p>
       </div>
 
@@ -94,9 +127,8 @@ export function ExamView({ exam }: { exam: Exam }) {
   );
 }
 
-function Timer({ minutes }: { minutes: number }) {
+function Timer({ minutes, endsAt, onEndsAt }: { minutes: number; endsAt: number | null; onEndsAt: (endsAt: number | null) => void }) {
   const { t } = useLanguage();
-  const [endsAt, setEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -107,7 +139,7 @@ function Timer({ minutes }: { minutes: number }) {
 
   if (endsAt === null) {
     return (
-      <button className="button" onClick={() => { setNow(Date.now()); setEndsAt(Date.now() + minutes * 60_000); }}>
+      <button className="button" onClick={() => { setNow(Date.now()); onEndsAt(Date.now() + minutes * 60_000); }}>
         {t.exam.startTimer(minutes)}
       </button>
     );
@@ -118,7 +150,7 @@ function Timer({ minutes }: { minutes: number }) {
   return (
     <div className={`timer ${left === 0 ? "timer-done" : ""}`} role="timer" aria-live={left === 0 ? "assertive" : "off"}>
       {left === 0 ? t.exam.timeUp : t.exam.timeLeft(label)}
-      <button className="button-quiet" onClick={() => setEndsAt(null)}>
+      <button className="button-quiet" onClick={() => onEndsAt(null)}>
         {t.exam.stop}
       </button>
     </div>

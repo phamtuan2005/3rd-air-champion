@@ -1,7 +1,9 @@
 # TiLearn
 
-A study and revision app for students, starting with maths, physics and
-chemistry.
+A study and revision app for students: maths, physics and chemistry at school
+level, plus Engineering Fundamentals, which bridges the gap between finishing
+school (German Gymnasium or American high school) and the first year of an
+engineering degree.
 
 A student adds material in one of three ways: uploading a file (PDF, a photo of
 notes or the board, or a text file), pasting notes, or naming a topic. For each
@@ -14,6 +16,12 @@ material TiLearn can make:
 - **Mock exam**: a timed paper in exam style, with a point-by-point mark scheme
   the student ticks off, and worked solutions.
 
+A quiz and a mock exam remember where a student got to on that device: the
+answers, the ticked mark scheme and the clock all survive a refresh or a trip
+to another tab. That matters because making one is a paid request, so the saved
+quiz is the thing worth coming back to — "Make a new one" charges for a fresh
+one.
+
 TiLearn works in **English and German**, switched with EN | DE in the top bar.
 The choice is remembered, and a browser set to German starts in German. Claude
 writes study material in the language chosen in the app, whatever language the
@@ -23,6 +31,16 @@ Each subject also has a **formula sheet**: every formula for school and
 first-year university work, grouped by topic, with what each symbol means and
 the mistakes to watch for. Students can search it, link to a topic, and print
 it. The sheets are written by hand, not generated, so they cost nothing to open.
+
+The same sheet can be dealt out as **flashcards**: the name on the front, the
+formula and its symbols on the back, one topic or the whole subject, shuffled.
+At the end a student can go again with just the ones they missed. Nothing here
+is generated either, so a revision session costs nothing however long it runs.
+
+A run is kept as positions on the sheet rather than as the cards themselves, so
+switching EN | DE partway through turns the card on screen and the rest of the
+deck into the other language on the spot, without reshuffling, losing the place
+or bringing back a card already answered.
 
 Tapping a formula opens the longer version: where it comes from and how it is
 derived step by step, what each symbol stands for and what it does to the
@@ -87,6 +105,12 @@ npm run build
   is typed against the English, so a missing string fails the typecheck. The
   server's messages are in [server/src/messages.ts](server/src/messages.ts) and
   follow the `x-tilearn-language` header the client sends.
+- **The logo** is drawn, not set in type, so it looks the same whatever font
+  the system has. It exists twice: [client/src/components/Logo.tsx](client/src/components/Logo.tsx)
+  for the topbar, which takes its colours from the theme, and
+  [client/public/icon.svg](client/public/icon.svg) for the browser tab, which is
+  loaded on its own and so carries its own copy of the palette. Change the
+  shapes in one and change them in the other.
 - **Storage** is plain files under `server/data/`, one folder per material, and
   formula explanations under `server/data/explanations/`, filed by subject,
   topic and the English formula name.
@@ -101,5 +125,19 @@ npm run build
 
 - Accounts: every student currently sees every material.
 - Hosting: it runs locally for now.
-- More subjects: add them to `shared/src/subjects.ts` and
-  `server/src/prompts.ts`.
+- The rest of the Engineering Fundamentals problem set: three of its eleven
+  topics have problems (units and dimensions, fluid mechanics, thermodynamics
+  and heat transfer — the ones a chemical engineer spends a first year in). The
+  other eight are still empty, and `practiceSet()` leaves a sheet topic out when
+  there is no set for it. Writing more means `shared/src/practice/engineering.ts`
+  and its German half, then the counts in `client/src/labels.ts`.
+- Flashcard results that outlive the session: how a student did is kept only
+  for the current run, because it belongs to a student rather than to a browser
+  and there are no accounts yet.
+- More subjects: adding one to `SUBJECT_IDS` in `shared/src/subjects.ts` makes
+  the typecheck name every other place that needs filling in — the formula
+  sheet and its German translation, the practice sets, `SUBJECT_ICONS`, the
+  counts in `client/src/labels.ts` and the tutor guidance in
+  `server/src/prompts.ts`. Also give it a colour in `client/src/styles.css`
+  (`.subject-<id>`, light and dark) and widen `chooseSubject` in
+  `server/src/messages.ts`, neither of which the typecheck can catch.
