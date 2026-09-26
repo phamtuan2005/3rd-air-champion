@@ -12,12 +12,18 @@ import { normaliseDisplayMath, splitSideBySide } from "../markdown";
 // mhchem must register with the same KaTeX copy rehype-katex uses. If \ce{...}
 // ever shows up red, check `npm ls katex` for a second copy.
 
+// Made once, not per render. A new component each render made React throw
+// away and rebuild the text on every update, and a mind-map box re-renders
+// between the two clicks of a double-click, so the browser saw the clicks land
+// on different elements and never fired the double-click that opens the box.
+const INLINE = { p: ({ children }: { children?: React.ReactNode }) => <span>{children}</span> };
+
 export function Rich({ children, inline = false }: { children: string; inline?: boolean }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkMath]}
       rehypePlugins={[rehypeKatex]}
-      components={inline ? { p: ({ children }) => <span>{children}</span> } : undefined}
+      components={inline ? INLINE : undefined}
     >
       {normaliseDisplayMath(children)}
     </ReactMarkdown>

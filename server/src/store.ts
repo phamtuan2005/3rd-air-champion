@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isSubjectId, type FormulaExplanationItem, type FormulaKey, type Material, type MaterialSource, type StudyItem, type StudyKind, type SubjectId } from "@tilearn/shared";
+import { isSubjectId, summariseWorkspace, type FormulaExplanationItem, type FormulaKey, type Material, type MaterialSource, type SavedWorkspace, type StudyItem, type StudyKind, type SubjectId, type Workspace } from "@tilearn/shared";
 
 // Materials live on disk, one folder each:
 //   <dataDir>/materials/<id>/material.json    what it is
 //   <dataDir>/materials/<id>/source.<ext>     the upload or pasted text
 //   <dataDir>/materials/<id>/<kind>.json      a generated summary, quiz, ...
+//   <dataDir>/materials/<id>/workspace.json   the student's own marks and boards
 // Plain files keep the first version free of a database to install. Everything
 // that touches the disk goes through this class, so swapping in one later
 // changes this file and nothing else.
@@ -52,7 +53,7 @@ export class MaterialStore {
   }
 
   async create(input: {
-    subject: SubjectId;
+    subject: SubjectId | null;
     title: string;
     source: MaterialSource;
     file?: { bytes: Buffer; extension: string };
@@ -99,6 +100,25 @@ export class MaterialStore {
     const updated: Material = { ...material, study: { ...material.study, [item.kind]: item.generatedAt } };
     await writeJson(path.join(dir, "material.json"), updated);
     return updated;
+  }
+
+  // The student's own marks and boards, in workspace.json next to the upload,
+  // so deleting the material takes them with it.
+  async getWorkspace(id: string): Promise<SavedWorkspace | null> {
+    if (!ID_PATTERN.test(id)) return null;
+    return readJson<SavedWorkspace>(path.join(this.dir(id), "workspace.json"));
+  }
+
+  async saveWorkspace(id: string, workspace: Workspace): Promise<SavedWorkspace> {
+    const material = await this.get(id);
+    if (!material) throw new Error("Material not found");
+    const saved: SavedWorkspace = { ...workspace, updatedAt: new Date().toISOString() };
+    const dir = this.dir(id);
+    await writeJson(path.join(dir, "workspace.json"), saved);
+    // A summary on the material too, like the study timestamps, so the home
+    // page's notes box comes from the one list it already loads.
+    await writeJson(path.join(dir, "material.json"), { ...material, workspace: summariseWorkspace(workspace, saved.updatedAt) });
+    return saved;
   }
 
   private explanationFile(key: FormulaKey): string {

@@ -50,6 +50,36 @@ Claude, so it is labelled as such. It belongs to the formula rather than to a
 student, so it is written once per language and saved: the first person to ask
 for it pays for it and every tap after that is free.
 
+Every material also has a **workspace**, the Workspace tab on its page: the
+document on one side and the student's own boards on the other, with a divider
+to drag between them (on a phone, one side at a time). The document can be
+zoomed (buttons, Ctrl + wheel, a trackpad or two-finger pinch), scrolled or
+dragged around (the hand tool, or the middle mouse button with any tool), and
+marked up with a pen, a highlighter, sticky notes, text boxes and an eraser.
+Text boxes take maths, chemistry and units: a palette of buttons (fractions,
+roots, Greek letters, reaction arrows, state symbols, scientific notation,
+units) writes the LaTeX for students who do not know it, with a preview of how
+it will look, and every button's output is checked to render in
+[client/src/workspace/mathInput.test.ts](client/src/workspace/mathInput.test.ts). The lasso
+picks marks up to move, recolour or delete them, and the ruler lies over the
+page in true centimetres (for a PDF), turns, and makes a pen stroke started
+along its edge perfectly straight; pasted notes
+and text files can be edited instead, as a copy that leaves the original the
+summary and quiz were made from. The boards are mind maps, flow diagrams,
+flashcard decks, tables, and paper (blank, lined, squared or dotted A4, written
+on with the same pens, lasso and ruler as the document) that the student builds by hand, with maths in them like anywhere
+else. Selecting text in the document puts an "Add to board" button next to it.
+None of it is generated, so none of it costs anything: it is saved as the
+student goes, to `workspace.json` in the material's folder, and undoes
+separately on each side. The home page has a **Your notes** box for the
+student's own documents, from any class or none: upload a file or paste notes
+there, with no subject to pick, and it opens straight in its workspace (at
+`/notes/<id>`). Such a document has a subject of `null`: it gets the
+workspace but no summary, quiz or exam, because those are written for a
+subject, and it stays out of the subject pages and the rest of the home page.
+The box lists these documents and has one-click tiles to mark one up or start
+a mind map, flow diagram or flashcard deck for it.
+
 TiLearn is its own project. It shares a repository with the TT House apps
 (TiMag, TiBook, TiWork) but no code, data or history with them.
 
@@ -111,6 +141,11 @@ npm run build
   [client/public/icon.svg](client/public/icon.svg) for the browser tab, which is
   loaded on its own and so carries its own copy of the palette. Change the
   shapes in one and change them in the other.
+- **The workspace** lives in [client/src/workspace/](client/src/workspace/),
+  its saved shape in [shared/src/workspace.ts](shared/src/workspace.ts). That
+  shape is never sent to Claude, so unlike `study.ts` it can carry limits. PDFs
+  are drawn with pdf.js, loaded only on the workspace page. Marks are stored as
+  fractions of the page width, so they stay on the same words at any zoom.
 - **Storage** is plain files under `server/data/`, one folder per material, and
   formula explanations under `server/data/explanations/`, filed by subject,
   topic and the English formula name.

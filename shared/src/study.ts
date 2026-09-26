@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LANGUAGES, type Language } from "./language.js";
 import type { SubjectId } from "./subjects.js";
+import type { WorkspaceSummary } from "./workspace.js";
 
 // These schemas are sent to Claude as structured-output formats, so they avoid
 // .int(), .min(), .max() and .optional(): the API accepts only part of JSON
@@ -131,12 +132,29 @@ export type MaterialSource =
 
 export interface Material {
   id: string;
-  subject: SubjectId;
+  /**
+   * Null for a student's own document added from the home page's notes box,
+   * which belongs to no subject. It gets a workspace but no summary, quiz or
+   * exam: those are written for a subject, by a tutor for that subject.
+   */
+  subject: SubjectId | null;
   title: string;
   source: MaterialSource;
   createdAt: string;
   /** Which study kinds have been generated, and when. */
   study: Partial<Record<StudyKind, string>>;
+  /**
+   * What the student has done in the workspace, so the home page can list
+   * their notes without opening every workspace. Missing until the first save.
+   */
+  workspace?: WorkspaceSummary;
+}
+
+/** A material filed under a subject: everything except the notes box's own documents. */
+export type SubjectMaterial = Material & { subject: SubjectId };
+
+export function hasSubject(material: Material): material is SubjectMaterial {
+  return material.subject !== null;
 }
 
 export interface StudyItem<K extends StudyKind = StudyKind> {

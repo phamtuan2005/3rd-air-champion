@@ -1,9 +1,10 @@
-import { SUBJECT_IDS, subjectText, type Material, type SubjectId } from "@tilearn/shared";
+import { SUBJECT_IDS, hasSubject, subjectText, type Material, type SubjectId } from "@tilearn/shared";
 import { FilePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { KindDots } from "../components/KindDots";
+import { NotesBox } from "../components/NotesBox";
 import { useLanguage } from "../i18n";
 import { ICON_STROKE, KIND_ICONS, SubjectIcon } from "../icons";
 import { FORMULA_TOPIC_COUNTS, describeSource } from "../labels";
@@ -13,12 +14,17 @@ const RECENT_COUNT = 5;
 
 export function Home() {
   const { language, t, date } = useLanguage();
-  const [materials, setMaterials] = useState<Material[] | null>(null);
+  const [everything, setEverything] = useState<Material[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.allMaterials().then(setMaterials, (e: Error) => setError(e.message));
+    api.allMaterials().then(setEverything, (e: Error) => setError(e.message));
   }, []);
+
+  // The student's own subject-less documents belong to the notes box alone;
+  // the rest of the page is about the subjects.
+  const materials = everything?.filter(hasSubject) ?? null;
+  const documents = everything?.filter((m) => !hasSubject(m)) ?? null;
 
   // Only once the list has loaded: a student with materials should not see
   // the first-visit steps flash up while it is on its way.
@@ -35,6 +41,7 @@ export function Home() {
       {error && <p className="notice notice-error">{error}</p>}
       {next && <ContinueCard next={next} />}
       {firstVisit && <HowItWorks />}
+      <NotesBox documents={documents} onChange={setEverything} />
 
       <section>
         <div className="section-head">

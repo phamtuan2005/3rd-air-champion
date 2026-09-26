@@ -27,6 +27,9 @@ interface Messages {
   formulaGone: string;
   unknownStudyType: string;
   unavailableSettings: string;
+  workspaceUnreadable: string;
+  workspaceTooBig: string;
+  notesOnly: string;
   serverError: string;
   generation: Record<GenerationProblem, string>;
 }
@@ -42,6 +45,9 @@ const en: Messages = {
   formulaGone: "That formula isn't on the sheet. Open the formula sheet and tap one there.",
   unknownStudyType: "TiLearn doesn't know that study type.",
   unavailableSettings: "Those quiz or exam settings aren't available.",
+  workspaceUnreadable: "TiLearn couldn't save that – it had something in it TiLearn doesn't know. Reload the page and give it another go.",
+  workspaceTooBig: "That's more than TiLearn can save for one material. Clear a few drawings or boards and it'll save again.",
+  notesOnly: "This is one of your own documents, so it's for your notes, not for a summary or quiz. Add it under a subject to get those.",
   serverError: "Something went wrong on the server. Give it another go.",
   generation: {
     refused: "TiLearn couldn't make anything from this upload. Try a different file, or just type in a topic.",
@@ -68,6 +74,9 @@ const de: Messages = {
   formulaGone: "Diese Formel steht nicht auf der Formelsammlung. Mach die Formelsammlung auf und tipp dort eine an.",
   unknownStudyType: "Diese Lernart kennt TiLearn nicht.",
   unavailableSettings: "Diese Quiz- oder Klausur-Einstellungen gibt's nicht.",
+  workspaceUnreadable: "Das konnte TiLearn nicht speichern – da war was drin, was es nicht kennt. Lad die Seite neu und probier's nochmal.",
+  workspaceTooBig: "Das ist mehr, als TiLearn für ein Material speichern kann. Lösch ein paar Zeichnungen oder Boards, dann klappt's wieder.",
+  notesOnly: "Das ist eins deiner eigenen Dokumente, also für deine Notizen, nicht für Zusammenfassung oder Quiz. Füg es unter einem Fach hinzu, dann gibt's die auch.",
   serverError: "Auf dem Server ist was schiefgelaufen. Probier's nochmal.",
   generation: {
     refused: "Aus diesem Upload konnte TiLearn nichts machen. Probier eine andere Datei oder gib einfach ein Thema ein.",

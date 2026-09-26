@@ -1,8 +1,8 @@
-import type { Material } from "@tilearn/shared";
+import type { SubjectMaterial } from "@tilearn/shared";
 import { describe, expect, it } from "vitest";
 import { continueWith, newestFirst } from "./lastOpened";
 
-const material = (id: string, createdAt: string): Material => ({
+const material = (id: string, createdAt: string): SubjectMaterial => ({
   id,
   subject: "physics",
   title: id,

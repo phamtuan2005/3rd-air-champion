@@ -16,7 +16,7 @@ import { FormulaTopicsCard, ProgressCard, Rail } from "../components/Rail";
 import { StudyOptionsForm } from "../components/StudyOptionsForm";
 import { StudySkeleton } from "../components/StudySkeleton";
 import { useLanguage } from "../i18n";
-import { ICON_STROKE, KIND_ICONS } from "../icons";
+import { ICON_STROKE, KIND_ICONS, WORKSPACE_ICON } from "../icons";
 import { describeSource } from "../labels";
 import { rememberOpened } from "../lastOpened";
 import { ExamView } from "../study/ExamView";
@@ -91,12 +91,16 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
     );
   }
   if (!material) return <p className="muted">{t.loading}</p>;
+  // One of the student's own documents, reached through an address with a
+  // subject in it: it has no study tabs, only its workspace.
+  if (material.subject === null) return <Navigate to={`/notes/${material.id}`} replace />;
 
   const subject = { id: material.subject, ...subjectText(material.subject, language) };
   const item = items[kind];
   const error = errors[kind];
   const madeCount = STUDY_KINDS.filter((k) => material.study[k]).length;
   const KindIcon = KIND_ICONS[kind];
+  const WorkspaceIcon = WORKSPACE_ICON;
 
   return (
     <div className={`subject-${material.subject}`}>
@@ -129,6 +133,12 @@ function MaterialStudy({ id, kind }: { id: string; kind: StudyKind }) {
                 </NavLink>
               );
             })}
+            {/* Not one of the four generated kinds: the student's own marks and
+                boards, on a page of its own because it needs the whole screen. */}
+            <Link to={`/${subject.id}/${material.id}/workspace`} className="tab tab-workspace">
+              <WorkspaceIcon className="icon" size={17} strokeWidth={ICON_STROKE} aria-hidden />
+              {t.workspace.tab}
+            </Link>
           </nav>
 
           {error && <p className="notice notice-error">{error}</p>}

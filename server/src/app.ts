@@ -4,7 +4,9 @@ import {
   SUBJECTS,
   ACCEPTED_EXTENSIONS,
   StudyOptionsSchema,
+  WorkspaceSchema,
   isStudyKind,
+  tidyWorkspace,
   isSubjectId,
   type Language,
   type MaterialSource,
@@ -26,6 +28,31 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     defParamCharset: "utf8",
   });
 
+  // A student's workspace: their marks on the document and the boards they
+  // built beside it. Registered before the app-wide JSON parser because a
+  // heavily inked PDF runs past that parser's 1 MB, and the whole workspace is
+  // sent on every save.
+  app.get("/api/materials/:id/workspace", async (req, res) => {
+    if (!(await store.get(req.params.id))) {
+      res.status(404).json({ error: messagesFor(req).materialGone });
+      return;
+    }
+    res.json({ workspace: await store.getWorkspace(req.params.id) });
+  });
+
+  app.put("/api/materials/:id/workspace", express.json({ limit: config.maxWorkspaceBytes }), async (req, res) => {
+    const parsed = WorkspaceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: messagesFor(req).workspaceUnreadable });
+      return;
+    }
+    if (!(await store.get(req.params.id))) {
+      res.status(404).json({ error: messagesFor(req).materialGone });
+      return;
+    }
+    res.json({ workspace: await store.saveWorkspace(req.params.id, tidyWorkspace(parsed.data)) });
+  });
+
   app.use(express.json({ limit: "1mb" }));
 
   app.get("/api/subjects", (_req, res) => {
@@ -38,9 +65,14 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   });
 
   // One endpoint for all three ways in: a file, pasted text, or just a topic.
+  // A file or pasted notes can come with no subject at all: that is a
+  // student's own document from the home page's notes box. A named subject
+  // must still be a real one, and a bare topic needs one, because a topic is
+  // nothing but a subject's worth of study material to write.
   app.post("/api/materials", upload.single("file"), async (req, res) => {
-    const subject = req.body.subject;
-    if (!isSubjectId(subject)) {
+    const given = req.body.subject;
+    const subject = given === undefined || given === "" ? null : given;
+    if (subject !== null && !isSubjectId(subject)) {
       res.status(400).json({ error: messagesFor(req).chooseSubject });
       return;
     }
@@ -74,6 +106,10 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     }
 
     if (topic) {
+      if (subject === null) {
+        res.status(400).json({ error: messagesFor(req).chooseSubject });
+        return;
+      }
       const material = await store.create({ subject, title: givenTitle || topic.slice(0, 200), source: { kind: "topic", topic: topic.slice(0, 500) } });
       res.status(201).json({ material });
       return;
@@ -103,6 +139,21 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     res.attachment(saved.material.source.fileName);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(saved.file);
+  });
+
+  // The words of pasted notes or an uploaded .txt/.md, for the workspace to
+  // show and let the student edit. As JSON rather than through /file, so the
+  // page never has to guess an encoding.
+  app.get("/api/materials/:id/text", async (req, res) => {
+    const saved = await store.readSource(req.params.id);
+    const source = saved?.material.source;
+    const text =
+      saved?.text ?? (source?.kind === "file" && source.mediaType === "text/plain" ? saved?.file?.toString("utf8") : undefined);
+    if (text === undefined) {
+      res.status(404).json({ error: messagesFor(req).noFile });
+      return;
+    }
+    res.json({ text });
   });
 
   app.delete("/api/materials/:id", async (req, res) => {
@@ -137,6 +188,12 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     const source = await store.readSource(id);
     if (!source) {
       res.status(404).json({ error: messagesFor(req).materialGone });
+      return;
+    }
+    // Checked before spending anything: the page never offers it, so this is
+    // an old link or a hand-made request.
+    if (source.material.subject === null) {
+      res.status(400).json({ error: messagesFor(req).notesOnly });
       return;
     }
     const content = await generator.generate(kind, source, options.data);
@@ -195,6 +252,11 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     const messages = messagesFor(req);
     if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
       res.status(413).json({ error: messages.fileTooBig(config.maxUploadBytes / 1024 / 1024) });
+      return;
+    }
+    // body-parser's own error for a JSON body over its limit.
+    if ((error as { type?: string }).type === "entity.too.large") {
+      res.status(413).json({ error: messages.workspaceTooBig });
       return;
     }
     if (error instanceof GenerationError) {

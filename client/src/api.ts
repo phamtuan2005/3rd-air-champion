@@ -1,4 +1,4 @@
-import { LANGUAGE_HEADER, type FormulaExplanationItem, type Material, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
+import { LANGUAGE_HEADER, type FormulaExplanationItem, type Material, type SavedWorkspace, type Workspace, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
 import { MESSAGES, currentLanguage } from "./i18n";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -49,6 +49,16 @@ export const api = {
     return call<{ material: Material }>("/materials", { method: "POST", body: form }).then((r) => r.material);
   },
 
+  // One of the student's own documents from the home page's notes box: no
+  // subject, so it gets a workspace but no summary or quiz.
+  addDocument(file: File) {
+    const form = new FormData();
+    form.set("file", file);
+    return call<{ material: Material }>("/materials", { method: "POST", body: form }).then((r) => r.material);
+  },
+
+  addNotes: (text: string, title: string) => call<{ material: Material }>("/materials", json({ text, title })).then((r) => r.material),
+
   addText: (subject: SubjectId, text: string, title: string) =>
     call<{ material: Material }>("/materials", json({ subject, text, title })).then((r) => r.material),
 
@@ -58,6 +68,15 @@ export const api = {
   deleteMaterial: (id: string) => call<void>(`/materials/${id}`, { method: "DELETE" }),
 
   fileUrl: (id: string) => `/api/materials/${id}/file`,
+
+  // Pasted notes, or an uploaded .txt or .md, as words the workspace can show.
+  materialText: (id: string) => call<{ text: string }>(`/materials/${id}/text`).then((r) => r.text),
+
+  // Null until the student first marks something up or makes a board.
+  workspace: (id: string) => call<{ workspace: SavedWorkspace | null }>(`/materials/${id}/workspace`).then((r) => r.workspace),
+
+  saveWorkspace: (id: string, workspace: Workspace) =>
+    call<{ workspace: SavedWorkspace }>(`/materials/${id}/workspace`, { ...json(workspace), method: "PUT" }).then((r) => r.workspace),
 
   study: <K extends StudyKind>(id: string, kind: K) =>
     call<{ item: StudyItem<K> | null }>(`/materials/${id}/study/${kind}`).then((r) => r.item),

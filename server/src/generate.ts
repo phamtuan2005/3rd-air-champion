@@ -99,6 +99,9 @@ export class ClaudeGenerator implements Generator {
 
   async generate<K extends StudyKind>(kind: K, source: SavedSource, options: StudyOptions): Promise<StudyContentByKind[K]> {
     const { material } = source;
+    // The route refuses these first; this keeps a subject-less prompt from
+    // ever being sent if that check is lost.
+    if (material.subject === null) throw new Error("A document without a subject has no study material");
     const content = (await this.ask(STUDY_SCHEMAS[kind], systemPrompt(material.subject, options.language), [
       ...sourceBlocks(source),
       { type: "text", text: taskPrompt(kind, options, material.source.kind !== "topic") },

@@ -691,3 +691,501 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
   .flashcard-actions { grid-template-columns: 1fr 1fr; }
   .flashcard-actions > :first-child { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* ---- Workspace ------------------------------------------------------------
+   The document and the student's boards side by side. It takes the whole
+   window below the top bar rather than the 1180px reading column: two panes
+   in that column left each about as wide as a phone. */
+
+/* Board ink follows the theme, unlike ink on a page (see PAGE_INK), because
+   a board is drawn on the app's own surface. */
+:root {
+  --ink-ink: #1d1d1b; --ink-ink-soft: #f0eee8;
+  --ink-red: #c62828; --ink-red-soft: #fdecea;
+  --ink-blue: #1a56db; --ink-blue-soft: #e6ecfb;
+  --ink-green: #188038; --ink-green-soft: #e3f3ea;
+  --ink-yellow: #b58900; --ink-yellow-soft: #fdf5d3;
+  --ink-purple: #7b3fb0; --ink-purple-soft: #efe6f8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink-ink: #ecebe6; --ink-ink-soft: #272724;
+    --ink-red: #ff8a7a; --ink-red-soft: #3d2320;
+    --ink-blue: #7c9bff; --ink-blue-soft: #232b45;
+    --ink-green: #5cc98e; --ink-green-soft: #1b3326;
+    --ink-yellow: #f2c94c; --ink-yellow-soft: #3a3217;
+    --ink-purple: #c49bf0; --ink-purple-soft: #2c2447;
+  }
+}
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The window, not the page, scrolls nowhere here: each pane scrolls itself. */
+.app:has(.workspace) { height: 100dvh; display: flex; flex-direction: column; }
+.page:has(> .workspace) { flex: 1; min-height: 0; width: 100%; max-width: none; padding: 12px 16px 16px; display: flex; }
+.workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.workspace-head { display: flex; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; }
+.workspace-head > div:first-child { margin-right: auto; min-width: 0; }
+.workspace-head .crumbs { margin-bottom: 2px; }
+.workspace-title { font-size: 1.35rem; margin: 0; }
+.layout-switch button { display: inline-flex; align-items: center; gap: 6px; }
+.save-status { margin: 0 0 8px; }
+.save-status.failed { color: var(--bad); }
+
+.workspace-panes { flex: 1; min-height: 0; display: grid; }
+.pane-slot { min-width: 0; min-height: 0; display: flex; }
+.pane-slot[hidden] { display: none; }
+.pane-slot > section { flex: 1; min-width: 0; }
+.divider { cursor: col-resize; display: grid; place-items: center; touch-action: none; }
+.divider::after { content: ""; width: 4px; height: 48px; border-radius: 4px; background: var(--line); transition: background 0.12s; }
+.divider:hover::after, .divider:focus-visible::after { background: var(--accent); }
+.divider:focus-visible { outline: none; }
+
+.doc-pane, .board-pane {
+  margin-top: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.pane-toolbar { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.tool-group { display: inline-flex; align-items: center; gap: 2px; }
+.tool-group + .tool-group { padding-left: 8px; border-left: 1px solid var(--line); }
+.page-count { margin-left: auto; white-space: nowrap; }
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.icon-button:hover:not(:disabled) { background: var(--surface-2); }
+.icon-button.active { background: var(--accent-soft); color: var(--accent); }
+.icon-button:disabled { opacity: 0.35; cursor: default; }
+.small-button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-size: 0.875rem; }
+.zoom-level { min-width: 52px; border: 0; background: none; font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--muted); cursor: pointer; }
+
+.swatches { gap: 4px; }
+.swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--surface); background: var(--swatch); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.swatch.active { box-shadow: 0 0 0 2px var(--accent); }
+
+/* The document itself. Pages are white in both themes, like paper. */
+.doc-scroller { flex: 1; min-height: 0; overflow: auto; background: var(--surface-2); touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.doc-scroller.drawing .doc-page { touch-action: none; }
+.doc-pages { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px; width: max-content; min-width: 100%; }
+.doc-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.doc-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.doc-page img { display: block; width: 100%; height: auto; user-select: none; }
+.doc-empty { margin: 16px; }
+
+.ink-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ink-layer > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ink-layer.catching > svg { pointer-events: auto; cursor: crosshair; }
+.ink-layer[data-tool="eraser"] > svg { cursor: cell; }
+.ink-layer[data-tool="note"] > svg { cursor: copy; }
+.ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+/* Multiply keeps the words under a highlighter black, the way a real one does. */
+.ink-highlighter { opacity: 0.4; mix-blend-mode: multiply; stroke-linecap: butt; }
+
+.page-note {
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 180px;
+  padding: 4px 6px;
+  transform: translate(-4px, -4px);
+  border: 0;
+  border-left: 3px solid var(--note);
+  border-radius: 4px;
+  background: #fffbe6;
+  color: #1d1d1b;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.page-note svg { flex: none; color: var(--note); }
+.page-note-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Near the right edge a note opens leftwards, so it stays on the page. */
+.page-note.open.to-left { transform: translate(calc(-100% + 4px), -4px); }
+.page-note.open { flex-direction: column; align-items: stretch; width: 240px; max-width: 240px; padding: 8px; cursor: default; }
+.page-note.open textarea { min-height: 90px; font-size: 0.9rem; background: #fff; color: #1d1d1b; border-color: #ddd; }
+.page-note-actions { display: flex; justify-content: space-between; align-items: center; }
+.page-note-actions .icon-button { color: #6b6a64; }
+.page-note-actions .button-quiet { color: #1d1d1b; border-color: #ddd; }
+
+.add-to-board { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 8px)); display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 0.875rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
+
+.doc-text { padding: 20px 24px; min-height: 100%; background: var(--surface); }
+.doc-text .notice { margin: 0 0 12px; }
+.doc-text-editor { min-height: 60vh; height: calc(100% - 20px); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.9em; line-height: 1.6; }
+
+/* pdf.js's text layer: invisible words laid exactly over the drawn ones, so
+   they can be selected. Trimmed from pdfjs-dist/web/pdf_viewer.css. */
+.textLayer { position: absolute; inset: 0; z-index: 1; overflow: clip; opacity: 1; line-height: 1; text-align: initial; transform-origin: 0 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.textLayer .markedContent { display: contents; }
+.textLayer ::selection { background: rgb(47 91 211 / 0.3); color: transparent; }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+.textLayer.selecting .endOfContent { top: 0; }
+
+/* ---- Boards ---- */
+.board-tabs { flex-wrap: nowrap; }
+.board-tab-list { display: flex; gap: 2px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: thin; }
+.board-tab { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 200px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 0.9rem; color: var(--muted); cursor: pointer; }
+.board-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-tab:hover { background: var(--surface-2); }
+.board-tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.new-board { position: relative; flex: none; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 290px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.3); }
+.menu button { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
+.menu button > svg { flex: none; margin-top: 2px; color: var(--accent); }
+.menu button > span { display: flex; flex-direction: column; gap: 2px; }
+
+.board-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.board-head .board-title { flex: 1; min-width: 0; border-color: transparent; background: transparent; font-weight: 600; padding: 6px 8px; }
+.board-head .board-title:hover, .board-head .board-title:focus { border-color: var(--line); }
+.board-body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+
+.board-empty { flex: 1; overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.board-empty > p { margin: 0; color: var(--muted); max-width: 52ch; }
+.board-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.card.board-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; font: inherit; color: var(--text); text-align: left; cursor: pointer; transition: transform 0.12s ease, border-color 0.12s; }
+.card.board-kind:hover { transform: translateY(-2px); border-color: var(--accent); }
+.board-kind .title-icon { width: 40px; height: 40px; margin-bottom: 4px; }
+
+/* Mind maps and flow diagrams: an endless dotted board. */
+.diagram {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background-color: var(--surface);
+  background-image: radial-gradient(var(--line) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+  outline: none;
+}
+.diagram:active { cursor: grabbing; }
+.diagram-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.diagram-edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
+.edge-line { fill: none; stroke: var(--muted); stroke-width: 2; }
+.diagram-mindmap .edge-line { stroke-width: 2.5; stroke: var(--node-line, var(--muted)); }
+.edge-line.linking { stroke: var(--accent); stroke-dasharray: 6 5; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.edge.selected .edge-line { stroke: var(--accent); stroke-width: 3; }
+.arrow-head { fill: var(--muted); }
+.edge-label { position: absolute; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); font-size: 0.8rem; white-space: nowrap; pointer-events: none; }
+
+.node {
+  --node-line: var(--ink-ink);
+  --node-bg: var(--surface);
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 90px;
+  max-width: 260px;
+  padding: 9px 14px;
+  border: 2px solid var(--node-line);
+  border-radius: 12px;
+  background: var(--node-bg);
+  color: var(--text);
+  text-align: center;
+  line-height: 1.35;
+  cursor: pointer;
+  user-select: none;
+  overflow-wrap: break-word;
+  width: max-content;
+}
+.node.colour-ink { --node-line: var(--line); --node-bg: var(--surface); }
+.colour-red { --node-line: var(--ink-red); --node-bg: var(--ink-red-soft); }
+.colour-blue { --node-line: var(--ink-blue); --node-bg: var(--ink-blue-soft); }
+.colour-green { --node-line: var(--ink-green); --node-bg: var(--ink-green-soft); }
+.colour-yellow { --node-line: var(--ink-yellow); --node-bg: var(--ink-yellow-soft); }
+.colour-purple { --node-line: var(--ink-purple); --node-bg: var(--ink-purple-soft); }
+.edge-line.colour-ink { --node-line: var(--muted); }
+.node.shape-box { border-radius: 4px; }
+.node.shape-terminal { border-radius: 999px; padding-left: 20px; padding-right: 20px; }
+.node.shape-decision { border-color: transparent; background: none; padding: 22px 34px; min-width: 130px; }
+.node-diamond { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible; }
+.node-diamond polygon { fill: var(--node-bg); stroke: var(--node-line); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.node.selected { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 5px var(--accent); }
+.node.shape-decision.selected { box-shadow: none; }
+.node.shape-decision.selected .node-diamond polygon { stroke: var(--accent); stroke-width: 3; }
+.node-text { display: block; }
+.node-text p { margin: 0; }
+.node .katex { font-size: 1.05em; }
+.node-editor { display: block; width: 100%; min-width: 120px; padding: 0; border: 0; border-radius: 0; background: transparent; text-align: center; resize: none; overflow: hidden; line-height: 1.35; }
+.node-editor:focus-visible { outline: none; }
+.node-handle {
+  position: absolute;
+  right: -9px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--accent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.canvas-toolbar, .selection-bar {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+.canvas-toolbar { left: 10px; top: 10px; }
+.selection-bar { right: 10px; top: 10px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 200px); }
+.selection-bar select { font: inherit; font-size: 0.875rem; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.selection-bar input[type="text"] { width: 160px; padding: 5px 10px; font-size: 0.875rem; }
+.board-swatch { background: var(--node-bg); box-shadow: 0 0 0 2px var(--node-line); border-width: 3px; }
+.board-swatch.colour-ink { --node-bg: var(--surface); --node-line: var(--muted); }
+.board-swatch.active { box-shadow: 0 0 0 2px var(--node-line), 0 0 0 4px var(--accent); }
+.diagram-help { position: absolute; left: 12px; right: 12px; bottom: 8px; margin: 0; pointer-events: none; font-size: 0.8rem; }
+@media (max-width: 700px) {
+  .selection-bar { top: 56px; left: 10px; max-width: none; justify-content: flex-start; }
+  .diagram-help { display: none; }
+}
+
+/* Flashcards the student writes. */
+.cards-board, .cards-practice { flex: 1; overflow: auto; padding: 14px 16px 24px; }
+.cards-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.card-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.card.card-edit { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 12px; }
+.card-edit label { display: flex; flex-direction: column; gap: 4px; }
+.card-edit textarea { min-height: 64px; }
+.card-number { padding-top: 26px; min-width: 1.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.card-edit .icon-button { margin-top: 22px; }
+.add-card { display: inline-flex; align-items: center; gap: 6px; }
+/* Beside a document the board is narrow long before the window is, so the
+   front and back stack there too. */
+@container (max-width: 560px) {
+  .card.card-edit { grid-template-columns: minmax(0, 1fr) auto; }
+  .card-number { display: none; }
+  .card-edit label:nth-of-type(2) { grid-column: 1; }
+  .card-edit .icon-button { grid-column: 2; grid-row: 1; }
+}
+.cards-board { container-type: inline-size; }
+.cards-practice .flashcard { min-height: 220px; }
+
+.tab-workspace { margin-left: auto; }
+@media (max-width: 900px) {
+  .layout-switch { width: 100%; }
+  .layout-switch button { flex: 1; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.board-kind, .divider::after { transition: none; }
+}
+
+/* ---- The home page's notes box ---- */
+.card.notes-box { display: flex; flex-direction: column; gap: 16px; padding: 22px; margin: 0; }
+.notes-head { display: flex; gap: 14px; align-items: flex-start; }
+.notes-head h2 { margin: 0 0 4px; }
+.notes-head p { margin: 0; max-width: 70ch; }
+.notes-which { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.notes-which select { flex: 1; min-width: 0; max-width: 420px; font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.notes-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.notes-tile { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; transition: transform 0.12s ease, border-color 0.12s; }
+.notes-tile .icon { color: var(--accent); margin-bottom: 2px; }
+a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); background: var(--accent-soft); }
+.notes-tiles.disabled .notes-tile { opacity: 0.6; }
+.notes-latest h3 { margin: 4px 0 8px; font-size: 1rem; }
+.notes-latest p { margin: 0; }
+.recent.notes-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.notes-open { grid-column: 2; grid-row: 1 / span 2; color: var(--accent); font-weight: 600; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .notes-tile { transition: none; } }
+
+.notes-add { display: flex; flex-direction: column; gap: 8px; }
+.dropzone.notes-drop { display: flex; align-items: center; gap: 12px; }
+.notes-drop .icon { flex: none; color: var(--accent); }
+.notes-drop.busy { opacity: 0.6; }
+.notes-paste-open { align-self: flex-start; font-size: 0.9rem; }
+.notes-paste { display: flex; flex-direction: column; gap: 8px; }
+.notes-paste-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.notes-paste-row input { flex: 1; min-width: 200px; }
+.notes-list li { display: flex; align-items: center; }
+.notes-list li > a { flex: 1; min-width: 0; }
+.notes-list li > .icon-button { flex: none; margin-right: 10px; color: var(--muted); }
+
+/* ---- Hand, lasso and ruler ---- */
+/* The ruler lies over the scrolling pages but does not scroll with them. */
+.surface-view { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.surface-view > .doc-scroller { flex: 1; }
+.doc-scroller.tool-hand { cursor: grab; }
+.doc-scroller.panning, .doc-scroller.panning * { cursor: grabbing !important; }
+/* While dragging the page, the words must not get selected instead. */
+.doc-scroller.tool-hand .textLayer, .doc-scroller.panning .textLayer { pointer-events: none; user-select: none; }
+.ink-layer[data-tool="lasso"] > svg { cursor: crosshair; }
+.lasso-loop { fill: rgb(47 91 211 / 0.06); stroke: #2f5bd3; stroke-width: 0.002; stroke-dasharray: 0.008 0.006; }
+.lasso-box { fill: rgb(47 91 211 / 0.04); stroke: #2f5bd3; stroke-width: 0.0015; stroke-dasharray: 0.006 0.004; cursor: move; }
+.ink.picked { filter: drop-shadow(0 0 1.5px rgb(47 91 211 / 0.9)); }
+.page-note.picked { outline: 2px dashed #2f5bd3; outline-offset: 2px; }
+.lasso-bar {
+  position: absolute;
+  z-index: 4;
+  transform: translateY(calc(-100% - 8px));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+}
+.lasso-bar .swatch { border-color: #fff; box-shadow: 0 0 0 1px #ccc; }
+.lasso-bar .icon-button { color: #1d1d1b; width: 30px; height: 30px; }
+
+/* A clear plastic ruler: see-through, so the page shows under it. */
+.ruler {
+  position: absolute;
+  z-index: 6;
+  transform-origin: 50% 50%;
+  background: rgb(250 246 225 / 0.78);
+  border: 1px solid rgb(0 0 0 / 0.35);
+  border-radius: 4px;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.2);
+  color: #1d1d1b;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  backdrop-filter: blur(0.5px);
+}
+.ruler:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ruler svg { position: absolute; inset: 0; }
+.ruler line { stroke: #1d1d1b; stroke-width: 1; }
+.ruler text { font: 600 10px system-ui, sans-serif; fill: #1d1d1b; }
+.ruler-angle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: 6px; background: rgb(255 255 255 / 0.8); font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ruler-turn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 1px solid rgb(0 0 0 / 0.3); cursor: grab; }
+
+/* ---- Paper boards ---- */
+.board-body > .doc-pane { border: 0; border-radius: 0; box-shadow: none; }
+.paper-pattern { font: inherit; font-size: 0.875rem; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+/* Drawn in real centimetres (--cm, set per page), like the paper in an exercise book. */
+.paper-lines {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--cm) * 0.8 - 1px), #c7d4ea calc(var(--cm) * 0.8 - 1px), #c7d4ea calc(var(--cm) * 0.8));
+  background-position: 0 calc(var(--cm) * 2);
+  background-size: 100% calc(100% - var(--cm) * 2);
+  background-repeat: no-repeat;
+}
+.paper-squares {
+  background-image: linear-gradient(#dde3ec 1px, transparent 1px), linear-gradient(90deg, #dde3ec 1px, transparent 1px);
+  background-size: calc(var(--cm) * 0.5) calc(var(--cm) * 0.5);
+}
+.paper-dots {
+  background-image: radial-gradient(circle, #aab3c2 1px, transparent 1.4px);
+  background-size: calc(var(--cm) * 0.5) calc(var(--cm) * 0.5);
+}
+
+/* ---- Table boards ---- */
+.table-board { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.table-tools { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
+.table-header-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.table-scroll { flex: 1; min-height: 0; overflow: auto; }
+.board-table { border-collapse: collapse; min-width: 100%; }
+.board-table td, .board-table th { min-width: 110px; max-width: 320px; padding: 8px 10px; border: 1px solid var(--line); vertical-align: top; text-align: left; cursor: text; overflow-wrap: break-word; }
+.board-table th { background: var(--accent-soft); font-weight: 700; }
+.board-table td.current, .board-table th.current { box-shadow: inset 0 0 0 2px var(--accent); }
+.board-table p { margin: 0; }
+.board-table .katex-display { margin: 0.2em 0; }
+.table-empty { display: block; min-height: 1.4em; }
+.cell-editor { display: block; width: 100%; min-height: 1.4em; padding: 0; border: 0; border-radius: 0; background: transparent; resize: none; overflow: hidden; font: inherit; line-height: 1.5; }
+.cell-editor:focus-visible { outline: none; }
+.table-help { margin: 0; }
+/* One line, scrolling sideways when it runs out of room. Wrapping made the
+   toolbar grow a line whenever the colour swatches appeared (picking the pen)
+   and shrink again when they went, and every page jumped up and down under
+   the pointer with it. */
+.doc-pane > .pane-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.doc-pane > .pane-toolbar > * { flex: none; }
+
+/* ---- Text and maths on the page ---- */
+/* 100cqw inside is the page's width, which is what a text box's size is a
+   fraction of, so typed text scales with the page exactly like the ink. */
+.ink-layer { container-type: inline-size; }
+.ink-layer[data-tool="text"] > svg { cursor: text; }
+.page-text { position: absolute; z-index: 3; pointer-events: none; line-height: 1.3; }
+.page-text.can-open { pointer-events: auto; }
+.page-text.can-open .page-text-body { cursor: pointer; }
+/* Drawing, erasing or lassoing goes straight through text to the page. */
+.ink-layer:is([data-tool="pen"], [data-tool="highlighter"], [data-tool="eraser"], [data-tool="lasso"]) .page-text:not(.open) { pointer-events: none; }
+.page-text.open { pointer-events: auto; z-index: 5; }
+.page-text-body { padding: 0.1em 0.25em; border-radius: 0.2em; border: 1px dashed transparent; overflow-wrap: break-word; }
+.page-text-body p { margin: 0 0 0.3em; }
+.page-text-body p:last-child { margin-bottom: 0; }
+.page-text-body ul, .page-text-body ol { margin: 0.2em 0; padding-left: 1.2em; }
+.page-text-body .katex { font-size: 1.1em; }
+.page-text-body .katex-display { margin: 0.3em 0; }
+.page-text.can-open:hover .page-text-body, .page-text.open .page-text-body { border-color: #2f5bd3; background: rgb(47 91 211 / 0.05); }
+.page-text.picked .page-text-body { outline: 2px dashed #2f5bd3; outline-offset: 2px; }
+.page-text-empty { color: #999; }
+.page-text-editor {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  width: min(420px, 90vw);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.3);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.page-text-editor.to-left { left: auto; right: 0; }
+.page-text-actions { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+.page-text-actions .segmented button { padding: 4px 10px; font-size: 0.8rem; }
+.page-text-actions .button { margin-left: auto; }
+
+.math-editor { display: flex; flex-direction: column; gap: 6px; }
+.math-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.math-tabs button { flex: none; padding: 4px 9px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+.math-tabs button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.math-keys { display: flex; flex-wrap: wrap; gap: 4px; }
+.math-key { min-width: 34px; height: 30px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.9rem; font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; cursor: pointer; }
+.math-key:hover { border-color: var(--accent); background: var(--accent-soft); }
+.math-key.bold { font-weight: 800; font-family: inherit; }
+.math-key.italic { font-style: italic; }
+.math-input { min-height: 56px; resize: none; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.85rem; }
+.math-preview { padding: 8px 10px; border-radius: 8px; background: var(--surface-2); overflow-x: auto; }
+.math-preview > span { display: block; margin-bottom: 2px; }
+.math-preview p { margin: 0.2em 0; }
+.page-text-editor.above { top: auto; bottom: calc(100% + 6px); }
+/* Code fonts join "->" into one arrow, which hides what was actually typed;
+   a student learning the notation needs to see the two characters. */
+.math-input, .doc-text-editor { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }

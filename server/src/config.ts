@@ -6,5 +6,8 @@ export const config = {
   dataDir: process.env.TILEARN_DATA_DIR || path.resolve("data"),
   maxUploadBytes: MAX_UPLOAD_BYTES,
   maxPastedCharacters: MAX_PASTED_CHARACTERS,
+  // Big enough for every page of a long PDF inked by hand; see WorkspaceSchema
+  // for the per-part limits.
+  maxWorkspaceBytes: 8 * 1024 * 1024,
   model: "claude-opus-5",
 };

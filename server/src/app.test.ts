@@ -99,6 +99,24 @@ describe("adding material", () => {
     expect(maths.body.materials).toHaveLength(1);
   });
 
+  it("takes a student's own document with no subject, but gives it no summary or quiz", async () => {
+    const file = await request(app).post("/api/materials").attach("file", PDF, "Lab report.pdf");
+    expect(file.status).toBe(201);
+    expect(file.body.material.subject).toBeNull();
+    const pasted = await request(app).post("/api/materials").send({ text: "My own notes" });
+    expect(pasted.body.material.subject).toBeNull();
+
+    // Not under any subject's list, and never a paid request.
+    expect((await request(app).get("/api/materials?subject=physics")).body.materials).toHaveLength(0);
+    const study = await request(app).post(`/api/materials/${file.body.material.id}/study/quiz`).send({});
+    expect(study.status).toBe(400);
+    expect(generator.calls).toHaveLength(0);
+  });
+
+  it("still needs a subject for a bare topic", async () => {
+    expect((await request(app).post("/api/materials").send({ topic: "cells" })).status).toBe(400);
+  });
+
   it("needs a known subject and something to learn from", async () => {
     expect((await request(app).post("/api/materials").send({ subject: "biology", topic: "cells" })).status).toBe(400);
     expect((await request(app).post("/api/materials").send({ subject: "maths" })).status).toBe(400);
@@ -284,5 +302,154 @@ describe("explaining a formula", () => {
     expect(res.status).toBe(503);
     expect(res.body.error).toMatch(/noch nicht mit Claude verbunden/);
     expect((await request(app).get(url)).body.item).toBeNull();
+  });
+});
+
+describe("a student's workspace", () => {
+  const workspace = {
+    version: 1,
+    annotations: [
+      { id: "s1", kind: "pen", page: 0, colour: "red", width: 0.004, points: [0.1, 0.1, 0.2, 0.25] },
+      { id: "n1", kind: "note", page: 1, colour: "yellow", x: 0.5, y: 0.7, text: "Ask about this in class" },
+    ],
+    editedText: null,
+    boards: [
+      {
+        id: "b1",
+        kind: "mindmap",
+        title: "Forces",
+        nodes: [
+          { id: "a", x: 0, y: 0, text: "Forces", colour: "ink", shape: "rounded" },
+          { id: "b", x: 200, y: 40, text: "$F = ma$", colour: "blue", shape: "rounded" },
+        ],
+        edges: [
+          { id: "e1", from: "a", to: "b", label: "" },
+          { id: "e2", from: "a", to: "gone", label: "" },
+        ],
+      },
+      { id: "b2", kind: "cards", title: "Definitions", cards: [{ id: "c1", front: "Newton", back: "$1\,\text{kg m s}^{-2}$" }] },
+    ],
+  };
+
+  async function addPdf() {
+    const res = await request(app).post("/api/materials").field("subject", "physics").attach("file", PDF, "forces.pdf");
+    return res.body.material.id as string;
+  }
+
+  it("starts empty, then keeps what was saved", async () => {
+    const id = await addPdf();
+    expect((await request(app).get(`/api/materials/${id}/workspace`)).body.workspace).toBeNull();
+
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send(workspace);
+    expect(saved.status).toBe(200);
+    expect(saved.body.workspace.updatedAt).toBeTruthy();
+
+    const read = await request(app).get(`/api/materials/${id}/workspace`);
+    expect(read.body.workspace.annotations).toEqual(workspace.annotations);
+    expect(read.body.workspace.boards[1]).toEqual(workspace.boards[1]);
+  });
+
+  it("notes on the material what is in it, for the home page's notes box", async () => {
+    const id = await addPdf();
+    await request(app).put(`/api/materials/${id}/workspace`).send(workspace);
+    const listed = (await request(app).get("/api/materials")).body.materials[0];
+    expect(listed.workspace).toMatchObject({ marks: 1, notes: 1, boards: { mindmap: 1, flow: 0, cards: 1 }, edited: false });
+    expect(listed.workspace.updatedAt).toBeTruthy();
+  });
+
+  it("keeps tables and paper in shape: rows the same length, no ink on a page that is gone", async () => {
+    const id = await addPdf();
+    const boards = [
+      { id: "t", kind: "table", title: "Results", header: true, rows: [["a", "b"], ["c"]] },
+      {
+        id: "p",
+        kind: "paper",
+        title: "Sketch",
+        pattern: "dots",
+        pages: 1,
+        annotations: [
+          { id: "kept", kind: "pen", page: 0, colour: "ink", width: 0.003, points: [0.1, 0.1, 0.2, 0.2] },
+          { id: "gone", kind: "pen", page: 3, colour: "ink", width: 0.003, points: [0.1, 0.1, 0.2, 0.2] },
+        ],
+      },
+    ];
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, boards });
+    expect(saved.status).toBe(200);
+    expect(saved.body.workspace.boards[0].rows).toEqual([["a", "b"], ["c", ""]]);
+    expect(saved.body.workspace.boards[1].annotations.map((a: { id: string }) => a.id)).toEqual(["kept"]);
+    const listed = (await request(app).get("/api/materials")).body.materials[0];
+    expect(listed.workspace.boards).toMatchObject({ table: 1, paper: 1 });
+  });
+
+  it("keeps text typed on a page, maths and chemistry included, and counts it for the home page", async () => {
+    const id = await addPdf();
+    const text = { id: "t1", kind: "text", page: 0, colour: "blue", x: 0.1, y: 0.2, size: 0.022, text: "$\\ce{2H2 + O2 -> 2H2O}$ and $\\frac{1}{2}mv^2$" };
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [text] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.workspace.annotations).toEqual([text]);
+    expect((await request(app).get("/api/materials")).body.materials[0].workspace).toMatchObject({ texts: 1, marks: 0, notes: 0 });
+    // A size outside what the app offers is not stored.
+    const tiny = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [{ ...text, size: 0 }] });
+    expect(tiny.status).toBe(400);
+  });
+
+  it("drops an arrow whose box is gone rather than drawing it to nowhere", async () => {
+    const id = await addPdf();
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send(workspace);
+    expect(saved.body.workspace.boards[0].edges.map((e: { id: string }) => e.id)).toEqual(["e1"]);
+  });
+
+  it("refuses a workspace it does not recognise, and keeps the last good one", async () => {
+    const id = await addPdf();
+    await request(app).put(`/api/materials/${id}/workspace`).send(workspace);
+    const bad = await request(app)
+      .put(`/api/materials/${id}/workspace`)
+      .set("x-tilearn-language", "de")
+      .send({ ...workspace, boards: [{ id: "../x", kind: "mindmap", title: "", nodes: [], edges: [] }] });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toMatch(/Lad die Seite neu/);
+    expect((await request(app).get(`/api/materials/${id}/workspace`)).body.workspace.boards).toHaveLength(2);
+  });
+
+  it("takes a heavily inked document past the usual 1 MB", async () => {
+    const id = await addPdf();
+    // About 2 MB of points: a long lecture scribbled on page by page.
+    const points = Array.from({ length: 19_000 }, (_, i) => Math.round((i % 1000) * 1.23456) / 1000);
+    const annotations = Array.from({ length: 12 }, (_, page) => ({ id: `s${page}`, kind: "pen", page, colour: "ink", width: 0.003, points }));
+    const res = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations });
+    expect(res.status).toBe(200);
+  });
+
+  it("says a workspace is too big to save in the student's language", async () => {
+    const id = await addPdf();
+    const res = await request(app)
+      .put(`/api/materials/${id}/workspace`)
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ ...workspace, editedText: "x".repeat(9 * 1024 * 1024) }));
+    expect(res.status).toBe(413);
+    expect(res.body.error).toMatch(/more than TiLearn can save/);
+  });
+
+  it("has nowhere to save for a material that is gone", async () => {
+    const missing = "00000000-0000-4000-8000-000000000000";
+    expect((await request(app).put(`/api/materials/${missing}/workspace`).send(workspace)).status).toBe(404);
+    expect((await request(app).get(`/api/materials/${missing}/workspace`)).status).toBe(404);
+  });
+
+  it("goes when its material is deleted", async () => {
+    const id = await addPdf();
+    await request(app).put(`/api/materials/${id}/workspace`).send(workspace);
+    await request(app).delete(`/api/materials/${id}`);
+    expect(await store.getWorkspace(id)).toBeNull();
+  });
+
+  it("serves the words of pasted notes and text files, but not of a PDF", async () => {
+    const pasted = await request(app).post("/api/materials").send({ subject: "chemistry", text: "Redox\nOIL RIG" });
+    expect((await request(app).get(`/api/materials/${pasted.body.material.id}/text`)).body.text).toBe("Redox\nOIL RIG");
+
+    const file = await request(app).post("/api/materials").field("subject", "maths").attach("file", Buffer.from("# Größen\n"), "notes.md");
+    expect((await request(app).get(`/api/materials/${file.body.material.id}/text`)).body.text).toBe("# Größen\n");
+
+    expect((await request(app).get(`/api/materials/${await addPdf()}/text`)).status).toBe(404);
   });
 });

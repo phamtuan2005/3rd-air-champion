@@ -20,6 +20,10 @@ const PracticePage = lazy(() => import("./pages/PracticePage"));
 // a time rather than a second copy of them.
 const FlashcardsPage = lazy(() => import("./pages/FlashcardsPage"));
 
+// And the workspace, which brings the PDF reader with it, the biggest thing in
+// the app, for students who never open it.
+const WorkspacePage = lazy(() => import("./pages/WorkspacePage"));
+
 function SheetLoading() {
   const { t } = useLanguage();
   return <p className="muted">{t.sheet.loading}</p>;
@@ -28,6 +32,11 @@ function SheetLoading() {
 function PracticeLoading() {
   const { t } = useLanguage();
   return <p className="muted">{t.practice.loading}</p>;
+}
+
+function WorkspaceLoading() {
+  const { t } = useLanguage();
+  return <p className="muted">{t.workspace.loading}</p>;
 }
 
 function FlashcardsLoading() {
@@ -64,6 +73,22 @@ createRoot(document.getElementById("root")!).render(
               element={
                 <Suspense fallback={<FlashcardsLoading />}>
                   <FlashcardsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path=":subject/:id/workspace"
+              element={
+                <Suspense fallback={<WorkspaceLoading />}>
+                  <WorkspacePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="notes/:id"
+              element={
+                <Suspense fallback={<WorkspaceLoading />}>
+                  <WorkspacePage />
                 </Suspense>
               }
             />
