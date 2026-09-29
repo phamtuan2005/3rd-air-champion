@@ -3,6 +3,7 @@ import multer from "multer";
 import {
   SUBJECTS,
   ACCEPTED_EXTENSIONS,
+  MAX_FOLDER_NAME,
   StudyOptionsSchema,
   WorkspaceSchema,
   isStudyKind,
@@ -79,6 +80,18 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     const text = typeof req.body.text === "string" ? req.body.text.trim() : "";
     const topic = typeof req.body.topic === "string" ? req.body.topic.trim() : "";
     const givenTitle = typeof req.body.title === "string" ? req.body.title.trim().slice(0, 200) : "";
+    // Added while a folder was open in the notes box, so it lands in there.
+    const folderId = typeof req.body.folderId === "string" && req.body.folderId ? req.body.folderId : undefined;
+    if (folderId) {
+      if (subject !== null) {
+        res.status(400).json({ error: messagesFor(req).foldersForNotes });
+        return;
+      }
+      if (!(await store.getFolder(folderId))) {
+        res.status(404).json({ error: messagesFor(req).folderGone });
+        return;
+      }
+    }
 
     if (req.file) {
       const fileName = req.file.originalname;
@@ -89,7 +102,7 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
       }
       const source: MaterialSource = { kind: "file", fileName, mediaType: checked.mediaType, bytes: req.file.size };
       const title = givenTitle || fileName.replace(/\.[^.]+$/, "");
-      const material = await store.create({ subject, title, source, file: { bytes: req.file.buffer, extension: checked.extension } });
+      const material = await store.create({ subject, title, source, file: { bytes: req.file.buffer, extension: checked.extension }, folderId });
       res.status(201).json({ material });
       return;
     }
@@ -100,7 +113,7 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
         return;
       }
       const title = givenTitle || text.split("\n")[0].slice(0, 80);
-      const material = await store.create({ subject, title, source: { kind: "text", characters: text.length }, text });
+      const material = await store.create({ subject, title, source: { kind: "text", characters: text.length }, text, folderId });
       res.status(201).json({ material });
       return;
     }
@@ -156,8 +169,73 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     res.json({ text });
   });
 
+  // Files one of the student's own documents in a folder, or in none with
+  // { folderId: null }. Subject materials are refused: they are already
+  // grouped by their subject, and the subject pages never show folders.
+  app.patch("/api/materials/:id", async (req, res) => {
+    const material = await store.get(req.params.id);
+    if (!material) {
+      res.status(404).json({ error: messagesFor(req).materialGone });
+      return;
+    }
+    const folderId: unknown = req.body?.folderId;
+    if (folderId !== null && typeof folderId !== "string") {
+      res.status(400).json({ error: messagesFor(req).folderGone });
+      return;
+    }
+    if (material.subject !== null) {
+      res.status(400).json({ error: messagesFor(req).foldersForNotes });
+      return;
+    }
+    if (folderId !== null && !(await store.getFolder(folderId))) {
+      res.status(404).json({ error: messagesFor(req).folderGone });
+      return;
+    }
+    res.json({ material: await store.moveToFolder(material.id, folderId) });
+  });
+
   app.delete("/api/materials/:id", async (req, res) => {
     const deleted = await store.delete(req.params.id);
+    res.status(deleted ? 204 : 404).end();
+  });
+
+  // The notes box's folders. A name is trimmed and must have something left;
+  // two folders may share a name, as they can on any computer's desktop.
+  function folderName(value: unknown): string | null {
+    const name = typeof value === "string" ? value.trim() : "";
+    return name && name.length <= MAX_FOLDER_NAME ? name : null;
+  }
+
+  app.get("/api/folders", async (_req, res) => {
+    res.json({ folders: await store.listFolders() });
+  });
+
+  app.post("/api/folders", async (req, res) => {
+    const name = folderName(req.body?.name);
+    if (!name) {
+      res.status(400).json({ error: messagesFor(req).folderName(MAX_FOLDER_NAME) });
+      return;
+    }
+    res.status(201).json({ folder: await store.createFolder(name) });
+  });
+
+  app.patch("/api/folders/:id", async (req, res) => {
+    const name = folderName(req.body?.name);
+    if (!name) {
+      res.status(400).json({ error: messagesFor(req).folderName(MAX_FOLDER_NAME) });
+      return;
+    }
+    const folder = await store.renameFolder(req.params.id, name);
+    if (!folder) {
+      res.status(404).json({ error: messagesFor(req).folderGone });
+      return;
+    }
+    res.json({ folder });
+  });
+
+  // The documents inside are kept and come out of the folder (see the store).
+  app.delete("/api/folders/:id", async (req, res) => {
+    const deleted = await store.deleteFolder(req.params.id);
     res.status(deleted ? 204 : 404).end();
   });
 

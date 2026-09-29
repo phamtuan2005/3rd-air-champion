@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isSubjectId, summariseWorkspace, type FormulaExplanationItem, type FormulaKey, type Material, type MaterialSource, type SavedWorkspace, type StudyItem, type StudyKind, type SubjectId, type Workspace } from "@tilearn/shared";
+import { isSubjectId, summariseWorkspace, type FormulaExplanationItem, type FormulaKey, type Material, type MaterialSource, type NoteFolder, type SavedWorkspace, type StudyItem, type StudyKind, type SubjectId, type Workspace } from "@tilearn/shared";
 
 // Materials live on disk, one folder each:
 //   <dataDir>/materials/<id>/material.json    what it is
@@ -58,6 +58,7 @@ export class MaterialStore {
     source: MaterialSource;
     file?: { bytes: Buffer; extension: string };
     text?: string;
+    folderId?: string;
   }): Promise<Material> {
     const material: Material = {
       id: randomUUID(),
@@ -66,6 +67,7 @@ export class MaterialStore {
       source: input.source,
       createdAt: new Date().toISOString(),
       study: {},
+      ...(input.folderId ? { folderId: input.folderId } : {}),
     };
     const dir = this.dir(material.id);
     await fs.mkdir(dir, { recursive: true });
@@ -145,6 +147,65 @@ export class MaterialStore {
     if (!(await this.get(id))) return false;
     await fs.rm(this.dir(id), { recursive: true, force: true });
     return true;
+  }
+
+  // The notes box's folders, all in one small file:
+  //   <dataDir>/folders.json
+  // A document records its own folder in material.json rather than a folder
+  // listing its documents, so deleting a document needs no second write and
+  // a folder can never point at one that is gone.
+  private foldersFile(): string {
+    return path.join(this.dataDir, "folders.json");
+  }
+
+  async listFolders(): Promise<NoteFolder[]> {
+    return (await readJson<NoteFolder[]>(this.foldersFile())) ?? [];
+  }
+
+  async getFolder(id: string): Promise<NoteFolder | null> {
+    if (!ID_PATTERN.test(id)) return null;
+    return (await this.listFolders()).find((f) => f.id === id) ?? null;
+  }
+
+  async createFolder(name: string): Promise<NoteFolder> {
+    const folder: NoteFolder = { id: randomUUID(), name, createdAt: new Date().toISOString() };
+    await fs.mkdir(this.dataDir, { recursive: true });
+    await writeJson(this.foldersFile(), [...(await this.listFolders()), folder]);
+    return folder;
+  }
+
+  async renameFolder(id: string, name: string): Promise<NoteFolder | null> {
+    const folders = await this.listFolders();
+    const folder = folders.find((f) => f.id === id);
+    if (!folder) return null;
+    const renamed = { ...folder, name };
+    await writeJson(this.foldersFile(), folders.map((f) => (f.id === id ? renamed : f)));
+    return renamed;
+  }
+
+  /**
+   * Removes the folder but never the documents in it: they go back to being
+   * in no folder. A folder is only a label, and deleting a label should not
+   * cost a student the work filed under it.
+   */
+  async deleteFolder(id: string): Promise<boolean> {
+    const folders = await this.listFolders();
+    if (!folders.some((f) => f.id === id)) return false;
+    for (const material of await this.list()) {
+      if (material.folderId === id) await this.moveToFolder(material.id, null);
+    }
+    await writeJson(this.foldersFile(), folders.filter((f) => f.id !== id));
+    return true;
+  }
+
+  /** Files a document in a folder, or in none with null. */
+  async moveToFolder(id: string, folderId: string | null): Promise<Material> {
+    const material = await this.get(id);
+    if (!material) throw new Error("Material not found");
+    const { folderId: _old, ...rest } = material;
+    const moved: Material = folderId ? { ...rest, folderId } : rest;
+    await writeJson(path.join(this.dir(id), "material.json"), moved);
+    return moved;
   }
 }
 

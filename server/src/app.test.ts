@@ -453,3 +453,91 @@ describe("a student's workspace", () => {
     expect((await request(app).get(`/api/materials/${await addPdf()}/text`)).status).toBe(404);
   });
 });
+
+describe("folders for the student's own notes", () => {
+  const addFolder = async (name: string) => (await request(app).post("/api/folders").send({ name })).body.folder.id as string;
+  const addNotes = async (body: Record<string, unknown> = {}) =>
+    (await request(app).post("/api/materials").send({ text: "Vectors\nmagnitude and direction", ...body })).body.material;
+
+  it("makes, lists and renames a folder, trimming the name", async () => {
+    const made = await request(app).post("/api/folders").send({ name: "  Physics class  " });
+    expect(made.status).toBe(201);
+    expect(made.body.folder.name).toBe("Physics class");
+
+    const renamed = await request(app).patch(`/api/folders/${made.body.folder.id}`).send({ name: "Year 12 physics" });
+    expect(renamed.body.folder.name).toBe("Year 12 physics");
+    expect((await request(app).get("/api/folders")).body.folders.map((f: { name: string }) => f.name)).toEqual(["Year 12 physics"]);
+  });
+
+  it("refuses a folder with no name or a very long one, in the student's language", async () => {
+    expect((await request(app).post("/api/folders").send({ name: "   " })).status).toBe(400);
+    const german = await request(app).post("/api/folders").set("x-tilearn-language", "de").send({ name: "x".repeat(61) });
+    expect(german.status).toBe(400);
+    expect(german.body.error).toContain("Ordner");
+    expect((await request(app).get("/api/folders")).body.folders).toEqual([]);
+  });
+
+  it("puts notes added while a folder is open straight into it", async () => {
+    const folderId = await addFolder("Chemistry");
+    expect((await addNotes({ folderId })).folderId).toBe(folderId);
+
+    const upload = await request(app).post("/api/materials").field("folderId", folderId).attach("file", PDF, "worksheet.pdf");
+    expect(upload.body.material.folderId).toBe(folderId);
+  });
+
+  it("refuses to add into a folder that's gone, or to file a subject's material in one", async () => {
+    const gone = await request(app).post("/api/materials").send({ text: "x", folderId: "00000000-0000-4000-8000-000000000000" });
+    expect(gone.status).toBe(404);
+    const folderId = await addFolder("Maths");
+    expect((await request(app).post("/api/materials").send({ subject: "maths", text: "x", folderId })).status).toBe(400);
+    expect(await store.list()).toHaveLength(0);
+  });
+
+  it("moves a document into a folder and back out", async () => {
+    const folderId = await addFolder("Revision");
+    const notes = await addNotes();
+    expect(notes.folderId).toBeUndefined();
+
+    const moved = await request(app).patch(`/api/materials/${notes.id}`).send({ folderId });
+    expect(moved.body.material.folderId).toBe(folderId);
+    expect((await store.get(notes.id))?.folderId).toBe(folderId);
+
+    const out = await request(app).patch(`/api/materials/${notes.id}`).send({ folderId: null });
+    expect(out.body.material).not.toHaveProperty("folderId");
+  });
+
+  it("keeps a document's folder when the student works on it", async () => {
+    const folderId = await addFolder("Revision");
+    const notes = await addNotes({ folderId });
+    const saved = await request(app).put(`/api/materials/${notes.id}/workspace`).send({ version: 1, annotations: [], editedText: null, boards: [] });
+    expect(saved.status).toBe(200);
+    const after = await store.get(notes.id);
+    expect(after?.workspace).toBeDefined();
+    expect(after?.folderId).toBe(folderId);
+  });
+
+  it("won't file a subject's material, or file into a folder that doesn't exist", async () => {
+    const folderId = await addFolder("Revision");
+    const subjectMaterial = (await request(app).post("/api/materials").send({ subject: "physics", text: "Forces" })).body.material;
+    expect((await request(app).patch(`/api/materials/${subjectMaterial.id}`).send({ folderId })).status).toBe(400);
+
+    const notes = await addNotes();
+    const missing = await request(app).patch(`/api/materials/${notes.id}`).send({ folderId: "00000000-0000-4000-8000-000000000000" });
+    expect(missing.status).toBe(404);
+  });
+
+  it("deletes a folder but keeps every document that was in it", async () => {
+    const folderId = await addFolder("Old class");
+    const inside = await addNotes({ folderId });
+    const elsewhere = await addNotes({ folderId: await addFolder("Keep") });
+
+    expect((await request(app).delete(`/api/folders/${folderId}`)).status).toBe(204);
+    expect((await request(app).get("/api/folders")).body.folders.map((f: { name: string }) => f.name)).toEqual(["Keep"]);
+
+    const kept = await store.get(inside.id);
+    expect(kept).not.toBeNull();
+    expect(kept).not.toHaveProperty("folderId");
+    expect((await store.get(elsewhere.id))?.folderId).toBe(elsewhere.folderId);
+    expect((await request(app).delete(`/api/folders/${folderId}`)).status).toBe(404);
+  });
+});

@@ -1,4 +1,4 @@
-import { BOARD_KINDS, type Material, type WorkspaceSummary } from "@tilearn/shared";
+import { BOARD_KINDS, type Material, type NoteFolder, type WorkspaceSummary } from "@tilearn/shared";
 import type { Messages } from "./i18n/messages";
 
 // The home page's notes box: the student's own documents, and the links that
@@ -39,4 +39,43 @@ export function describeNotes(summary: WorkspaceSummary, t: Messages["notes"]): 
   for (const kind of BOARD_KINDS) if (summary.boards[kind]) parts.push(t.boards[kind](summary.boards[kind]));
   if (summary.edited) parts.push(t.edited);
   return parts.join(" · ");
+}
+
+/** Which folder the notes box is showing: every document, or one folder's. */
+export type FolderView = "all" | string;
+
+/** The documents a view shows. A folder that has gone shows nothing. */
+export function inView<M extends Material>(documents: M[], view: FolderView): M[] {
+  return view === "all" ? documents : documents.filter((m) => m.folderId === view);
+}
+
+/** Folders by name, the way a student reads them, so "Year 9" comes before "Year 10". */
+export function folderOrder(folders: NoteFolder[], locale: string): NoteFolder[] {
+  return [...folders].sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true, sensitivity: "base" }));
+}
+
+/**
+ * The view to open with: the folder the student last had open, as long as it
+ * still exists, so coming back from a workspace lands in the same folder.
+ */
+export function openingView(remembered: string | null, folders: NoteFolder[]): FolderView {
+  return remembered && folders.some((f) => f.id === remembered) ? remembered : "all";
+}
+
+const FOLDER_KEY = "tilearn.notesFolder";
+
+export function rememberFolderView(view: FolderView): void {
+  try {
+    localStorage.setItem(FOLDER_KEY, view);
+  } catch {
+    // Blocked storage: the box just opens on All next time.
+  }
+}
+
+export function readFolderView(): string | null {
+  try {
+    return localStorage.getItem(FOLDER_KEY);
+  } catch {
+    return null;
+  }
 }

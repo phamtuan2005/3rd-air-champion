@@ -20,6 +20,26 @@ const en = {
   backToTop: "Back to the top",
   backToTopShort: "Back to top",
 
+  // The menus next to the logo, so nobody has to scroll the home page to get
+  // somewhere they go every day.
+  nav: {
+    label: "Main",
+    subjects: "Subjects",
+    notes: "Notes",
+    recent: "Recent",
+    formulaSheet: "Formula sheet",
+    practice: "Practice",
+    flashcards: "Flashcards",
+    allNotes: "All your notes",
+    folders: "Your folders",
+    latestNotes: "Worked on lately",
+    noNotes: "No notes yet. Upload one and it'll show up here.",
+    addNotes: "Add your notes",
+    pickUp: "Pick up where you left off",
+    recentlyAdded: "Recently added",
+    nothingRecent: "Nothing yet. Pick a subject and add something to revise from.",
+  },
+
   home: {
     title: "Your notes, turned into revision",
     lede: "Upload a worksheet, lecture slides or a photo of the board, and TiLearn turns it into a summary, a topic overview, a quiz and a mock exam with a mark scheme.",
@@ -71,6 +91,27 @@ const en = {
     open: "Open",
     deleteNamed: (title: string) => `Delete ${title}`,
     confirmDelete: (title: string) => `Delete "${title}" and everything you've done on it? You can't undo this.`,
+    folders: {
+      label: "Your folders",
+      all: "All",
+      count: (name: string, n: number) => `${name}, ${n === 1 ? "1 document" : `${n} documents`}`,
+      new: "New folder",
+      namePlaceholder: "Name it, like Year 12 physics",
+      name: "Folder name",
+      create: "Make folder",
+      save: "Save",
+      cancel: "Cancel",
+      rename: "Rename folder",
+      delete: "Delete folder",
+      confirmDelete: (name: string, n: number) =>
+        n === 0
+          ? `Delete the folder "${name}"?`
+          : `Delete the folder "${name}"? The ${n === 1 ? "document" : `${n} documents`} in it stay${n === 1 ? "s" : ""} in your notes, just outside the folder.`,
+      empty: "This folder's empty. Upload a document above and it goes in here, or move one in from All.",
+      moveNamed: (title: string) => `Move ${title} to a folder`,
+      none: "No folder",
+      addingTo: (name: string) => `New documents go into ${name}.`,
+    },
   },
 
   subject: {
@@ -499,6 +540,24 @@ const de: Messages = {
   backToTop: "Zurück nach oben",
   backToTopShort: "Nach oben",
 
+  nav: {
+    label: "Hauptmenü",
+    subjects: "Fächer",
+    notes: "Notizen",
+    recent: "Zuletzt",
+    formulaSheet: "Formelsammlung",
+    practice: "Übungsaufgaben",
+    flashcards: "Karteikarten",
+    allNotes: "Alle deine Notizen",
+    folders: "Deine Ordner",
+    latestNotes: "Zuletzt bearbeitet",
+    noNotes: "Noch keine Notizen. Lad eine hoch, dann taucht sie hier auf.",
+    addNotes: "Notizen hinzufügen",
+    pickUp: "Mach da weiter, wo du aufgehört hast",
+    recentlyAdded: "Zuletzt hinzugefügt",
+    nothingRecent: "Noch nichts da. Such dir ein Fach aus und füg was zum Lernen hinzu.",
+  },
+
   home: {
     title: "Deine Notizen, fertig zum Lernen",
     lede: "Lad ein Arbeitsblatt, Folien oder ein Foto von der Tafel hoch – TiLearn macht daraus eine Zusammenfassung, einen Überblick, ein Quiz und eine Probeklausur mit Erwartungshorizont.",
@@ -554,6 +613,27 @@ const de: Messages = {
     open: "Öffnen",
     deleteNamed: (title) => `${title} löschen`,
     confirmDelete: (title) => `„${title}“ und alles, was du darauf gemacht hast, löschen? Das kannst du nicht rückgängig machen.`,
+    folders: {
+      label: "Deine Ordner",
+      all: "Alle",
+      count: (name, n) => `${name}, ${n === 1 ? "1 Dokument" : `${n} Dokumente`}`,
+      new: "Neuer Ordner",
+      namePlaceholder: "Gib ihm einen Namen, z. B. Physik Q1",
+      name: "Ordnername",
+      create: "Ordner anlegen",
+      save: "Speichern",
+      cancel: "Abbrechen",
+      rename: "Ordner umbenennen",
+      delete: "Ordner löschen",
+      confirmDelete: (name, n) =>
+        n === 0
+          ? `Den Ordner „${name}“ löschen?`
+          : `Den Ordner „${name}“ löschen? ${n === 1 ? "Das Dokument darin bleibt" : `Die ${n} Dokumente darin bleiben`} in deinen Notizen, nur eben außerhalb vom Ordner.`,
+      empty: "Der Ordner ist leer. Lad oben ein Dokument hoch, dann landet es hier, oder schieb eins aus „Alle“ rein.",
+      moveNamed: (title) => `${title} in einen Ordner verschieben`,
+      none: "Kein Ordner",
+      addingTo: (name) => `Neue Dokumente landen in „${name}“.`,
+    },
   },
 
   subject: {

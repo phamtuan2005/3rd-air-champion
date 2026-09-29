@@ -78,7 +78,16 @@ there, with no subject to pick, and it opens straight in its workspace (at
 workspace but no summary, quiz or exam, because those are written for a
 subject, and it stays out of the subject pages and the rest of the home page.
 The box lists these documents and has one-click tiles to mark one up or start
-a mind map, flow diagram or flashcard deck for it.
+a mind map, flow diagram or flashcard deck for it. Documents can be grouped into
+folders (`folders.json` in the data folder; each document names its own
+folder in `material.json`). A document added while a folder is open goes into
+it, and deleting a folder keeps its documents, just outside any folder.
+
+The top bar has **Subjects**, **Notes** and **Recent** menus beside the logo,
+so nothing needs a scroll down the home page: each subject with its formula
+sheet, practice and flashcards; all notes, each folder (which opens the notes
+box on that folder) and the latest notes; and where the student left off plus
+the newest materials.
 
 TiLearn is its own project. It shares a repository with the TT House apps
 (TiMag, TiBook, TiWork) but no code, data or history with them.

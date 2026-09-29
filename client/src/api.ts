@@ -1,4 +1,4 @@
-import { LANGUAGE_HEADER, type FormulaExplanationItem, type Material, type SavedWorkspace, type Workspace, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
+import { LANGUAGE_HEADER, type FormulaExplanationItem, type Material, type NoteFolder, type SavedWorkspace, type Workspace, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
 import { MESSAGES, currentLanguage } from "./i18n";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -51,13 +51,30 @@ export const api = {
 
   // One of the student's own documents from the home page's notes box: no
   // subject, so it gets a workspace but no summary or quiz.
-  addDocument(file: File) {
+  // With a folder id when a folder is open in the notes box, so it lands there.
+  addDocument(file: File, folderId?: string) {
     const form = new FormData();
     form.set("file", file);
+    if (folderId) form.set("folderId", folderId);
     return call<{ material: Material }>("/materials", { method: "POST", body: form }).then((r) => r.material);
   },
 
-  addNotes: (text: string, title: string) => call<{ material: Material }>("/materials", json({ text, title })).then((r) => r.material),
+  addNotes: (text: string, title: string, folderId?: string) =>
+    call<{ material: Material }>("/materials", json({ text, title, folderId })).then((r) => r.material),
+
+  // The notes box's folders. Deleting one keeps the documents inside it.
+  folders: () => call<{ folders: NoteFolder[] }>("/folders").then((r) => r.folders),
+
+  addFolder: (name: string) => call<{ folder: NoteFolder }>("/folders", json({ name })).then((r) => r.folder),
+
+  renameFolder: (id: string, name: string) =>
+    call<{ folder: NoteFolder }>(`/folders/${id}`, { ...json({ name }), method: "PATCH" }).then((r) => r.folder),
+
+  deleteFolder: (id: string) => call<void>(`/folders/${id}`, { method: "DELETE" }),
+
+  // Null takes it out of whatever folder it was in.
+  moveToFolder: (id: string, folderId: string | null) =>
+    call<{ material: Material }>(`/materials/${id}`, { ...json({ folderId }), method: "PATCH" }).then((r) => r.material),
 
   addText: (subject: SubjectId, text: string, title: string) =>
     call<{ material: Material }>("/materials", json({ subject, text, title })).then((r) => r.material),

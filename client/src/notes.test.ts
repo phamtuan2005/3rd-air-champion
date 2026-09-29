@@ -1,7 +1,7 @@
-import type { Material, WorkspaceSummary } from "@tilearn/shared";
+import type { Material, NoteFolder, WorkspaceSummary } from "@tilearn/shared";
 import { describe, expect, it } from "vitest";
 import { MESSAGES } from "./i18n/messages";
-import { defaultNotesMaterial, describeNotes, isStartAction, notesOrder, workspaceLink } from "./notes";
+import { defaultNotesMaterial, describeNotes, folderOrder, inView, isStartAction, notesOrder, openingView, workspaceLink } from "./notes";
 
 const summary = (updatedAt: string, change: Partial<WorkspaceSummary> = {}): WorkspaceSummary => ({
   updatedAt,
@@ -50,5 +50,30 @@ describe("the home page's notes box", () => {
     expect(workspaceLink({ id: "abc", subject: "maths" })).toBe("/maths/abc/workspace");
     expect(isStartAction("markup")).toBe(true);
     expect(isStartAction("homework")).toBe(false);
+  });
+});
+
+describe("folders in the notes box", () => {
+  const folder = (id: string, name: string): NoteFolder => ({ id, name, createdAt: "2026-09-01T00:00:00Z" });
+  const filed = (id: string, folderId?: string): Material => ({ ...document(id, "2026-09-01T00:00:00Z"), ...(folderId ? { folderId } : {}) });
+
+  it("shows everything under All, and only a folder's own documents in a folder", () => {
+    const documents = [filed("loose"), filed("physics-1", "physics"), filed("physics-2", "physics"), filed("maths-1", "maths")];
+    expect(inView(documents, "all").map((m) => m.id)).toEqual(["loose", "physics-1", "physics-2", "maths-1"]);
+    expect(inView(documents, "physics").map((m) => m.id)).toEqual(["physics-1", "physics-2"]);
+    expect(inView(documents, "gone")).toEqual([]);
+  });
+
+  it("sorts folders the way a student reads them, numbers and all", () => {
+    const sorted = folderOrder([folder("a", "Year 10"), folder("b", "chemistry"), folder("c", "Year 9"), folder("d", "Biology")], "en");
+    expect(sorted.map((f) => f.name)).toEqual(["Biology", "chemistry", "Year 9", "Year 10"]);
+  });
+
+  it("reopens the folder the student last had open, unless it has since been deleted", () => {
+    const folders = [folder("physics", "Physics")];
+    expect(openingView("physics", folders)).toBe("physics");
+    expect(openingView("deleted", folders)).toBe("all");
+    expect(openingView(null, folders)).toBe("all");
+    expect(openingView("all", folders)).toBe("all");
   });
 });

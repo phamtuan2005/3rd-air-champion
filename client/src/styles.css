@@ -77,6 +77,66 @@ section { margin-top: 2rem; }
 /* The mark carries its own size and colours (components/Logo.tsx); all this
    has to do is stop the flex row squashing it when the wordmark has room. */
 .brand .logo { flex: none; }
+
+/* The Subjects / Notes / Recent menus beside the logo (components/TopNav.tsx). */
+.topbar { position: relative; z-index: 30; }
+.topbar-start { display: flex; align-items: center; gap: 22px; min-width: 0; }
+.topnav { display: flex; align-items: center; gap: 2px; }
+.topnav-item { position: relative; }
+.topnav-button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.topnav-button:hover, .topnav-button.open { background: var(--surface-2); color: var(--text); }
+.topnav-chevron { transition: transform 0.15s ease; }
+.topnav-button.open .topnav-chevron { transform: rotate(180deg); }
+.topnav-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: 320px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.28), var(--shadow);
+}
+.topnav-panel-subjects { width: 560px; }
+.topnav-subjects { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.topnav-subjects li { padding: 10px 12px; border-radius: 10px; }
+.topnav-subjects li:hover { background: var(--accent-soft); }
+.topnav-subject { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); text-decoration: none; }
+.topnav-subject .icon { color: var(--accent); }
+.topnav-subject:hover { color: var(--accent); }
+.topnav-sublinks { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0 28px; }
+.topnav-sublinks a { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; color: var(--muted); text-decoration: none; }
+.topnav-sublinks a:hover { color: var(--accent); text-decoration: underline; }
+.topnav-heading { display: block; margin: 10px 10px 4px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.topnav-list { list-style: none; margin: 0; padding: 0; }
+.topnav-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; }
+.topnav-row:hover { background: var(--surface-2); }
+.topnav-row .icon { flex: none; color: var(--accent); }
+.topnav-row > svg { flex: none; color: var(--muted); }
+.topnav-row.topnav-strong { font-weight: 600; }
+.topnav-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topnav-meta { flex: none; font-size: 0.8rem; color: var(--muted); }
+.topnav-note { margin: 6px 10px 8px; font-size: 0.9rem; }
+.topnav-continue { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; margin-bottom: 4px; border-radius: 10px; background: var(--accent-soft); color: var(--text); text-decoration: none; }
+.topnav-continue .topnav-heading { margin: 0 0 2px; color: var(--accent); }
+.topnav-continue .small { color: var(--accent); font-weight: 600; }
+.topnav-continue:hover .small { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .topnav-chevron { transition: none; } }
+/* On a phone: icons only, and each panel spans the bar instead of hanging
+   off its button, which would push it past the edge of the screen. */
+@media (max-width: 720px) {
+  .topbar-start { gap: 8px; }
+  /* Hidden from sight only: the label is still each button's name for a
+     screen reader, and the brand link keeps its own aria-label. */
+  .brand-name, .topnav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .topnav-button { padding: 8px; gap: 2px; }
+  .topnav-item { position: static; }
+  .topnav-panel, .topnav-panel-subjects { left: 12px; right: 12px; top: calc(100% + 6px); width: auto; }
+  .topnav-subjects { grid-template-columns: 1fr; }
+}
 /* 1180px rather than the old 900px: on a laptop the narrow column left about
    40% of the screen blank on each side and the pages felt empty. Reading text
    keeps its own shorter measure (.prose), and the side rail takes the rest. */
@@ -1036,6 +1096,22 @@ a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); b
 .notes-list li { display: flex; align-items: center; }
 .notes-list li > a { flex: 1; min-width: 0; }
 .notes-list li > .icon-button { flex: none; margin-right: 10px; color: var(--muted); }
+/* Folders: a tab per folder, the open one's actions under it, and a small
+   "move to" menu on each document. */
+.notes-folders { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.notes-folder-tabs button { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
+.notes-folder-tabs button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-count { font-size: 0.78rem; font-weight: 600; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 0 7px; line-height: 1.5; }
+.notes-folder-tabs button.active .folder-count { background: var(--accent-soft); color: var(--accent); }
+.notes-folder-new { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.notes-folder-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.notes-folder-form input { flex: 1; min-width: 200px; max-width: 420px; font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.notes-folder-bar { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; margin-top: -6px; }
+.notes-folder-bar .link-button { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.notes-folder-delete { color: var(--bad); }
+.notes-folder-empty { margin: 0; }
+.notes-list li > .notes-move { flex: none; max-width: 150px; margin-right: 4px; font: inherit; font-size: 0.85rem; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+@media (max-width: 600px) { .notes-list li > .notes-move { max-width: 110px; } }
 
 /* ---- Hand, lasso and ruler ---- */
 /* The ruler lies over the scrolling pages but does not scroll with them. */
@@ -1189,3 +1265,58 @@ a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); b
 /* Code fonts join "->" into one arrow, which hides what was actually typed;
    a student learning the notation needs to see the two characters. */
 .math-input, .doc-text-editor { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* The drifting shapes in the side gutters (components/Backdrop.tsx). Wide
+   screens only: below ~1340px the gutter is too thin to hold a shape, and on a
+   phone there is none. Painted at z-index -1 so it sits under everything,
+   including the topbar's own background, and nothing else needs a z-index. */
+.backdrop { display: none; }
+@media screen and (min-width: 1340px) {
+  .backdrop { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+}
+/* The workspace uses the full width, so there is no gutter to fill. */
+.app:has(.workspace) .backdrop { display: none; }
+.backdrop-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc((100vw - 1180px) / 2);
+  overflow: hidden;
+  /* Fades out toward the content so shapes never butt against a card edge. */
+  -webkit-mask-image: linear-gradient(to right, #000 75%, transparent);
+  mask-image: linear-gradient(to right, #000 75%, transparent);
+}
+.backdrop-side.left { left: 0; }
+.backdrop-side.right {
+  right: 0;
+  -webkit-mask-image: linear-gradient(to left, #000 75%, transparent);
+  mask-image: linear-gradient(to left, #000 75%, transparent);
+}
+/* A regular grid of shapes, tilted 20 degrees, sliding "down" its own columns,
+   which the tilt turns into down-and-to-the-right on screen. It is far bigger
+   than the gutter so the tilted edges and the slide never show. It slides
+   exactly --cell-rows rows per loop (PERIOD_ROWS in Backdrop.tsx), where every
+   shape lands on a copy of itself, so the restart is invisible. */
+.backdrop-side { --cell: 110px; --cell-rows: 5; }
+.drift-field {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-20deg);
+  color: var(--muted);
+  opacity: 0.22;
+}
+@media (prefers-color-scheme: dark) { .drift-field { opacity: 0.28; } }
+.drift-lattice { display: flex; animation: drift 32s linear infinite; will-change: transform; }
+.drift-column { display: flex; flex-direction: column; }
+/* Every other column sits half a cell lower, so the shapes form a staggered
+   pattern instead of plain rows. */
+.drift-column:nth-child(even) { margin-top: calc(var(--cell) / 2); }
+.drift-cell { display: grid; place-items: center; width: var(--cell); height: var(--cell); line-height: 0; }
+.drift-glyph { line-height: 1; font-family: "KaTeX_Main", "Times New Roman", serif; font-style: italic; font-weight: 600; white-space: nowrap; }
+@keyframes drift {
+  from { transform: translateY(calc(var(--cell) * var(--cell-rows) * -1)); }
+  to { transform: translateY(0); }
+}
+/* Held still rather than removed, so the sides still aren't bare. */
+@media (prefers-reduced-motion: reduce) { .drift-lattice { animation: none; } }

@@ -1,7 +1,9 @@
 import { LANGUAGES } from "@tilearn/shared";
 import { Link, Outlet } from "react-router-dom";
 import { BackToTop } from "./components/BackToTop";
+import { Backdrop } from "./components/Backdrop";
 import { Logo } from "./components/Logo";
+import { TopNav } from "./components/TopNav";
 import { useLanguage } from "./i18n";
 
 const MESSAGE_NAMES = { en: "English", de: "Deutsch" } as const;
@@ -10,11 +12,15 @@ export function Layout() {
   const { language, setLanguage, t } = useLanguage();
   return (
     <div className="app">
+      <Backdrop />
       <header className="topbar">
-        <Link to="/" className="brand">
-          <Logo />
-          TiLearn
-        </Link>
+        <div className="topbar-start">
+          <Link to="/" className="brand" aria-label="TiLearn">
+            <Logo />
+            <span className="brand-name">TiLearn</span>
+          </Link>
+          <TopNav />
+        </div>
         <div className="segmented language-switch" role="group" aria-label={t.languageSwitch}>
           {LANGUAGES.map((l) => (
             <button

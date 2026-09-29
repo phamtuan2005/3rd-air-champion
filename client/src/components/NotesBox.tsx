@@ -1,38 +1,100 @@
-import { ACCEPTED_EXTENSIONS, BOARD_KINDS, MAX_PASTED_CHARACTERS, MAX_UPLOAD_BYTES, type Material } from "@tilearn/shared";
-import { Trash2, Upload } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { ACCEPTED_EXTENSIONS, BOARD_KINDS, MAX_FOLDER_NAME, MAX_PASTED_CHARACTERS, MAX_UPLOAD_BYTES, type Material, type NoteFolder } from "@tilearn/shared";
+import { Folder, FolderPlus, Pencil, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useLanguage } from "../i18n";
 import { BOARD_ICONS, ICON_STROKE, MARK_UP_ICON, WORKSPACE_ICON } from "../icons";
 import { formatBytes } from "../labels";
-import { defaultNotesMaterial, describeNotes, notesOrder, workspaceLink, type StartAction } from "../notes";
+import {
+  defaultNotesMaterial,
+  describeNotes,
+  folderOrder,
+  inView,
+  notesOrder,
+  openingView,
+  readFolderView,
+  rememberFolderView,
+  workspaceLink,
+  type FolderView,
+  type StartAction,
+} from "../notes";
+
+type Update<T> = (change: (all: T[] | null) => T[] | null) => void;
 
 /**
  * The student's own documents, whatever class they are from or none: upload
  * or paste one, then mark it up or start a mind map, flow diagram or
  * flashcard deck for it. These have no subject, so they live here rather than
- * on a subject page, and get a workspace but no summary or quiz.
+ * on a subject page, and get a workspace but no summary or quiz. Folders
+ * group them however the student likes; a document is in one folder or none.
  */
-export function NotesBox({ documents, onChange }: { documents: Material[] | null; onChange: (change: (all: Material[] | null) => Material[] | null) => void }) {
+export function NotesBox({
+  documents,
+  folders,
+  onChange,
+  onFoldersChange,
+}: {
+  documents: Material[] | null;
+  folders: NoteFolder[] | null;
+  onChange: Update<Material>;
+  onFoldersChange: Update<NoteFolder>;
+}) {
   const { t, date } = useLanguage();
   const navigate = useNavigate();
   const [chosenId, setChosenId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<FolderView | null>(null);
+  // Naming a new folder, or renaming the open one, in the same small form.
+  const [naming, setNaming] = useState<"new" | "rename" | null>(null);
+  const [folderName, setFolderName] = useState("");
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const size = (bytes: number) => formatBytes(bytes, t.locale);
-  if (!documents) return null;
+  const [search, setSearch] = useSearchParams();
+  const asked = search.get("folder");
+  const loaded = documents !== null && folders !== null;
+  const boxRef = useRef<HTMLElement>(null);
 
-  const ordered = notesOrder(documents);
-  const chosen = documents.find((m) => m.id === chosenId) ?? defaultNotesMaterial(documents);
+  // The Notes menu in the top bar links here with ?folder=<id> (or "all"):
+  // open that folder and bring the box into view, then drop the parameter so
+  // a reload or a later tab click is not overruled by it. Waits for the lists,
+  // because the box is not on the page until they arrive.
+  useEffect(() => {
+    if (!asked || !loaded) return;
+    setPicked(asked);
+    rememberFolderView(asked);
+    setChosenId(null);
+    setNaming(null);
+    boxRef.current?.scrollIntoView({ block: "start" });
+    setSearch((params) => {
+      params.delete("folder");
+      return params;
+    }, { replace: true });
+  }, [asked, loaded, setSearch]);
+
+  if (!documents || !folders) return null;
+
+  const view = openingView(picked ?? readFolderView(), folders);
+  const openFolder = folders.find((f) => f.id === view) ?? null;
+  const shown = inView(documents, view);
+  const ordered = notesOrder(shown);
+  const chosen = shown.find((m) => m.id === chosenId) ?? defaultNotesMaterial(shown);
   const HeadIcon = WORKSPACE_ICON;
   const tiles: { action: StartAction; Icon: typeof MARK_UP_ICON; title: string; text: string }[] = [
     { action: "markup", Icon: MARK_UP_ICON, title: t.notes.markUp, text: t.notes.markUpText },
     ...BOARD_KINDS.map((kind) => ({ action: kind, Icon: BOARD_ICONS[kind], title: t.workspace.kinds[kind], text: t.workspace.kindBlurbs[kind] })),
   ];
+
+  function show(next: FolderView) {
+    setPicked(next);
+    rememberFolderView(next);
+    setChosenId(null);
+    setNaming(null);
+    setError(null);
+  }
 
   // Straight into its workspace: the document is only here to be worked on.
   async function add(making: () => Promise<Material>) {
@@ -54,13 +116,13 @@ export function NotesBox({ documents, onChange }: { documents: Material[] | null
       setError(t.add.fileTooBig(size(file.size), size(MAX_UPLOAD_BYTES)));
       return;
     }
-    void add(() => api.addDocument(file));
+    void add(() => api.addDocument(file, openFolder?.id));
   }
 
   function paste(event: FormEvent) {
     event.preventDefault();
     if (!text.trim() || text.length > MAX_PASTED_CHARACTERS) return;
-    void add(() => api.addNotes(text, title));
+    void add(() => api.addNotes(text, title, openFolder?.id));
   }
 
   async function remove(material: Material) {
@@ -73,8 +135,60 @@ export function NotesBox({ documents, onChange }: { documents: Material[] | null
     }
   }
 
+  async function saveFolder(event: FormEvent) {
+    event.preventDefault();
+    const name = folderName.trim();
+    if (!name) return;
+    setError(null);
+    try {
+      if (naming === "rename" && openFolder) {
+        const renamed = await api.renameFolder(openFolder.id, name);
+        onFoldersChange((all) => all && all.map((f) => (f.id === renamed.id ? renamed : f)));
+        setNaming(null);
+      } else {
+        const made = await api.addFolder(name);
+        onFoldersChange((all) => all && [...all, made]);
+        // Opened straight away, so what the student uploads next goes in it.
+        show(made.id);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function removeFolder(folder: NoteFolder) {
+    const count = inView(documents ?? [], folder.id).length;
+    if (!confirm(t.notes.folders.confirmDelete(folder.name, count))) return;
+    try {
+      await api.deleteFolder(folder.id);
+      // The server keeps the documents and takes them out of the folder; this
+      // does the same here rather than loading everything again.
+      onChange((all) => all && all.map((m) => (m.folderId === folder.id ? withoutFolder(m) : m)));
+      onFoldersChange((all) => all && all.filter((f) => f.id !== folder.id));
+      show("all");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function move(material: Material, folderId: string | null) {
+    try {
+      const moved = await api.moveToFolder(material.id, folderId);
+      onChange((all) => all && all.map((m) => (m.id === moved.id ? moved : m)));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  function startNaming(mode: "new" | "rename") {
+    setNaming(mode);
+    setFolderName(mode === "rename" && openFolder ? openFolder.name : "");
+  }
+
+  const sortedFolders = folderOrder(folders, t.locale);
+
   return (
-    <section className="card notes-box" aria-labelledby="notes-title">
+    <section className="card notes-box" id="notes" aria-labelledby="notes-title" ref={boxRef}>
       <div className="notes-head">
         <span className="title-icon" aria-hidden>
           <HeadIcon className="icon" size={24} strokeWidth={ICON_STROKE} />
@@ -84,6 +198,71 @@ export function NotesBox({ documents, onChange }: { documents: Material[] | null
           <p className="muted">{t.notes.lede}</p>
         </div>
       </div>
+
+      <div className="notes-folders">
+        <div className="segmented notes-folder-tabs" role="group" aria-label={t.notes.folders.label}>
+          <button type="button" className={view === "all" ? "active" : ""} aria-pressed={view === "all"} onClick={() => show("all")}>
+            {t.notes.folders.all}
+            <span className="folder-count">{documents.length}</span>
+          </button>
+          {sortedFolders.map((f) => {
+            const count = inView(documents, f.id).length;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                className={view === f.id ? "active" : ""}
+                aria-pressed={view === f.id}
+                aria-label={t.notes.folders.count(f.name, count)}
+                onClick={() => show(f.id)}
+              >
+                <Folder size={15} strokeWidth={ICON_STROKE} aria-hidden />
+                {f.name}
+                <span className="folder-count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        {naming !== "new" && (
+          <button type="button" className="chip notes-folder-new" onClick={() => startNaming("new")}>
+            <FolderPlus size={15} strokeWidth={ICON_STROKE} aria-hidden />
+            {t.notes.folders.new}
+          </button>
+        )}
+      </div>
+
+      {naming && (
+        <form className="notes-folder-form" onSubmit={saveFolder}>
+          <input
+            type="text"
+            value={folderName}
+            onChange={(e) => setFolderName(e.target.value)}
+            placeholder={t.notes.folders.namePlaceholder}
+            aria-label={t.notes.folders.name}
+            maxLength={MAX_FOLDER_NAME}
+            autoFocus
+            onKeyDown={(e) => e.key === "Escape" && setNaming(null)}
+          />
+          <button type="submit" className="button" disabled={!folderName.trim()}>
+            {naming === "rename" ? t.notes.folders.save : t.notes.folders.create}
+          </button>
+          <button type="button" className="button-quiet" onClick={() => setNaming(null)}>
+            {t.notes.folders.cancel}
+          </button>
+        </form>
+      )}
+
+      {openFolder && naming !== "rename" && (
+        <div className="notes-folder-bar">
+          <span className="small muted">{t.notes.folders.addingTo(openFolder.name)}</span>
+          <button type="button" className="link-button small" onClick={() => startNaming("rename")}>
+            <Pencil size={14} strokeWidth={ICON_STROKE} aria-hidden /> {t.notes.folders.rename}
+          </button>
+          <button type="button" className="link-button small notes-folder-delete" onClick={() => void removeFolder(openFolder)}>
+            <Trash2 size={14} strokeWidth={ICON_STROKE} aria-hidden /> {t.notes.folders.delete}
+          </button>
+        </div>
+      )}
 
       <div className="notes-add">
         <label className={`dropzone notes-drop${busy ? " busy" : ""}`}>
@@ -127,6 +306,8 @@ export function NotesBox({ documents, onChange }: { documents: Material[] | null
         {error && <p className="notice notice-error">{error}</p>}
       </div>
 
+      {openFolder && !chosen && <p className="muted notes-folder-empty">{t.notes.folders.empty}</p>}
+
       {chosen && (
         <>
           <label className="notes-which">
@@ -153,7 +334,7 @@ export function NotesBox({ documents, onChange }: { documents: Material[] | null
           </ul>
 
           <div className="notes-latest">
-            <h3>{t.notes.latest}</h3>
+            <h3>{openFolder ? openFolder.name : t.notes.latest}</h3>
             <ul className="recent notes-list">
               {ordered.map((m) => {
                 const done = m.workspace && describeNotes(m.workspace, t.notes);
@@ -167,6 +348,22 @@ export function NotesBox({ documents, onChange }: { documents: Material[] | null
                         {m.workspace ? t.notes.updated(date(m.workspace.updatedAt)) : t.subject.added(date(m.createdAt))}
                       </span>
                     </Link>
+                    {folders.length > 0 && (
+                      <select
+                        className="notes-move"
+                        value={m.folderId && folders.some((f) => f.id === m.folderId) ? m.folderId : ""}
+                        onChange={(e) => void move(m, e.target.value || null)}
+                        aria-label={t.notes.folders.moveNamed(m.title)}
+                        title={t.notes.folders.moveNamed(m.title)}
+                      >
+                        <option value="">{t.notes.folders.none}</option>
+                        {sortedFolders.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <button
                       type="button"
                       className="icon-button"
@@ -185,4 +382,9 @@ export function NotesBox({ documents, onChange }: { documents: Material[] | null
       )}
     </section>
   );
+}
+
+function withoutFolder(material: Material): Material {
+  const { folderId: _gone, ...rest } = material;
+  return rest;
 }

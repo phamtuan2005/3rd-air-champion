@@ -1,4 +1,4 @@
-import { SUBJECT_IDS, hasSubject, subjectText, type Material, type SubjectId } from "@tilearn/shared";
+import { SUBJECT_IDS, hasSubject, subjectText, type Material, type NoteFolder, type SubjectId } from "@tilearn/shared";
 import { FilePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -17,8 +17,11 @@ export function Home() {
   const [everything, setEverything] = useState<Material[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [folders, setFolders] = useState<NoteFolder[] | null>(null);
+
   useEffect(() => {
     api.allMaterials().then(setEverything, (e: Error) => setError(e.message));
+    api.folders().then(setFolders, (e: Error) => setError(e.message));
   }, []);
 
   // The student's own subject-less documents belong to the notes box alone;
@@ -41,7 +44,7 @@ export function Home() {
       {error && <p className="notice notice-error">{error}</p>}
       {next && <ContinueCard next={next} />}
       {firstVisit && <HowItWorks />}
-      <NotesBox documents={documents} onChange={setEverything} />
+      <NotesBox documents={documents} folders={folders} onChange={setEverything} onFoldersChange={setFolders} />
 
       <section>
         <div className="section-head">

@@ -148,7 +148,22 @@ export interface Material {
    * their notes without opening every workspace. Missing until the first save.
    */
   workspace?: WorkspaceSummary;
+  /**
+   * The notes-box folder this document is filed in. Missing when it is in
+   * none, which is every document made before folders existed, so nothing
+   * old needs rewriting. Only subject-less documents are ever filed.
+   */
+  folderId?: string;
 }
+
+/** A folder in the home page's notes box, grouping the student's own documents. */
+export interface NoteFolder {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export const MAX_FOLDER_NAME = 60;
 
 /** A material filed under a subject: everything except the notes box's own documents. */
 export type SubjectMaterial = Material & { subject: SubjectId };
