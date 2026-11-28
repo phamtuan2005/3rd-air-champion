@@ -326,11 +326,11 @@ export const CHEMISTRY_PRACTICE_DE: PracticeTranslation = {
         tex`Aus $\ln\dfrac{k_2}{k_1} = \dfrac{E_\text{A}}{R}\left(\dfrac{1}{T_1} - \dfrac{1}{T_2}\right)$: $\ln 2 = \dfrac{E_\text{A}}{8{,}314}\cdot 1{,}088\cdot 10^{-4}$.`,
         tex`Also $E_\text{A} = \dfrac{0{,}6931\cdot 8{,}314}{1{,}088\cdot 10^{-4}} = 52\,960$ J/mol, rund $53{,}0$ kJ/mol.`,
         tex`Von $25$ °C auf $45$ °C: $\dfrac{1}{298{,}15} - \dfrac{1}{318{,}15} = 2{,}108\cdot 10^{-4}$, also $\ln\dfrac{k_3}{k_1} = \dfrac{52\,960}{8{,}314}\cdot 2{,}108\cdot 10^{-4} = 1{,}343$.`,
-        tex`Also $\dfrac{k_3}{k_1} = e^{1{,}343} = 3{,}83$ – etwas weniger als zweimal verdoppeln, weil jede weiteren $10$ K bei höherer Temperatur ein bisschen weniger ausmachen.`,
+        tex`Also $\dfrac{k_3}{k_1} = e^{1{,}343} = 3{,}83$ – etwas weniger als zweimal verdoppeln, weil jede weitere Erhöhung um $10$ K bei höherer Temperatur ein bisschen weniger ausmacht.`,
       ),
     },
     "kinetics-6": {
-      problem: tex`Der Zerfall $\ce{2NO2 -> 2NO + O2}$ folgt $v = k[\ce{NO2}]^2$ mit $k = 0{,}54$ L/(mol s). Wie lange dauert es ab $0{,}020$ mol/L, bis sich die Konzentration halbiert hat, und wie viel länger bis zur nächsten Halbierung? Was sagt dir das im Vergleich zu einer Reaktion erster Ordnung?`,
+      problem: tex`Der Zerfall $\ce{2NO2 -> 2NO + O2}$ folgt dem Geschwindigkeitsgesetz $-\dfrac{\mathrm{d}[\ce{NO2}]}{\mathrm{d}t} = k[\ce{NO2}]^2$ – also der Geschwindigkeit, mit der $\ce{NO2}$ verbraucht wird – mit $k = 0{,}54$ L/(mol s). Wie lange dauert es ab $0{,}020$ mol/L, bis sich die Konzentration halbiert hat, und wie viel länger bis zur nächsten Halbierung? Was sagt dir das im Vergleich zu einer Reaktion erster Ordnung?`,
       hint: "Nimm für jede Halbierung das Zeitgesetz zweiter Ordnung. Achte darauf, was mit der Zeit passiert.",
       answer: tex`$92{,}6$ s bis zur ersten Halbierung, dann weitere $185$ s – die Halbwertszeit verdoppelt sich jedes Mal`,
       solution: steps(
@@ -358,7 +358,7 @@ export const CHEMISTRY_PRACTICE_DE: PracticeTranslation = {
       answer: tex`$\dfrac{1}{49} = 0{,}0204$ umgedreht, und $7$ halbiert`,
       solution: steps(
         tex`Umgedreht: $K = \dfrac{1}{49} = 0{,}0204$.`,
-        tex`Halbiert heißt mal $\tfrac{1}{2}$: $K = 49^{1/2} = 7$.`,
+        tex`Alle Koeffizienten halbieren heißt $K$ hoch $\tfrac{1}{2}$: $K = 49^{1/2} = 7$.`,
       ),
     },
     "equilibrium-3": {

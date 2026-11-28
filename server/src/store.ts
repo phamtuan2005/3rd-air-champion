@@ -77,6 +77,29 @@ export class MaterialStore {
     return material;
   }
 
+  /**
+   * A new document of the student's own with the same upload as `id`, as it
+   * was uploaded: none of its study items, marks or edits come along. A focus
+   * session's attempt is saved onto one of these, so the original, and the
+   * marks already on it, stay exactly as they were. Null when there is no
+   * document to copy (a topic) or the material has gone.
+   */
+  async copyUpload(id: string, input: { title: string; folderId?: string }): Promise<Material | null> {
+    const material = await this.get(id);
+    if (!material || material.source.kind === "topic") return null;
+    const dir = this.dir(id);
+    const sourceName = (await fs.readdir(dir)).find((n) => n.startsWith("source."));
+    if (!sourceName) return null;
+    const bytes = await fs.readFile(path.join(dir, sourceName));
+    return this.create({
+      subject: null,
+      title: input.title,
+      source: material.source,
+      folderId: input.folderId,
+      ...(material.source.kind === "text" ? { text: bytes.toString("utf8") } : { file: { bytes, extension: path.extname(sourceName) } }),
+    });
+  }
+
   async readSource(id: string): Promise<SavedSource | null> {
     const material = await this.get(id);
     if (!material) return null;
@@ -95,13 +118,15 @@ export class MaterialStore {
   }
 
   async saveStudy(id: string, item: StudyItem): Promise<Material> {
-    const material = await this.get(id);
-    if (!material) throw new Error("Material not found");
     const dir = this.dir(id);
-    await writeJson(path.join(dir, `${item.kind}.json`), item);
-    const updated: Material = { ...material, study: { ...material.study, [item.kind]: item.generatedAt } };
-    await writeJson(path.join(dir, "material.json"), updated);
-    return updated;
+    return locked(path.join(dir, "material.json"), async () => {
+      const material = await this.get(id);
+      if (!material) throw new Error("Material not found");
+      await writeJson(path.join(dir, `${item.kind}.json`), item);
+      const updated: Material = { ...material, study: { ...material.study, [item.kind]: item.generatedAt } };
+      await writeJson(path.join(dir, "material.json"), updated);
+      return updated;
+    });
   }
 
   // The student's own marks and boards, in workspace.json next to the upload,
@@ -112,15 +137,17 @@ export class MaterialStore {
   }
 
   async saveWorkspace(id: string, workspace: Workspace): Promise<SavedWorkspace> {
-    const material = await this.get(id);
-    if (!material) throw new Error("Material not found");
-    const saved: SavedWorkspace = { ...workspace, updatedAt: new Date().toISOString() };
     const dir = this.dir(id);
-    await writeJson(path.join(dir, "workspace.json"), saved);
-    // A summary on the material too, like the study timestamps, so the home
-    // page's notes box comes from the one list it already loads.
-    await writeJson(path.join(dir, "material.json"), { ...material, workspace: summariseWorkspace(workspace, saved.updatedAt) });
-    return saved;
+    return locked(path.join(dir, "material.json"), async () => {
+      const material = await this.get(id);
+      if (!material) throw new Error("Material not found");
+      const saved: SavedWorkspace = { ...workspace, updatedAt: new Date().toISOString() };
+      await writeJson(path.join(dir, "workspace.json"), saved);
+      // A summary on the material too, like the study timestamps, so the home
+      // page's notes box comes from the one list it already loads.
+      await writeJson(path.join(dir, "material.json"), { ...material, workspace: summariseWorkspace(workspace, saved.updatedAt) });
+      return saved;
+    });
   }
 
   private explanationFile(key: FormulaKey): string {
@@ -170,17 +197,19 @@ export class MaterialStore {
   async createFolder(name: string): Promise<NoteFolder> {
     const folder: NoteFolder = { id: randomUUID(), name, createdAt: new Date().toISOString() };
     await fs.mkdir(this.dataDir, { recursive: true });
-    await writeJson(this.foldersFile(), [...(await this.listFolders()), folder]);
+    await locked(this.foldersFile(), async () => writeJson(this.foldersFile(), [...(await this.listFolders()), folder]));
     return folder;
   }
 
   async renameFolder(id: string, name: string): Promise<NoteFolder | null> {
-    const folders = await this.listFolders();
-    const folder = folders.find((f) => f.id === id);
-    if (!folder) return null;
-    const renamed = { ...folder, name };
-    await writeJson(this.foldersFile(), folders.map((f) => (f.id === id ? renamed : f)));
-    return renamed;
+    return locked(this.foldersFile(), async () => {
+      const folders = await this.listFolders();
+      const folder = folders.find((f) => f.id === id);
+      if (!folder) return null;
+      const renamed = { ...folder, name };
+      await writeJson(this.foldersFile(), folders.map((f) => (f.id === id ? renamed : f)));
+      return renamed;
+    });
   }
 
   /**
@@ -189,23 +218,52 @@ export class MaterialStore {
    * cost a student the work filed under it.
    */
   async deleteFolder(id: string): Promise<boolean> {
-    const folders = await this.listFolders();
-    if (!folders.some((f) => f.id === id)) return false;
-    for (const material of await this.list()) {
-      if (material.folderId === id) await this.moveToFolder(material.id, null);
-    }
-    await writeJson(this.foldersFile(), folders.filter((f) => f.id !== id));
-    return true;
+    return locked(this.foldersFile(), async () => {
+      const folders = await this.listFolders();
+      if (!folders.some((f) => f.id === id)) return false;
+      for (const material of await this.list()) {
+        if (material.folderId === id) await this.moveToFolder(material.id, null);
+      }
+      await writeJson(this.foldersFile(), folders.filter((f) => f.id !== id));
+      return true;
+    });
   }
 
   /** Files a document in a folder, or in none with null. */
   async moveToFolder(id: string, folderId: string | null): Promise<Material> {
-    const material = await this.get(id);
-    if (!material) throw new Error("Material not found");
-    const { folderId: _old, ...rest } = material;
-    const moved: Material = folderId ? { ...rest, folderId } : rest;
-    await writeJson(path.join(this.dir(id), "material.json"), moved);
-    return moved;
+    const file = path.join(this.dir(id), "material.json");
+    return locked(file, async () => {
+      const material = await this.get(id);
+      if (!material) throw new Error("Material not found");
+      const { folderId: _old, ...rest } = material;
+      const moved: Material = folderId ? { ...rest, folderId } : rest;
+      await writeJson(file, moved);
+      return moved;
+    });
+  }
+}
+
+// Every read-modify-write of one file runs one after another. Each of them
+// reads the JSON, changes it and writes it back with awaits in between, so two
+// at once (a workspace autosave while the student files the document in a
+// folder, or two folders made in quick succession) both read the old file and
+// the second write threw away the first one's change. Keyed by the resolved
+// path and kept at module level, so two stores on the same folder still queue
+// behind each other within one process. Never take a file's lock while
+// already holding the same file's lock: it would wait on itself.
+const queues = new Map<string, Promise<unknown>>();
+
+async function locked<T>(file: string, work: () => Promise<T>): Promise<T> {
+  const key = path.resolve(file);
+  const run = (queues.get(key) ?? Promise.resolve()).catch(() => undefined).then(work);
+  const tail = run.catch(() => undefined);
+  queues.set(key, tail);
+  try {
+    return await run;
+  } finally {
+    // Only the last in line clears the entry, so the map does not keep one
+    // for every material ever touched.
+    if (queues.get(key) === tail) queues.delete(key);
   }
 }
 
@@ -223,5 +281,32 @@ async function readJson<T>(file: string): Promise<T | null> {
 async function writeJson(file: string, value: unknown): Promise<void> {
   const temp = `${file}.${randomUUID()}.tmp`;
   await fs.writeFile(temp, JSON.stringify(value, null, 2), "utf8");
-  await fs.rename(temp, file);
+  try {
+    await renameWithRetry(temp, file);
+  } catch (error) {
+    // The old file stays as it was; don't leave a stray .tmp beside it.
+    await fs.rm(temp, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+// On Windows a rename over a file fails with EPERM, EBUSY or EACCES while
+// something else has it open for a moment: a virus scanner, the search indexer
+// or a sync client looking at the file that was just written. They let go
+// within milliseconds, so a few short retries save the student's change
+// instead of answering with a server error.
+const RENAME_RETRIES = 5;
+const BUSY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= RENAME_RETRIES || !code || !BUSY_CODES.has(code)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
+    }
+  }
 }

@@ -1,9 +1,11 @@
-import { INK_COLOURS, NODE_SHAPES, type BoardNode, type DiagramBoard, type NodeShape } from "@tilearn/shared";
+import { NODE_SHAPES, type BoardNode, type DiagramBoard, type NodeShape } from "@tilearn/shared";
 import { GitBranchPlus, Maximize, Plus, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Rich } from "../components/Rich";
 import { useLanguage } from "../i18n";
 import { ICON_STROKE } from "../icons";
+import { ColourPicker } from "./ColourPicker";
+import { boardColour } from "./colour";
 import { WHEEL_ZOOM, childPosition, edgePath, fitView, newId, round, siblingPosition, withEdge, withoutNode, type Size } from "./geometry";
 
 interface Props {
@@ -340,10 +342,11 @@ export function DiagramCanvas({ board, onChange }: Props) {
             const to = byId.get(edge.to);
             if (!from || !to) return null;
             const { d } = edgePath(board.kind, from, to, sizes);
+            const line = boardColour(to.colour);
             return (
               <g key={edge.id} data-edge={edge.id} className={selected?.type === "edge" && selected.id === edge.id ? "edge selected" : "edge"}>
                 <path d={d} className="edge-hit" />
-                <path d={d} className={`edge-line colour-${to.colour}`} markerEnd={flow ? `url(#${arrow})` : undefined} />
+                <path d={d} className={`edge-line ${line.className}`} style={line.style} markerEnd={flow ? `url(#${arrow})` : undefined} />
               </g>
             );
           })}
@@ -365,13 +368,14 @@ export function DiagramCanvas({ board, onChange }: Props) {
 
         {board.nodes.map((node) => {
           const isSelected = selected?.type === "node" && selected.id === node.id;
+          const colour = boardColour(node.colour);
           return (
             <div
               key={node.id}
               ref={measure}
               data-node={node.id}
-              className={`node shape-${node.shape} colour-${node.colour}${isSelected ? " selected" : ""}`}
-              style={{ left: node.x, top: node.y }}
+              className={`node shape-${node.shape} ${colour.className}${isSelected ? " selected" : ""}`}
+              style={{ ...colour.style, left: node.x, top: node.y }}
             >
               {node.shape === "decision" && (
                 <svg className="node-diamond" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
@@ -429,19 +433,8 @@ export function DiagramCanvas({ board, onChange }: Props) {
 
       {selectedNode && editing !== selectedNode.id && (
         <div className="selection-bar" role="toolbar">
-          <div className="tool-group swatches" role="radiogroup" aria-label={t.workspace.colour}>
-            {INK_COLOURS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={selectedNode.colour === c}
-                className={`swatch board-swatch colour-${c}${selectedNode.colour === c ? " active" : ""}`}
-                aria-label={t.workspace.colours[c]}
-                title={t.workspace.colours[c]}
-                onClick={() => updateNode(selectedNode.id, { colour: c })}
-              />
-            ))}
+          <div className="tool-group">
+            <ColourPicker surface="board" value={selectedNode.colour} onChange={(colour) => updateNode(selectedNode.id, { colour })} />
           </div>
           {flow && (
             <select

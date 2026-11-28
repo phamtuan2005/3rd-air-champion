@@ -151,7 +151,7 @@ export const CHEMISTRY_FORMULAS: FormulaTopic[] = [
         latex: tex`a\,\mathrm{A} + b\,\mathrm{B} \rightleftharpoons c\,\mathrm{C} + d\,\mathrm{D} \qquad K_c = \frac{[\mathrm{C}]^c\,[\mathrm{D}]^d}{[\mathrm{A}]^a\,[\mathrm{B}]^b}`,
         note: "Equilibrium concentrations only. Solids and pure liquids (including water as the solvent) are left out.",
       },
-      { name: "Equilibrium constant with pressures", latex: tex`K_p = \frac{p(\mathrm{C})^c\,p(\mathrm{D})^d}{p(\mathrm{A})^a\,p(\mathrm{B})^b} \qquad K_p = K_c\,(RT)^{\Delta n}`, symbols: tex`$\Delta n$ moles of gaseous products minus moles of gaseous reactants` },
+      { name: "Equilibrium constant with pressures", latex: tex`K_p = \frac{p(\mathrm{C})^c\,p(\mathrm{D})^d}{p(\mathrm{A})^a\,p(\mathrm{B})^b} \qquad K_p = K_c\,(RT)^{\Delta n}`, symbols: tex`$\Delta n$ moles of gaseous products minus moles of gaseous reactants; $R = 0.08314$ L bar mol⁻¹ K⁻¹ when $K_p$ is in bar and $K_c$ in mol/L` },
       {
         name: "Reaction quotient",
         latex: tex`Q < K \Rightarrow \text{forwards} \qquad Q > K \Rightarrow \text{backwards} \qquad Q = K \Rightarrow \text{at equilibrium}`,

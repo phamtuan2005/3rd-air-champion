@@ -2,10 +2,16 @@ import { scoreExam, type Exam } from "@tilearn/shared";
 import { useEffect, useMemo, useState } from "react";
 import { forgetAttempt, loadExamAttempt, saveAttempt } from "../attempts";
 import { Rich } from "../components/Rich";
+import { useFocus } from "../focus";
 import { useLanguage } from "../i18n";
 
 export function ExamView({ exam, attemptId }: { exam: Exam; attemptId: string }) {
   const { t } = useLanguage();
+  const { session, start } = useFocus();
+  // Sitting it as a real exam: the mark schemes stay shut, because peeking at
+  // question 1's while still writing question 3 is exactly what the real
+  // paper doesn't allow. They open when the exam mode ends, by hand-in or time.
+  const sitting = session?.kind === "exam";
   // Read once, on mount — see QuizView for why.
   const saved = useMemo(() => loadExamAttempt(attemptId, exam), [attemptId, exam]);
   const [revealed, setRevealed] = useState<boolean[]>(() => saved?.revealed ?? exam.questions.map(() => false));
@@ -37,6 +43,15 @@ export function ExamView({ exam, attemptId }: { exam: Exam; attemptId: string })
     setAwarded((current) => current.map((points, i) => (i === qi ? points.map((p, j) => (j === pi ? !p : p)) : points)));
   }
 
+  function sitExam() {
+    // A clock already running from earlier carries on rather than starting
+    // over: sitting it for real must not be a way to win back time.
+    const ends = endsAt !== null && endsAt > Date.now() ? endsAt : Date.now() + exam.duration_minutes * 60_000;
+    setEndsAt(ends);
+    setResumed(false);
+    start("exam", ends);
+  }
+
   function startFresh() {
     setRevealed(exam.questions.map(() => false));
     setAwarded(exam.questions.map((q) => q.mark_scheme.map(() => false)));
@@ -58,8 +73,19 @@ export function ExamView({ exam, attemptId }: { exam: Exam; attemptId: string })
           <span>{t.exam.marks(totalMarks)}</span>
         </p>
         <Rich>{exam.instructions}</Rich>
-        <Timer minutes={exam.duration_minutes} endsAt={endsAt} onEndsAt={setEndsAt} />
-        {resumed && (
+        {/* While sitting it the clock lives in the exam-mode bar, which stays
+            in view; two clocks a second apart looked like neither was right. */}
+        {!sitting && <Timer minutes={exam.duration_minutes} endsAt={endsAt} onEndsAt={setEndsAt} />}
+        {!session && (
+          <div className="exam-mode-start">
+            <button className="button" onClick={sitExam}>
+              {t.focus.examStart(exam.duration_minutes)}
+            </button>
+            <p className="muted small">{t.focus.examStartHint}</p>
+          </div>
+        )}
+        {sitting && <p className="notice">{t.focus.examLocked}</p>}
+        {resumed && !sitting && (
           <p className="notice resumed">
             {t.exam.resumed}{" "}
             <button className="link-button" onClick={startFresh}>
@@ -82,11 +108,13 @@ export function ExamView({ exam, attemptId }: { exam: Exam; attemptId: string })
               </div>
               <Rich>{q.prompt}</Rich>
 
-              <button className="button-quiet" onClick={() => toggleRevealed(qi)} aria-expanded={revealed[qi]}>
-                {revealed[qi] ? t.exam.hideScheme : t.exam.markMyAnswer}
-              </button>
+              {!sitting && (
+                <button className="button-quiet" onClick={() => toggleRevealed(qi)} aria-expanded={revealed[qi]}>
+                  {revealed[qi] ? t.exam.hideScheme : t.exam.markMyAnswer}
+                </button>
+              )}
 
-              {revealed[qi] && (
+              {revealed[qi] && !sitting && (
                 <div className="mark-scheme">
                   <h4>
                     {t.exam.markScheme} <span className="muted">· {t.exam.gaveYourself(earned, q.marks)}</span>
@@ -115,7 +143,7 @@ export function ExamView({ exam, attemptId }: { exam: Exam; attemptId: string })
         })}
       </ol>
 
-      {markedAny && (
+      {markedAny && !sitting && (
         <div className="card score">
           <span className="score-number">
             {scored}/{totalMarks}

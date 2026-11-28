@@ -4,7 +4,8 @@ import type { SheetTranslation } from "../types.js";
 // Where German engineering uses different symbols (U for voltage, effective
 // values instead of rms, Haft- and Gleitreibung told apart by H and G), the
 // German entry overrides the LaTeX so the sheet matches the student's lecture
-// notes. Decimal commas come from germanNumbers(), so numbers need no override.
+// notes. germanNumbers() adds decimal commas and · automatically, but only in
+// the latex: numbers in symbols and notes are written {,} and \cdot by hand.
 const tex = String.raw;
 
 export const ENGINEERING_DE: SheetTranslation = {
@@ -57,7 +58,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       "Absolute and relative uncertainty": {
         name: "Absolute und relative Unsicherheit",
-        latex: tex`\text{relativ} = \frac{\Delta x}{|x|} \qquad \text{prozentual} = \frac{\Delta x}{|x|} \times 100\,\%`,
+        latex: tex`\text{relativ} = \frac{\Delta x}{|x|} \qquad \text{prozentual} = \frac{\Delta x}{|x|} \cdot 100\,\%`,
         note: "Gib ein Ergebnis auf dieselbe Nachkommastelle an wie seine Unsicherheit, und runde die Unsicherheit selbst auf eine oder zwei geltende Ziffern.",
       },
       "Adding and subtracting quantities": {
@@ -159,7 +160,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       "Eigenvalues and eigenvectors": {
         name: "Eigenwerte und Eigenvektoren",
         symbols: tex`$\lambda$ Eigenwert, $\mathbf{v}$ Eigenvektor, nie der Nullvektor`,
-        note: "Das sind die Eigenfrequenzen einer schwingenden Struktur und die Knicklasten eines Rahmens. Ein Eigenvektor ist nur bis auf einen Faktor festgelegt.",
+        note: tex`Bei einer schwingenden Struktur sind die Eigenwerte die Quadrate der Eigenkreisfrequenzen, also $\omega^2$ und nicht die Frequenzen selbst; bei einem Rahmen sind es die Knicklasten. Ein Eigenvektor ist nur bis auf einen Faktor festgelegt.`,
       },
     },
   },
@@ -245,7 +246,7 @@ export const ENGINEERING_DE: SheetTranslation = {
         name: "Gedämpfter Schwinger",
         latex: tex`m\ddot{x} + c\dot{x} + Dx = 0 \qquad \omega_0 = \sqrt{\frac{D}{m}} \qquad \zeta = \frac{c}{2\sqrt{Dm}}`,
         symbols: tex`$\omega_0$ ungedämpfte Eigenkreisfrequenz (rad/s), $\zeta$ Dämpfungsgrad (einheitenlos), $D$ Federkonstante (N/m), $c$ Dämpfungskonstante (N·s/m)`,
-        note: tex`$\zeta < 1$ schwach gedämpft, also schwingend; $\zeta = 1$ aperiodischer Grenzfall, am schnellsten zur Ruhe ohne Überschwingen; $\zeta > 1$ stark gedämpft und träge. Ein Fahrwerk zielt knapp unter $1$.`,
+        note: tex`$\zeta < 1$ schwach gedämpft, also schwingend; $\zeta = 1$ aperiodischer Grenzfall, am schnellsten zur Ruhe ohne Überschwingen; $\zeta > 1$ stark gedämpft und träge. Ein Autofahrwerk liegt deutlich unter $1$, etwa bei $0{,}2$ bis $0{,}5$ — ein bisschen Nachschwingen für mehr Komfort.`,
       },
       "Damped natural frequency": {
         name: "Gedämpfte Eigenkreisfrequenz",
@@ -253,7 +254,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       Resonance: {
         name: "Resonanz",
-        note: tex`Die Erregerfrequenz, bei der die Amplitude am größten wird. Ein Maximum gibt es überhaupt nur, solange $\zeta < 1/\sqrt{2}$ ist; darüber bügelt die Dämpfung es weg.`,
+        note: tex`Die Erregerfrequenz, bei der die Auslenkungsamplitude am größten wird. Ein Maximum gibt es überhaupt nur, solange $\zeta < 1/\sqrt{2}$ ist; darüber bügelt die Dämpfung es weg.`,
       },
     },
   },
@@ -267,7 +268,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       "Resolving a force": {
         name: "Kraft zerlegen",
-        note: tex`$\theta$ wird von der Achse aus gemessen, auf die du zerlegst. Welche Funktion zu welcher Komponente gehört, hängt davon ab — markier den Winkel also im Bild.`,
+        note: tex`Hier wird $\theta$ von der $x$-Achse aus gemessen. Die Komponente entlang der Achse, von der aus $\theta$ gemessen wird, bekommt immer den $\cos$ — markier den Winkel also im Bild.`,
       },
       "Moment of a force": {
         name: "Moment einer Kraft",
@@ -337,7 +338,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       "Poisson's ratio": {
         name: "Querkontraktionszahl",
-        note: tex`Bei den meisten Metallen etwa $0.3$. Zieh an einem Stab und er wird dünner — genau das hält das Minuszeichen fest.`,
+        note: tex`Bei den meisten Metallen etwa $0{,}3$. Zieh an einem Stab und er wird dünner — genau das hält das Minuszeichen fest.`,
       },
       "Strain energy": {
         name: "Formänderungsenergie",
@@ -351,6 +352,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       "Bending stress": {
         name: "Biegespannung",
+        latex: tex`\sigma = \frac{M\,y}{I} \qquad \sigma_\text{max} = \frac{M}{W}, \quad W = \frac{I}{y_\text{max}}`,
         symbols: tex`$M$ Biegemoment (N·m), $y$ Abstand von der neutralen Faser, $W$ Widerstandsmoment (m³)`,
         note: "An der neutralen Faser ist die Spannung null, am Rand am größten. Darum verdient das Material in der Mitte eines Balkens am wenigsten sein Geld, und darum gibt es I-Profile.",
       },
@@ -366,7 +368,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       "Euler buckling": {
         name: "Eulersche Knicklast",
-        symbols: tex`$L_\text{e}$ Knicklänge: beidseitig gelenkig $L$, beidseitig eingespannt $0.5L$, einseitig eingespannt und frei $2L$`,
+        symbols: tex`$L_\text{e}$ Knicklänge: beidseitig gelenkig $L$, beidseitig eingespannt $0{,}5L$, einseitig eingespannt und frei $2L$`,
         note: tex`Ein schlanker Stab knickt lange bevor er die Streckgrenze erreicht, und das $I$ hier ist das kleinste — geknickt wird um die schwächste Achse.`,
       },
       "Factor of safety": {
@@ -395,7 +397,8 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       Buoyancy: {
         name: "Auftrieb",
-        symbols: tex`$V_\text{disp}$ verdrängtes Flüssigkeitsvolumen`,
+        latex: tex`F_\text{A} = \rho\,g\,V_\text{verdrängt}`,
+        symbols: tex`$F_\text{A}$ Auftriebskraft, $V_\text{verdrängt}$ verdrängtes Flüssigkeitsvolumen`,
         note: "Die Dichte ist die des Fluids, nie die des Körpers.",
       },
       Continuity: {
@@ -417,9 +420,10 @@ export const ENGINEERING_DE: SheetTranslation = {
         note: "Schau nach, welche Viskosität eine Formel haben will. Die beiden unterscheiden sich um die Dichte und werden ständig verwechselt.",
       },
       "Head loss in a pipe": {
-        name: "Druckverlust im Rohr",
-        symbols: tex`$f$ Rohrreibungszahl, aus dem Moody-Diagramm abgelesen`,
-        note: tex`Manche Bücher nehmen eine viermal kleinere Reibungszahl und schreiben $4f$ in die Formel. Schau nach, für welche dein Diagramm gezeichnet ist, bevor du einen Wert abliest.`,
+        name: "Verlusthöhe im Rohr",
+        latex: tex`h_\text{V} = \lambda\,\frac{L}{d}\,\frac{v^{2}}{2g}`,
+        symbols: tex`$h_\text{V}$ Verlusthöhe (m), $\lambda$ Rohrreibungszahl, aus dem Moody-Diagramm abgelesen`,
+        note: tex`Eine Höhe, kein Druck: Mal $\rho g$ wird daraus der Druckverlust $\Delta p = \lambda\,\frac{L}{d}\,\frac{\rho v^{2}}{2}$. Englische Bücher schreiben $f$ statt $\lambda$, und manche nehmen eine viermal kleinere Reibungszahl mit $4f$ in der Formel — schau nach, für welche dein Diagramm gezeichnet ist.`,
       },
       "Laminar flow in a pipe": {
         name: "Laminare Rohrströmung (Hagen-Poiseuille)",
@@ -443,7 +447,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       "Ideal gas law": {
         name: "Ideale Gasgleichung",
-        symbols: tex`$R = 8.314$ J/(mol·K), $R_\text{s} = R/M$ spezifische Gaskonstante (J/(kg·K))`,
+        symbols: tex`$R = 8{,}314$ J/(mol·K), $R_\text{s} = R/M$ spezifische Gaskonstante (J/(kg·K))`,
         note: "Immer absoluter Druck und Kelvin. Celsius in einem Gasgesetz ist der Klassiker, mit dem man um hunderte Prozent danebenliegt.",
       },
       "Sensible and latent heat": {
@@ -459,7 +463,7 @@ export const ENGINEERING_DE: SheetTranslation = {
       "Adiabatic process": {
         name: "Adiabatische Zustandsänderung",
         latex: tex`pV^{\gamma} = \text{konstant} \qquad \gamma = \frac{c_p}{c_v} \qquad c_p - c_v = R_\text{s}`,
-        note: tex`Es geht keine Wärme über die Systemgrenze, was in der Praxis heißt: Es geht schnell. Für Luft ist $\gamma = 1.40$.`,
+        note: tex`Die Form $pV^{\gamma}$ gilt nur für eine reversible adiabatische Zustandsänderung eines idealen Gases. Es geht keine Wärme über die Systemgrenze, was in der Praxis heißt: Es geht schnell. Für Luft ist $\gamma = 1{,}40$.`,
       },
       "Thermal efficiency": {
         name: "Thermischer Wirkungsgrad",
@@ -476,22 +480,25 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       Conduction: {
         name: "Wärmeleitung",
-        symbols: tex`$k$ Wärmeleitfähigkeit (W/(m·K)), $d$ Dicke`,
+        latex: tex`\dot Q = -\lambda\,A\,\frac{\mathrm{d}T}{\mathrm{d}x} \qquad \dot Q = \frac{\lambda\,A\,\Delta T}{d}`,
+        symbols: tex`$\lambda$ Wärmeleitfähigkeit (W/(m·K)), $d$ Dicke`,
         note: "Das Minuszeichen sagt, dass die Wärme das Temperaturgefälle hinunterfließt. Die zweite Form ist der stationäre Fall durch eine ebene Wand.",
       },
       "Thermal resistance": {
         name: "Wärmewiderstand",
+        latex: tex`R = \frac{d}{\lambda\,A} \qquad \dot Q = \frac{\Delta T}{\sum R}`,
         note: "Schichten einer Wand addieren sich wie Widerstände in Reihe, und das ist der einfachste Weg durch eine mehrschichtige Wand.",
       },
       Convection: {
         name: "Konvektion",
-        symbols: tex`$h$ Wärmeübergangskoeffizient (W/(m²·K)), $T_\text{s}$ Oberfläche, $T_\infty$ freie Strömung`,
-        note: tex`$h$ ist keine Stoffeigenschaft: Es hängt vom Fluid, von der Geometrie und davon ab, wie schnell das Fluid strömt.`,
+        latex: tex`\dot Q = \alpha\,A\left(T_\text{s} - T_\infty\right)`,
+        symbols: tex`$\alpha$ Wärmeübergangskoeffizient (W/(m²·K)), $T_\text{s}$ Oberfläche, $T_\infty$ freie Strömung`,
+        note: tex`$\alpha$ ist keine Stoffeigenschaft: Er hängt vom Fluid, von der Geometrie und davon ab, wie schnell das Fluid strömt.`,
       },
       Radiation: {
         name: "Wärmestrahlung",
-        symbols: tex`$\varepsilon$ Emissionsgrad, zwischen $0$ und $1$; $\sigma = 5.670 \times 10^{-8}$ W/(m²·K⁴)`,
-        note: "In Kelvin, in der vierten Potenz. Bei Raumtemperatur neben der Konvektion vernachlässigbar, im Ofen dominierend.",
+        symbols: tex`$\varepsilon$ Emissionsgrad, zwischen $0$ und $1$; $\sigma = 5{,}670 \cdot 10^{-8}$ W/(m²·K⁴)`,
+        note: "In Kelvin, in der vierten Potenz. Bei Raumtemperatur etwa so groß wie die freie Konvektion, im Ofen dominierend.",
       },
       "Steady-flow energy equation": {
         name: "Energiebilanz offener Systeme",
@@ -550,8 +557,9 @@ export const ENGINEERING_DE: SheetTranslation = {
       },
       Inductance: {
         name: "Induktivität",
-        latex: tex`U = -L\,\frac{\mathrm{d}I}{\mathrm{d}t} \qquad E = \tfrac{1}{2}L\,I^{2}`,
-        note: "Das Minuszeichen ist die Lenzsche Regel: Die induzierte Spannung wirkt ihrer Ursache entgegen.",
+        latex: tex`U_L = L\,\frac{\mathrm{d}I}{\mathrm{d}t} \qquad E = \tfrac{1}{2}L\,I^{2}`,
+        symbols: tex`$U_L$ Spannung an der Spule, mit der du in der Schaltung rechnest`,
+        note: tex`Das Minuszeichen, das du woanders siehst, gehört zur induzierten Spannung $U_\text{ind} = -L\,\mathrm{d}I/\mathrm{d}t$. Das ist die Lenzsche Regel: Die induzierte Spannung wirkt ihrer Ursache entgegen.`,
       },
       "RMS values": {
         name: "Effektivwerte",

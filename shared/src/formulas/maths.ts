@@ -109,7 +109,7 @@ export const MATHS_FORMULAS: FormulaTopic[] = [
       {
         name: "General sine function",
         latex: tex`f(x) = a\sin\big(b(x - c)\big) + d`,
-        symbols: tex`Amplitude $|a|$, period $\frac{2\pi}{b}$, phase shift $c$, midline $y = d$`,
+        symbols: tex`Amplitude $|a|$, period $\frac{2\pi}{|b|}$, phase shift $c$, midline $y = d$`,
       },
     ],
   },
@@ -148,7 +148,7 @@ export const MATHS_FORMULAS: FormulaTopic[] = [
       { name: "Quotient rule", latex: tex`\left(\frac{u}{v}\right)' = \frac{u'v - uv'}{v^2}` },
       { name: "Chain rule", latex: tex`\big(f(g(x))\big)' = f'\big(g(x)\big)\cdot g'(x)` },
       { name: "Tangent at x = a", latex: tex`y = f(a) + f'(a)(x - a)` },
-      { name: "Normal at x = a", latex: tex`y = f(a) - \frac{1}{f'(a)}(x - a)` },
+      { name: "Normal at x = a", latex: tex`y = f(a) - \frac{1}{f'(a)}(x - a)`, note: tex`Needs $f'(a) \neq 0$. Where the tangent is horizontal, the normal is the vertical line $x = a$.` },
       {
         name: "Turning points",
         latex: tex`f'(x_0) = 0 \qquad f''(x_0) > 0 \Rightarrow \text{minimum} \qquad f''(x_0) < 0 \Rightarrow \text{maximum}`,
@@ -182,7 +182,7 @@ export const MATHS_FORMULAS: FormulaTopic[] = [
         name: "Fundamental theorem of calculus",
         latex: tex`\int_a^b f(x)\,dx = F(b) - F(a) \qquad \text{where } F' = f`,
       },
-      { name: "Linear substitution", latex: tex`\int f(ax + b)\,dx = \frac{1}{a}F(ax + b) + C` },
+      { name: "Linear substitution", latex: tex`\int f(ax + b)\,dx = \frac{1}{a}F(ax + b) + C`, symbols: tex`$F$ an antiderivative of $f$, $a \neq 0$` },
       { name: "Integration by parts", latex: tex`\int u\,v'\,dx = u\,v - \int u'\,v\,dx` },
       {
         name: "Integration by substitution",

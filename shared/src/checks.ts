@@ -14,9 +14,22 @@ export function tidyQuiz(quiz: Quiz): Quiz {
   return { ...quiz, questions };
 }
 
+// The exam timer runs for duration_minutes, and nothing else checks it: a 0
+// would end the paper the moment it starts, and 6000 would make the timer
+// meaningless. The length the student asked for wins, because that is what
+// the prompt told Claude to write; without one, a stated time is kept within
+// what a school or first-year paper ever takes.
+const EXAM_MINUTES = { min: 10, max: 240, fallback: 60 };
+
+function examMinutes(stated: number, requested?: number): number {
+  if (requested !== undefined && Number.isFinite(requested) && requested > 0) return Math.round(requested);
+  if (!Number.isFinite(stated) || stated <= 0) return EXAM_MINUTES.fallback;
+  return Math.min(EXAM_MINUTES.max, Math.max(EXAM_MINUTES.min, Math.round(stated)));
+}
+
 // A question's marks should equal what its mark scheme can award. When the two
 // disagree, the scheme wins: it is what the student marks themselves against.
-export function tidyExam(exam: Exam): Exam {
+export function tidyExam(exam: Exam, requestedMinutes?: number): Exam {
   const questions = exam.questions
     .map((q) => {
       const mark_scheme = q.mark_scheme.filter((p) => p.marks > 0);
@@ -24,7 +37,7 @@ export function tidyExam(exam: Exam): Exam {
       return { ...q, mark_scheme, marks: schemeMarks > 0 ? schemeMarks : q.marks };
     })
     .filter((q) => q.marks > 0);
-  return { ...exam, questions };
+  return { ...exam, duration_minutes: examMinutes(exam.duration_minutes, requestedMinutes), questions };
 }
 
 /** answers[i] is the option picked for question i, or null if it was skipped. */

@@ -140,13 +140,13 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
     },
     "forces-6": {
       problem: tex`Ein Holzklotz mit $0{,}0020$ m³ Volumen und der Dichte $600$ kg/m³ schwimmt in Wasser mit der Dichte $1000$ kg/m³. Welcher Anteil liegt unter Wasser, und welche zusätzliche Kraft nach unten drückt ihn gerade ganz unter? $g = 9{,}81$ N/kg.`,
-      hint: "Schwimmen heißt: Auftrieb gleich Gewichtskraft. Ganz untergetaucht wird der Auftrieb größer – der Druck von oben muss die Differenz ausgleichen.",
+      hint: "Schwimmen heißt: Auftrieb gleich Gewichtskraft. Ganz untergetaucht wird der Auftrieb größer – die Kraft von oben muss die Differenz ausgleichen.",
       answer: tex`$0{,}6$ liegen unter Wasser; zusätzlich $7{,}85$ N drücken ihn unter`,
       solution: steps(
         tex`Schwimmen: Auftrieb $=$ Gewichtskraft, also $\rho_\text{Wasser}V_\text{unter}\,g = \rho_\text{Holz}V\,g$.`,
         tex`$g$ kürzt sich: $\dfrac{V_\text{unter}}{V} = \dfrac{600}{1000} = 0{,}6$.`,
         tex`Ganz untergetaucht ist der Auftrieb $1000\cdot 0{,}0020\cdot 9{,}81 = 19{,}62$ N, die Gewichtskraft $600\cdot 0{,}0020\cdot 9{,}81 = 11{,}77$ N.`,
-        tex`Der zusätzliche Druck muss die Differenz liefern: $19{,}62 - 11{,}77 = 7{,}85$ N.`,
+        tex`Die zusätzliche Kraft muss die Differenz liefern: $19{,}62 - 11{,}77 = 7{,}85$ N.`,
       ),
     },
   },
@@ -241,7 +241,7 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
         tex`Abstand vom Mittelpunkt: $r = 6{,}37\cdot 10^{6} + 0{,}40\cdot 10^{6} = 6{,}77\cdot 10^{6}$ m.`,
         tex`Feldstärke: $g = \dfrac{GM}{r^2} = \dfrac{6{,}674\cdot 10^{-11}\cdot 5{,}97\cdot 10^{24}}{\left(6{,}77\cdot 10^{6}\right)^2}$.`,
         tex`Zähler: $3{,}984\cdot 10^{14}$. Nenner: $4{,}583\cdot 10^{13}$. Also $g = 8{,}69$ N/kg.`,
-        tex`Plausibel? Nur rund 11 % weniger als am Boden – auf der Raumstation schwebt man nicht, weil dort keine Schwerkraft wäre.`,
+        tex`Plausibel? Nur rund 11 % weniger als am Boden – Astronauten schweben, weil sie im freien Fall sind – nicht, weil es dort keine Schwerkraft gäbe.`,
       ),
     },
     "circular-gravitation-4": {
@@ -261,7 +261,7 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
       solution: steps(
         tex`Umlaufdauer in Sekunden: $T = 24\cdot 3600 = 86\,400$ s.`,
         tex`Gravitation liefert die Zentripetalkraft, das ergibt das dritte Keplersche Gesetz: $r^3 = \dfrac{GMT^2}{4\pi^2}$.`,
-        tex`Zahlen einsetzen: $r^3 = \dfrac{3{,}984\cdot 10^{14}\cdot 86\,400^2}{4\pi^2} = 7{,}534\cdot 10^{22}$ m³.`,
+        tex`Zahlen einsetzen: $r^3 = \dfrac{3{,}984\cdot 10^{14}\cdot 86\,400^2}{4\pi^2} = 7{,}533\cdot 10^{22}$ m³.`,
         tex`Dritte Wurzel: $r = 4{,}223\cdot 10^{7}$ m.`,
         tex`Höhe über der Oberfläche: $4{,}223\cdot 10^{7} - 0{,}637\cdot 10^{7} = 3{,}586\cdot 10^{7}$ m, rund $35\,900$ km.`,
         tex`Geschwindigkeit: $v = \dfrac{2\pi r}{T} = \dfrac{2\pi\cdot 4{,}223\cdot 10^{7}}{86\,400} = 3070$ m/s.`,
@@ -377,7 +377,7 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
     },
     "thermal-4": {
       problem: tex`Ein Autoreifen hat bei $10$ °C einen Druck von $2{,}2\cdot 10^{5}$ Pa. Nach langer Fahrt ist er $40$ °C warm. Wie groß ist der Druck jetzt, wenn sich das Volumen nicht geändert hat?`,
-      hint: "Die Gasgesetze brauchen Temperaturen in Kelvin – mit °C kommt das Vierfache raus.",
+      hint: "Die Gasgesetze brauchen Temperaturen in Kelvin – mit °C bekämst du das Vierfache des Anfangsdrucks.",
       answer: tex`$2{,}43\cdot 10^{5}$ Pa`,
       solution: steps(
         tex`In Kelvin: $T_1 = 283{,}15$ K und $T_2 = 313{,}15$ K.`,
@@ -583,7 +583,7 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
       ),
     },
     "optics-5": {
-      problem: tex`Eine Sammellinse mit $10$ cm Brennweite wird als Lupe benutzt, der Gegenstand ist $6{,}0$ cm von der Linse entfernt. Wo entsteht das Bild, und wie stark wird vergrößert? Wo muss der Gegenstand stehen, damit die Vergrößerung $4$ beträgt?`,
+      problem: tex`Eine Sammellinse mit $10$ cm Brennweite wird als Lupe benutzt, der Gegenstand ist $6{,}0$ cm von der Linse entfernt. Wo entsteht das Bild, und wie viel mal größer als der Gegenstand ist das Bild? Wo muss der Gegenstand stehen, damit die Vergrößerung $4$ beträgt?`,
       hint: "Innerhalb der Brennweite wird die Bildweite negativ: das Bild ist virtuell und liegt auf der Seite des Gegenstands. Für Vergrößerung 4 schreibst du die Bildweite als −4 mal die Gegenstandsweite.",
       answer: tex`Bild $15$ cm von der Linse auf der Gegenstandsseite (virtuell), $2{,}5$-fach vergrößert; für Vergrößerung $4$ muss der Gegenstand bei $7{,}5$ cm stehen`,
       solution: steps(
@@ -599,10 +599,10 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
       hint: "Ein Strahl, der unter einem Winkel zur Achse läuft, trifft die Kernwand unter 90° minus diesem Winkel zum Lot der Wand. Rechne vom Grenzwinkel zurück bis zur Stirnfläche.",
       answer: tex`Grenzwinkel $69{,}0^\circ$; Licht bis $32{,}6^\circ$ zur Achse bleibt gefangen`,
       solution: steps(
-        tex`Grenzwinkel an der Grenzfläche: $\sin\theta_\text{g} = \dfrac{1{,}40}{1{,}50} = 0{,}9333$, also $\theta_\text{g} = 69{,}0^\circ$.`,
+        tex`Grenzwinkel an der Grenzfläche: $\sin\theta_\text{g} = \dfrac{1{,}40}{1{,}50} = 0{,}9333$, also $\theta_\text{g} = 68{,}96^\circ$, rund $69{,}0^\circ$.`,
         tex`Im Kern trifft ein Strahl, der unter $\theta_r$ zur Achse läuft, die Wand unter $90^\circ - \theta_r$ zum Lot.`,
-        tex`Er bleibt gefangen, wenn $90^\circ - \theta_r \ge 69{,}0^\circ$, also $\theta_r \le 21{,}0^\circ$.`,
-        tex`Brechungsgesetz an der Stirnfläche, aus Luft: $\sin\theta_\text{Luft} = 1{,}50\cdot\sin 21{,}0^\circ = 1{,}50\cdot 0{,}3590 = 0{,}5385$.`,
+        tex`Er bleibt gefangen, wenn $90^\circ - \theta_r \ge 68{,}96^\circ$, also $\theta_r \le 21{,}04^\circ$.`,
+        tex`Brechungsgesetz an der Stirnfläche, aus Luft: $\sin\theta_\text{Luft} = 1{,}50\cdot\sin 21{,}04^\circ = 1{,}50\cdot 0{,}3590 = 0{,}5385$. (Dasselbe ohne Runden: $\sin\theta_\text{Luft} = \sqrt{1{,}50^2 - 1{,}40^2} = 0{,}5385$.)`,
         tex`Also $\theta_\text{Luft} = 32{,}6^\circ$. Alles, was steiler kommt, geht in den Mantel verloren.`,
       ),
     },
@@ -633,13 +633,13 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
       hint: "Rechne durchgehend in Elektronvolt – dann ist die Gegenspannung in Volt dieselbe Zahl wie die Energie in eV.",
       answer: tex`$0{,}82$ eV, und eine Gegenspannung von $0{,}82$ V`,
       solution: steps(
-        tex`Photonenenergie: $E = \dfrac{1{,}986\cdot 10^{-25}}{400\cdot 10^{-9}} = 4{,}966\cdot 10^{-19}$ J $= 3{,}10$ eV.`,
+        tex`Photonenenergie: $E = \dfrac{1{,}986\cdot 10^{-25}}{400\cdot 10^{-9}} = 4{,}965\cdot 10^{-19}$ J $= 3{,}10$ eV.`,
         tex`Einstein-Gleichung: $E_\text{kin,max} = hf - W_\text{A} = 3{,}10 - 2{,}28 = 0{,}82$ eV.`,
         tex`Gegenspannung: $eU_\text{G} = E_\text{kin,max}$, für $0{,}82$ eV braucht es also $0{,}82$ V.`,
       ),
     },
     "quantum-4": {
-      problem: tex`Ein Elektron im Wasserstoffatom fällt vom Niveau $n = 3$ auf $n = 2$. Bestimme die Energie des ausgesandten Photons und seine Wellenlänge. $hc = 1{,}986\cdot 10^{-25}$ J m, $1$ eV $= 1{,}602\cdot 10^{-19}$ J.`,
+      problem: tex`Ein Elektron im Wasserstoffatom fällt vom Niveau $n = 3$ auf $n = 2$. Bestimme die Energie des ausgesandten Photons und seine Wellenlänge. $E_n = -\dfrac{13{,}6\text{ eV}}{n^2}$, $hc = 1{,}986\cdot 10^{-25}$ J m, $1$ eV $= 1{,}602\cdot 10^{-19}$ J.`,
       hint: "Beide Energieniveaus bestimmen, Differenz bilden, dann die Energie in eine Wellenlänge umrechnen.",
       answer: tex`$1{,}89$ eV, Wellenlänge $656$ nm`,
       solution: steps(
@@ -654,10 +654,10 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
       hint: "Die Gegenspannung verrät dir die maximale kinetische Energie. Photonenenergie minus das ist, was das Metall zurückbehalten hat.",
       answer: tex`Austrittsarbeit $2{,}86$ eV; Grenzfrequenz $6{,}91\cdot 10^{14}$ Hz`,
       solution: steps(
-        tex`Photonenenergie: $E = \dfrac{1{,}986\cdot 10^{-25}}{250\cdot 10^{-9}} = 7{,}946\cdot 10^{-19}$ J $= 4{,}96$ eV.`,
+        tex`Photonenenergie: $E = \dfrac{1{,}986\cdot 10^{-25}}{250\cdot 10^{-9}} = 7{,}944\cdot 10^{-19}$ J $= 4{,}96$ eV.`,
         tex`Aus der Gegenspannung: $E_\text{kin,max} = 2{,}10$ eV.`,
-        tex`Austrittsarbeit: $W_\text{A} = 4{,}96 - 2{,}10 = 2{,}86$ eV $= 4{,}582\cdot 10^{-19}$ J.`,
-        tex`Grenzfrequenz: $f_\text{G} = \dfrac{W_\text{A}}{h} = \dfrac{4{,}582\cdot 10^{-19}}{6{,}626\cdot 10^{-34}} = 6{,}91\cdot 10^{14}$ Hz.`,
+        tex`Austrittsarbeit: $W_\text{A} = 4{,}96 - 2{,}10 = 2{,}86$ eV $= 4{,}58\cdot 10^{-19}$ J.`,
+        tex`Grenzfrequenz: $f_\text{G} = \dfrac{W_\text{A}}{h} = \dfrac{4{,}58\cdot 10^{-19}}{6{,}626\cdot 10^{-34}} = 6{,}91\cdot 10^{14}$ Hz.`,
         tex`Plausibel? Diese Frequenz ist violettes Licht – rotes Licht löst aus diesem Metall also gar nichts aus.`,
       ),
     },
@@ -722,8 +722,8 @@ export const PHYSICS_PRACTICE_DE: PracticeTranslation = {
       solution: steps(
         tex`Helium-4 hat $2$ Protonen und $2$ Neutronen: $2\cdot 1{,}007276 + 2\cdot 1{,}008665 = 4{,}031882$ u.`,
         tex`Massendefekt: $\Delta m = 4{,}031882 - 4{,}001506 = 0{,}030376$ u.`,
-        tex`Bindungsenergie: $E = 0{,}030376\cdot 931{,}5 = 28{,}3$ MeV.`,
-        tex`Pro Nukleon: $\dfrac{28{,}3}{4} = 7{,}07$ MeV.`,
+        tex`Bindungsenergie: $E = 0{,}030376\cdot 931{,}5 = 28{,}295$ MeV, rund $28{,}3$ MeV.`,
+        tex`Pro Nukleon: $\dfrac{28{,}295}{4} = 7{,}07$ MeV.`,
         tex`Für so einen leichten Kern ist das ungewöhnlich viel – deshalb kommen Alphateilchen als ein Stück aus schweren Kernen.`,
       ),
     },

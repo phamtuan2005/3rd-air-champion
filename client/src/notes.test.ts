@@ -45,6 +45,12 @@ describe("the home page's notes box", () => {
     expect(describeNotes(summary("x"), MESSAGES.en.notes)).toBe("");
   });
 
+  it("counts tables and graphs drawn on the pages, so a document with only those does not look empty", () => {
+    const s = summary("x", { tables: 1, graphs: 2 });
+    expect(describeNotes(s, MESSAGES.en.notes)).toBe("1 table on the page · 2 graphs");
+    expect(describeNotes(s, MESSAGES.de.notes)).toBe("1 Tabelle auf der Seite · 2 Graphen");
+  });
+
   it("links a document of the student's own to /notes, and a subject's material to its subject", () => {
     expect(workspaceLink({ id: "abc", subject: null }, "flow")).toBe("/notes/abc?start=flow");
     expect(workspaceLink({ id: "abc", subject: "maths" })).toBe("/maths/abc/workspace");

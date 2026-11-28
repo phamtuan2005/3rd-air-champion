@@ -1,6 +1,6 @@
 import type { Board, BoardKind } from "@tilearn/shared";
 import { BOARD_KINDS } from "@tilearn/shared";
-import { Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { Plus, Redo2, Table as TableIcon, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../i18n";
 import { BOARD_ICONS, ICON_STROKE } from "../icons";
@@ -53,14 +53,6 @@ export function BoardPane({ boards, activeId, onActivate, onCreate, focusCard }:
     boards.set((all) => all.map((b) => (b.id === next.id ? next : b)), key);
   }
 
-  // Changes a board from its newest version rather than the one this render
-  // saw: a pen or an eraser can send several changes before the next render,
-  // and each would otherwise undo the one before it.
-  function updater<B extends Board>(id: string) {
-    return (change: (board: B) => B, key: string | null = null) =>
-      boards.set((all) => all.map((b) => (b.id === id ? change(b as B) : b)), key);
-  }
-
   function create(kind: BoardKind) {
     setMenuOpen(false);
     onCreate(kind);
@@ -100,6 +92,12 @@ export function BoardPane({ boards, activeId, onActivate, onCreate, focusCard }:
             );
           })}
         </div>
+        {/* A table is what students reach for most while taking notes, and
+            inside the New board menu nobody found it. One click, no menu. */}
+        <button type="button" className="button-quiet small-button quick-table" onClick={() => onCreate("table")} title={t.workspace.newTable}>
+          <TableIcon size={16} strokeWidth={ICON_STROKE} aria-hidden />
+          <span className="quick-table-label">{t.workspace.newTable}</span>
+        </button>
         <div className="new-board" ref={menu}>
           <button type="button" className="button-quiet small-button" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
             <Plus size={16} strokeWidth={ICON_STROKE} aria-hidden />
@@ -148,15 +146,7 @@ export function BoardPane({ boards, activeId, onActivate, onCreate, focusCard }:
             </div>
           </div>
           <div className="board-body">
-            {active.kind === "cards" ? (
-              <CardsBoard key={active.id} board={active} onChange={replace} focusCard={focusCard} />
-            ) : active.kind === "table" ? (
-              <TableBoardView key={active.id} board={active} update={updater(active.id)} />
-            ) : active.kind === "paper" ? (
-              <PaperBoardView key={active.id} board={active} update={updater(active.id)} history={boards} />
-            ) : (
-              <DiagramCanvas key={active.id} board={active} onChange={replace} />
-            )}
+            <BoardView board={active} boards={boards} focusCard={focusCard} />
           </div>
         </>
       ) : (
@@ -180,4 +170,28 @@ export function BoardPane({ boards, activeId, onActivate, onCreate, focusCard }:
       )}
     </section>
   );
+}
+
+/**
+ * One board's own view, whatever its kind. Shared by the board pane and the
+ * presentation, so a board looks and works the same in both, and a change
+ * made while presenting is saved and undoable like any other.
+ */
+export function BoardView({ board, boards, focusCard = null }: { board: Board; boards: Undoable<Board[]>; focusCard?: string | null }) {
+  function replace(next: Board, key: string | null = null) {
+    boards.set((all) => all.map((b) => (b.id === next.id ? next : b)), key);
+  }
+
+  // Changes a board from its newest version rather than the one this render
+  // saw: a pen or an eraser can send several changes before the next render,
+  // and each would otherwise undo the one before it.
+  function updater<B extends Board>(id: string) {
+    return (change: (board: B) => B, key: string | null = null) =>
+      boards.set((all) => all.map((b) => (b.id === id ? change(b as B) : b)), key);
+  }
+
+  if (board.kind === "cards") return <CardsBoard key={board.id} board={board} onChange={replace} focusCard={focusCard} />;
+  if (board.kind === "table") return <TableBoardView key={board.id} board={board} update={updater(board.id)} />;
+  if (board.kind === "paper") return <PaperBoardView key={board.id} board={board} update={updater(board.id)} history={boards} />;
+  return <DiagramCanvas key={board.id} board={board} onChange={replace} />;
 }

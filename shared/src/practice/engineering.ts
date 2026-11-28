@@ -51,7 +51,7 @@ export const ENGINEERING_PRACTICE: PracticeTopic[] = [
           tex`Area: $314 \times 10^{-6} = 3.14 \times 10^{-4}$ m².`,
           tex`Volume: $240$ L $= 240 \times 10^{-3}$ m³ $= 0.24$ m³.`,
           tex`Per second: $\dfrac{0.24}{60} = 4.0 \times 10^{-3}$ m³/s.`,
-          "Squaring the prefix is the slip worth watching for: forgetting it here would make the tube a million times too wide, not a thousand.",
+          "Squaring the prefix is the slip worth watching for: forget it here and you'd write 314 mm² as 0.314 m², an area a thousand times too big.",
         ),
       },
       {
@@ -100,7 +100,7 @@ export const ENGINEERING_PRACTICE: PracticeTopic[] = [
       {
         id: "units-6",
         difficulty: "advanced",
-        problem: tex`A reactor is fed $288$ kg/h of methanol, molar mass $32.0$ g/mol. Find the molar flow in mol/s. If that stream were vaporised and fed as an ideal gas at $1.5$ bar and $350$ K, what volume flow would it have? Use $R = 8.314$ J mol⁻¹ K⁻¹.`,
+        problem: tex`A reactor is fed $288$ kg/h of methanol, molar mass $32.0$ g/mol. Find the molar flow in mol/s. If that stream were vaporised and fed as an ideal gas at $1.5$ bar (absolute) and $350$ K, what volume flow would it have? Use $R = 8.314$ J mol⁻¹ K⁻¹.`,
         hint: "Get to grams per second before dividing by the molar mass. For the gas, rearrange pV = nRT into a rate by putting a dot on both the amount and the volume.",
         answer: tex`$\dot n = 2.5$ mol/s and $\dot V = 4.85 \times 10^{-2}$ m³/s, about $48.5$ L/s`,
         solution: steps(
@@ -109,7 +109,7 @@ export const ENGINEERING_PRACTICE: PracticeTopic[] = [
           tex`The gas law holds just as well as a rate: $p\dot V = \dot n R T$.`,
           tex`So $\dot V = \dfrac{\dot n R T}{p} = \dfrac{2.5 \times 8.314 \times 350}{1.5 \times 10^{5}}$.`,
           tex`Top: $2.5 \times 8.314 \times 350 = 7274.75$. Divide by $1.5 \times 10^{5}$: $\dot V = 4.85 \times 10^{-2}$ m³/s.`,
-          "Absolute pressure in the gas law, always. Feeding it 1.5 bar gauge here would put the volume out by two-fifths.",
+          "Absolute pressure in the gas law, always. If that 1.5 bar were a gauge reading, the absolute pressure would be about 2.5 bar and the real volume flow only three-fifths of this one: 2.91 × 10⁻² m³/s.",
         ),
       },
     ],
@@ -141,7 +141,7 @@ export const ENGINEERING_PRACTICE: PracticeTopic[] = [
           tex`Flow: $4.0$ L/s $= 4.0 \times 10^{-3}$ m³/s.`,
           tex`So $v_1 = \dfrac{4.0 \times 10^{-3}}{1.963 \times 10^{-3}} = 2.04$ m/s.`,
           tex`Halving the diameter quarters the area, and continuity $A_1 v_1 = A_2 v_2$ then multiplies the velocity by four.`,
-          tex`So $v_2 = 4 \times 2.04 = 8.15$ m/s.`,
+          tex`So $v_2 = 4 \times 2.037 = 8.15$ m/s.`,
           "Velocity going up by four for a diameter going down by two is the thing to carry away: pipe sizing is far more sensitive than it looks.",
         ),
       },
@@ -285,7 +285,7 @@ export const ENGINEERING_PRACTICE: PracticeTopic[] = [
       {
         id: "thermodynamics-6",
         difficulty: "advanced",
-        problem: tex`Air is compressed adiabatically from $1.0$ bar and $293$ K to $6.0$ bar. Take $\gamma = 1.40$ and $c_v = 718$ J kg⁻¹ K⁻¹. Find the temperature at the outlet and the work put in per kilogram.`,
+        problem: tex`Air in a closed cylinder is compressed adiabatically by a piston from $1.0$ bar and $293$ K to $6.0$ bar. Take $\gamma = 1.40$ and $c_v = 718$ J kg⁻¹ K⁻¹. Find the final temperature and the work done on the air per kilogram.`,
         hint: "Combine pVᵞ = constant with the gas law to get a relation between p and T. For the work, adiabatic means no heat crosses the boundary, so the first law has only two terms left.",
         answer: tex`$T_2 = 489$ K, about $216$ °C, and $141$ kJ/kg of work goes in`,
         solution: steps(
@@ -295,7 +295,7 @@ export const ENGINEERING_PRACTICE: PracticeTopic[] = [
           tex`So $T_2 = 293 \times 1.668 = 489$ K, which is about $216$ °C.`,
           tex`Adiabatic means $Q = 0$, so the first law $\Delta U = Q - W$ becomes $\Delta U = -W$: the internal energy rises by exactly the work done on the gas.`,
           tex`Per kilogram: $\Delta u = c_v\,\Delta T = 718 \times \left(489 - 293\right) = 718 \times 196 \approx 141$ kJ/kg.`,
-          "The temperature rise is the part people forget to design for. Air leaving a single-stage compressor at over 200 °C is why real machines are staged with a cooler in between.",
+          tex`The temperature rise is the part people forget to design for: one squeeze from 1 to 6 bar takes air past 200 °C, which is why real compressors work in stages with a cooler in between. A steady-flow compressor would also need more work than this closed cylinder, $c_p\,\Delta T \approx 197$ kJ/kg, because it has to push the gas in and out as well.`,
         ),
       },
     ],

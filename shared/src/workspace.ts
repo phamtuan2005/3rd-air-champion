@@ -12,12 +12,30 @@ import { z } from "zod";
 
 export const WORKSPACE_VERSION = 1;
 
-/** The colours a student can pick. Kept to a set so they hold in dark mode too. */
-export const INK_COLOURS = ["ink", "red", "blue", "green", "yellow", "purple"] as const;
-export type InkColour = (typeof INK_COLOURS)[number];
+/** The named colours a student can pick. Each has a light and a dark version, so they hold in dark mode too. */
+// In picker order, round the rainbow. Saved marks store the NAME, so the order
+// can change freely; a name must never be renamed or removed, or every mark
+// already drawn in it fails to load.
+export const INK_COLOURS = [
+  "ink", "grey", "red", "orange", "yellow", "green", "teal", "sky", "blue", "purple", "pink", "brown",
+] as const;
+export type NamedInk = (typeof INK_COLOURS)[number];
+
+// Or any colour at all, from the colour wheel or a typed hex code. Stored as
+// lowercase #rrggbb and nothing looser, so one colour is always one string and
+// the field cannot carry arbitrary text. A custom colour is the same on a page
+// and on a board in either theme: the student chose that exact colour.
+export type HexColour = `#${string}`;
+export type InkColour = NamedInk | HexColour;
+export const HEX_COLOUR = /^#[0-9a-f]{6}$/;
+
+export const isNamedInk = (c: string): c is NamedInk => (INK_COLOURS as readonly string[]).includes(c);
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
-const colour = z.enum(INK_COLOURS);
+const colour = z.union([
+  z.enum(INK_COLOURS),
+  z.custom<HexColour>((v) => typeof v === "string" && HEX_COLOUR.test(v), "Not a colour"),
+]);
 const text = (max: number) => z.string().max(max);
 // Positions on a page are fractions of the page's WIDTH on both axes, so a mark
 // stays on the same word at every zoom and aspect ratio. y can pass 1 on a
@@ -62,7 +80,59 @@ export const PageTextSchema = z.object({
   text: text(4000),
 });
 
-export const AnnotationSchema = z.discriminatedUnion("kind", [StrokeSchema, PageNoteSchema, PageTextSchema]);
+// The same limits as a table board's rows, so the table helpers in the client
+// (adding rows, pasting from a spreadsheet) work on both without going over.
+const tableRows = z.array(z.array(text(2000)).min(1).max(30)).min(1).max(300);
+
+/**
+ * A table drawn on the page itself, among the student's handwriting: a results
+ * table, a quick comparison. Its columns share the width equally. Cells take
+ * maths like a text box does.
+ */
+export const PageTableSchema = z.object({
+  id,
+  kind: z.literal("table"),
+  page,
+  /** The colour of its lines and words. */
+  colour,
+  x: coordinate,
+  y: coordinate,
+  /** As a fraction of the page width, like every other position on a page. */
+  width: z.number().finite().min(0.05).max(2),
+  /** Font size as a fraction of the page width, like a text box's. */
+  size: z.number().finite().min(0.005).max(0.2),
+  rows: tableRows,
+});
+
+/**
+ * A graph on the page: functions the student typed ("y = x^2 - 3x"), drawn
+ * on axes. Saved as what was typed, not as the lines drawn, so it can be
+ * opened and changed later. The client reads the text with its own maths
+ * reader and never runs it as code.
+ */
+export const GRAPH_FUNCTIONS = 4;
+const graphLimit = z.number().finite().min(-1e6).max(1e6);
+export const PageGraphSchema = z.object({
+  id,
+  kind: z.literal("graph"),
+  page,
+  /** The colour of the axes and their numbers; each curve has its own. */
+  colour,
+  x: coordinate,
+  y: coordinate,
+  /** As fractions of the page width, like every other position on a page. */
+  width: z.number().finite().min(0.1).max(2),
+  height: z.number().finite().min(0.05).max(2),
+  functions: z.array(z.object({ expression: text(200), colour })).min(1).max(GRAPH_FUNCTIONS),
+  xMin: graphLimit,
+  xMax: graphLimit,
+  /** Both null when the graph fits its height to the curves (Auto). */
+  yMin: graphLimit.nullable(),
+  yMax: graphLimit.nullable(),
+  grid: z.boolean(),
+});
+
+export const AnnotationSchema = z.discriminatedUnion("kind", [StrokeSchema, PageNoteSchema, PageTextSchema, PageTableSchema, PageGraphSchema]);
 
 const position = { x: z.number().finite().min(-100_000).max(100_000), y: z.number().finite().min(-100_000).max(100_000) };
 
@@ -112,7 +182,7 @@ export const TableBoardSchema = z.object({
   ...boardBase,
   kind: z.literal("table"),
   /** Every row has the same number of cells; tidyWorkspace pads any that do not. */
-  rows: z.array(z.array(text(2000)).min(1).max(30)).min(1).max(300),
+  rows: tableRows,
   /** Whether the first row is a heading row. */
   header: z.boolean(),
 });
@@ -147,6 +217,8 @@ export const WorkspaceSchema = z.object({
 export type Stroke = z.infer<typeof StrokeSchema>;
 export type PageNote = z.infer<typeof PageNoteSchema>;
 export type PageText = z.infer<typeof PageTextSchema>;
+export type PageTable = z.infer<typeof PageTableSchema>;
+export type PageGraph = z.infer<typeof PageGraphSchema>;
 export type Annotation = z.infer<typeof AnnotationSchema>;
 
 /** A pen or highlighter line, as opposed to a note or a text box placed at a point. */
@@ -176,6 +248,11 @@ export interface WorkspaceSummary {
   notes: number;
   /** Text boxes typed on the pages. Missing from summaries saved before they existed. */
   texts?: number;
+  // Tables and graphs drawn on a document's pages. Optional like texts, as
+  // summaries saved before them have neither; without them a document marked
+  // up only with tables or graphs showed as having nothing on it.
+  tables?: number;
+  graphs?: number;
   boards: Record<BoardKind, number>;
   /** Whether the student has their own edited copy of the notes. */
   edited: boolean;
@@ -189,6 +266,8 @@ export function summariseWorkspace(workspace: Workspace, updatedAt: string): Wor
     marks: workspace.annotations.filter(isStroke).length,
     notes: workspace.annotations.filter((a) => a.kind === "note").length,
     texts: workspace.annotations.filter((a) => a.kind === "text").length,
+    tables: workspace.annotations.filter((a) => a.kind === "table").length,
+    graphs: workspace.annotations.filter((a) => a.kind === "graph").length,
     boards,
     edited: workspace.editedText !== null,
   };
@@ -198,25 +277,38 @@ export function emptyWorkspace(): Workspace {
   return { version: WORKSPACE_VERSION, annotations: [], editedText: null, boards: [] };
 }
 
+// A row shorter than the others would shift the columns under it.
+const evenRows = (rows: string[][]) => {
+  const width = Math.max(...rows.map((r) => r.length));
+  return rows.map((r) => (r.length === width ? r : [...r, ...Array<string>(width - r.length).fill("")]));
+};
+
 // An odd count means a stroke lost half a point somewhere.
 const wholeStrokes = (annotations: Annotation[]) =>
-  annotations.filter((a) => !isStroke(a) || (a.points.length >= 2 && a.points.length % 2 === 0));
+  annotations
+    .filter((a) => !isStroke(a) || (a.points.length >= 2 && a.points.length % 2 === 0))
+    .map((a) => (a.kind === "table" ? { ...a, rows: evenRows(a.rows) } : a.kind === "graph" ? autoOrBoth(a) : a));
+
+// A graph's y range is Auto (both null) or two numbers. With only one of them
+// set, the graph draws as Auto while its settings show a blank "from" or "to"
+// box for a number that is not there, so a half-set range counts as Auto.
+const autoOrBoth = (graph: PageGraph): PageGraph =>
+  (graph.yMin === null) === (graph.yMax === null) ? graph : { ...graph, yMin: null, yMax: null };
 
 /**
  * Puts right what the client should never send but a save cut off halfway,
  * or two tabs editing at once, could: an edge whose box is gone (the board
  * would draw a line to (0, 0)), a table row shorter than the others (the
- * columns would shift under it), or ink on a paper page that was removed.
+ * columns would shift under it), ink on a paper page that was removed, or a
+ * graph with only one end of its y range.
  */
 export function tidyWorkspace(workspace: Workspace): Workspace {
   const boards = workspace.boards.map((board): Board => {
     switch (board.kind) {
       case "cards":
         return board;
-      case "table": {
-        const width = Math.max(...board.rows.map((r) => r.length));
-        return { ...board, rows: board.rows.map((r) => (r.length === width ? r : [...r, ...Array<string>(width - r.length).fill("")])) };
-      }
+      case "table":
+        return { ...board, rows: evenRows(board.rows) };
       case "paper":
         return { ...board, annotations: wholeStrokes(board.annotations).filter((a) => a.page < board.pages) };
       default: {

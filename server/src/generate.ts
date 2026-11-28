@@ -107,7 +107,8 @@ export class ClaudeGenerator implements Generator {
       { type: "text", text: taskPrompt(kind, options, material.source.kind !== "topic") },
     ])) as StudyContentByKind[K];
     if (kind === "quiz") return tidyQuiz(content as StudyContentByKind["quiz"]) as StudyContentByKind[K];
-    if (kind === "exam") return tidyExam(content as StudyContentByKind["exam"]) as StudyContentByKind[K];
+    // The timer follows the length the student picked, whatever Claude wrote.
+    if (kind === "exam") return tidyExam(content as StudyContentByKind["exam"], options.examMinutes) as StudyContentByKind[K];
     return content;
   }
 

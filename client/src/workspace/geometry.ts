@@ -286,7 +286,17 @@ export function boundsOf(annotations: Annotation[]): Bounds | null {
     if (!isStroke(a)) {
       // A text box's real size depends on its words; a line of them at its
       // font size is a fair guess for where to draw the lasso's box.
-      const size = a.kind === "text" ? { width: Math.min(0.5, a.text.length * a.size * 0.5), height: a.size * 1.5 } : NOTE_SIZE;
+      // A table's width is its own; each row is about two lines of its text
+      // tall with the cell padding, which is close enough for the same box.
+      // A graph knows its own size exactly.
+      const size =
+        a.kind === "text"
+          ? { width: Math.min(0.5, a.text.length * a.size * 0.5), height: a.size * 1.5 }
+          : a.kind === "table"
+            ? { width: a.width, height: a.rows.length * a.size * 2.2 }
+            : a.kind === "graph"
+              ? { width: a.width, height: a.height }
+              : NOTE_SIZE;
       b.left = Math.min(b.left, a.x);
       b.top = Math.min(b.top, a.y);
       b.right = Math.max(b.right, a.x + size.width);
@@ -307,6 +317,80 @@ export function boundsOf(annotations: Annotation[]): Bounds | null {
 export function moved(annotation: Annotation, dx: number, dy: number): Annotation {
   if (!isStroke(annotation)) return { ...annotation, x: round(annotation.x + dx), y: round(annotation.y + dy) };
   return { ...annotation, points: annotation.points.map((p, i) => round(p + (i % 2 === 0 ? dx : dy))) };
+}
+
+// ---- Auto-align -------------------------------------------------------------
+
+// A fortieth of the page width: about 5 mm on A4, the size of a square on
+// squared paper, so things line up with what a student would rule by hand.
+export const GRID_STEP = 1 / 40;
+// How close, as a fraction of the page width, a corner has to come to another
+// thing's edge to line up with it rather than with the grid. Under half a grid
+// step, or nudging along by one step could be pulled straight back.
+const ALIGN_REACH = 0.008;
+
+/** The grid line nearest to `value`. */
+export const onGrid = (value: number) => round(Math.round(value / GRID_STEP) * GRID_STEP);
+
+function nearestEdge(value: number, edges: number[]): number | null {
+  let best: number | null = null;
+  for (const edge of edges) {
+    if (Math.abs(edge - value) <= ALIGN_REACH && (best === null || Math.abs(edge - value) < Math.abs(best - value))) best = edge;
+  }
+  return best;
+}
+
+/**
+ * Where a text box, table or note lands with auto-align on. Lining up with
+ * something already on the page beats the grid: two text boxes placed by eye
+ * before auto-align was switched on are rarely on a grid line, and the next one
+ * should still sit under them, not a millimetre off.
+ */
+export function aligned(x: number, y: number, others: { x: number; y: number }[]): [number, number] {
+  return [nearestEdge(x, others.map((o) => o.x)) ?? onGrid(x), nearestEdge(y, others.map((o) => o.y)) ?? onGrid(y)];
+}
+
+// ---- Measuring --------------------------------------------------------------
+
+/** A dimension line: from one edge to the other along one axis, drawn across at `at`. */
+export interface Span {
+  from: number;
+  to: number;
+  at: number;
+}
+
+/**
+ * The gaps between two boxes, edge to edge: across, from the right side of
+ * the left one to the left side of the right one, and down likewise. Boxes
+ * that overlap along an axis have no gap along it, so that line is null. Each
+ * line is drawn through the middle of where the boxes overlap the other way,
+ * or, where they do not, through the middle of the first of the two.
+ */
+export function gapsBetween(a: Bounds, b: Bounds): { across: Span | null; down: Span | null } {
+  const [left, right] = a.left <= b.left ? [a, b] : [b, a];
+  const [upper, lower] = a.top <= b.top ? [a, b] : [b, a];
+  const overlapTop = Math.max(a.top, b.top);
+  const overlapBottom = Math.min(a.bottom, b.bottom);
+  const overlapLeft = Math.max(a.left, b.left);
+  const overlapRight = Math.min(a.right, b.right);
+  return {
+    across:
+      right.left > left.right
+        ? { from: left.right, to: right.left, at: overlapTop < overlapBottom ? (overlapTop + overlapBottom) / 2 : (left.top + left.bottom) / 2 }
+        : null,
+    down:
+      lower.top > upper.bottom
+        ? { from: upper.bottom, to: lower.top, at: overlapLeft < overlapRight ? (overlapLeft + overlapRight) / 2 : (upper.left + upper.right) / 2 }
+        : null,
+  };
+}
+
+/**
+ * Centimetres to one decimal, the way the student's language writes them: a
+ * millimetre is as fine as anyone measures by hand, and German wants a comma.
+ */
+export function formatCm(cm: number, locale: string): string {
+  return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(cm)} cm`;
 }
 
 // ---- Ruler ------------------------------------------------------------------

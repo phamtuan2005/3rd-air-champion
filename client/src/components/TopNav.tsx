@@ -1,5 +1,5 @@
 import { SUBJECT_IDS, hasSubject, subjectText, type Material, type NoteFolder } from "@tilearn/shared";
-import { BookOpen, ChevronDown, Clock, Folder, GalleryVerticalEnd, NotebookPen, Sigma, Target } from "lucide-react";
+import { BookOpen, ChevronDown, Clock, Crosshair, Folder, GalleryVerticalEnd, NotebookPen, Sigma, Target } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../api";
@@ -81,6 +81,13 @@ export function TopNav() {
           )}
         </div>
       ))}
+      {/* A page rather than a menu: focus mode is somewhere you go, not a list to pick from. */}
+      <div className="topnav-item">
+        <Link to="/focus" className="topnav-button">
+          <Crosshair size={17} strokeWidth={ICON_STROKE} aria-hidden />
+          <span className="topnav-label">{t.focusPage.nav}</span>
+        </Link>
+      </div>
     </nav>
   );
 }

@@ -17,7 +17,6 @@ interface Props {
  */
 export function MathEditor({ value, onChange, onKeyDown, label }: Props) {
   const { t } = useLanguage();
-  const [group, setGroup] = useState<SnippetGroup>("maths");
   const box = useRef<HTMLTextAreaElement>(null);
   // Where to put the cursor once React has drawn the new text.
   const pendingCursor = useRef<number | null>(null);
@@ -45,10 +44,44 @@ export function MathEditor({ value, onChange, onKeyDown, label }: Props) {
     onChange(text);
   }
 
+  return (
+    <div className="math-editor">
+      <MathPalette onInsert={insert} />
+      <textarea
+        ref={box}
+        className="math-input"
+        value={value}
+        rows={2}
+        maxLength={4000}
+        spellCheck
+        placeholder={t.math.placeholder}
+        aria-label={label}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      {value.trim() && (
+        <div className="math-preview" aria-label={t.math.preview}>
+          <span className="small muted">{t.math.preview}</span>
+          <Rich>{value}</Rich>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The buttons on their own: tabs for maths, Greek, chemistry, physics and
+ * text, and a row of keys for the tab that is open. Shared by the text box
+ * and the cells of a table on the page, so both offer the same symbols.
+ * Pressing a key never takes the cursor out of the box being written in.
+ */
+export function MathPalette({ onInsert }: { onInsert: (snippet: Snippet) => void }) {
+  const { t } = useLanguage();
+  const [group, setGroup] = useState<SnippetGroup>("maths");
   const names = t.math.names as Record<string, string>;
 
   return (
-    <div className="math-editor">
+    <>
       <div className="math-tabs" role="tablist" aria-label={t.math.palette}>
         {SNIPPET_GROUPS.map((g) => (
           <button
@@ -78,31 +111,13 @@ export function MathEditor({ value, onChange, onKeyDown, label }: Props) {
               title={name}
               aria-label={name}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insert(snippet)}
+              onClick={() => onInsert(snippet)}
             >
               {snippet.label}
             </button>
           );
         })}
       </div>
-      <textarea
-        ref={box}
-        className="math-input"
-        value={value}
-        rows={2}
-        maxLength={4000}
-        spellCheck
-        placeholder={t.math.placeholder}
-        aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      {value.trim() && (
-        <div className="math-preview" aria-label={t.math.preview}>
-          <span className="small muted">{t.math.preview}</span>
-          <Rich>{value}</Rich>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

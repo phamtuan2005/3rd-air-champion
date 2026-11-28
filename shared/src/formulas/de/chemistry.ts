@@ -164,7 +164,7 @@ export const CHEMISTRY_DE: SheetTranslation = {
       },
       "Equilibrium constant with pressures": {
         name: "Gleichgewichtskonstante mit Partialdrücken",
-        symbols: tex`$\Delta n$ Stoffmenge der gasförmigen Produkte minus die der gasförmigen Edukte`,
+        symbols: tex`$\Delta n$ Stoffmenge der gasförmigen Produkte minus die der gasförmigen Edukte; $R = 0{,}08314$ L·bar/(mol·K), wenn $K_p$ in bar und $K_c$ in mol/L angegeben ist`,
       },
       "Reaction quotient": {
         name: "Reaktionsquotient",

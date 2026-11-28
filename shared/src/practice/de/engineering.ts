@@ -36,7 +36,7 @@ export const ENGINEERING_PRACTICE_DE: PracticeTranslation = {
         tex`Querschnitt: $314 \times 10^{-6} = 3{,}14 \times 10^{-4}$ m².`,
         tex`Volumen: $240$ L $= 240 \times 10^{-3}$ m³ $= 0{,}24$ m³.`,
         tex`Pro Sekunde: $\dfrac{0{,}24}{60} = 4{,}0 \times 10^{-3}$ m³/s.`,
-        "Das Mitquadrieren ist die Stelle, an der es schiefgeht: Vergisst du es hier, ist dein Rohr nicht tausendmal, sondern millionenfach zu groß.",
+        "Das Mitquadrieren ist die Stelle, an der es schiefgeht: Vergisst du es hier, schreibst du 314 mm² als 0,314 m² – eine tausendmal zu große Fläche.",
       ),
     },
     "units-3": {
@@ -65,7 +65,7 @@ export const ENGINEERING_PRACTICE_DE: PracticeTranslation = {
     "units-5": {
       problem: tex`Bei langsamer Rohrströmung soll der Druckverlust pro Meter nur von Viskosität, mittlerer Geschwindigkeit und Innendurchmesser abhängen: $\dfrac{\Delta p}{L} = k\,\mu^{a} v^{b} d^{c}$, mit $k$ als reiner Zahl. Bestimme $a$, $b$ und $c$ über die Dimensionen.`,
       hint: "Schreib alles in M, L und T und vergleich dann die Potenzen von M, von T und zuletzt von L. Über M bekommst du sofort einen Exponenten.",
-      answer: tex`$a = 1$, $b = 1$, $c = -2$, der Druckverlust pro Meter geht also wie $\mu v / d^{2}$`,
+      answer: tex`$a = 1$, $b = 1$, $c = -2$, der Druckverlust pro Meter ist also proportional zu $\mu v / d^{2}$`,
       solution: steps(
         tex`Linke Seite: $[\Delta p] = M\,L^{-1}T^{-2}$, also $\left[\Delta p / L\right] = M\,L^{-2}T^{-2}$.`,
         tex`Rechte Seite: $[\mu]^{a}[v]^{b}[d]^{c} = \left(M\,L^{-1}T^{-1}\right)^{a}\left(L\,T^{-1}\right)^{b}L^{c} = M^{a}\,L^{-a+b+c}\,T^{-a-b}$.`,
@@ -77,7 +77,7 @@ export const ENGINEERING_PRACTICE_DE: PracticeTranslation = {
       ),
     },
     "units-6": {
-      problem: tex`Ein Reaktor wird mit $288$ kg/h Methanol gefahren, molare Masse $32{,}0$ g/mol. Bestimme den Stoffmengenstrom in mol/s. Welchen Volumenstrom hätte dieser Strom verdampft als ideales Gas bei $1{,}5$ bar und $350$ K? $R = 8{,}314$ J/(mol·K).`,
+      problem: tex`Ein Reaktor wird mit $288$ kg/h Methanol gefahren, molare Masse $32{,}0$ g/mol. Bestimme den Stoffmengenstrom in mol/s. Welchen Volumenstrom hätte dieser Strom verdampft als ideales Gas bei $1{,}5$ bar absolut und $350$ K? $R = 8{,}314$ J/(mol·K).`,
       hint: "Rechne erst auf Gramm pro Sekunde um, bevor du durch die molare Masse teilst. Beim Gas stellst du pV = nRT um und setzt auf beide Seiten einen Punkt.",
       answer: tex`$\dot n = 2{,}5$ mol/s und $\dot V = 4{,}85 \times 10^{-2}$ m³/s, also rund $48{,}5$ L/s`,
       solution: steps(
@@ -86,7 +86,7 @@ export const ENGINEERING_PRACTICE_DE: PracticeTranslation = {
         tex`Das Gasgesetz gilt genauso als Strom: $p\dot V = \dot n R T$.`,
         tex`Also $\dot V = \dfrac{\dot n R T}{p} = \dfrac{2{,}5 \times 8{,}314 \times 350}{1{,}5 \times 10^{5}}$.`,
         tex`Zähler: $2{,}5 \times 8{,}314 \times 350 = 7274{,}75$. Geteilt durch $1{,}5 \times 10^{5}$: $\dot V = 4{,}85 \times 10^{-2}$ m³/s.`,
-        "Im Gasgesetz immer der Absolutdruck. Mit 1,5 bar Überdruck läge der Volumenstrom hier um zwei Fünftel daneben.",
+        "Im Gasgesetz immer der Absolutdruck. Wären die 1,5 bar ein Überdruck, läge der Absolutdruck bei rund 2,5 bar und der echte Volumenstrom bei nur drei Fünfteln davon: 2,91 × 10⁻² m³/s.",
       ),
     },
   },
@@ -104,15 +104,15 @@ export const ENGINEERING_PRACTICE_DE: PracticeTranslation = {
     },
     "fluids-2": {
       problem: tex`Eine Leitung mit $50$ mm Innendurchmesser führt $4{,}0$ L/s. Bestimme die mittlere Strömungsgeschwindigkeit. Die Leitung verengt sich anschließend auf $25$ mm – wie schnell strömt es dort?`,
-      hint: "Geschwindigkeit ist Volumenstrom durch Querschnitt. Den halben Durchmesser halbiert nicht die Fläche.",
+      hint: "Geschwindigkeit ist Volumenstrom durch Querschnitt. Halber Durchmesser heißt nicht halbe Fläche.",
       answer: tex`$v_1 = 2{,}04$ m/s und $v_2 = 8{,}15$ m/s`,
       solution: steps(
         tex`Querschnitt der $50$-mm-Leitung: $A_1 = \pi r^{2} = \pi \left(0{,}025\right)^{2} = 1{,}963 \times 10^{-3}$ m².`,
         tex`Volumenstrom: $4{,}0$ L/s $= 4{,}0 \times 10^{-3}$ m³/s.`,
         tex`Also $v_1 = \dfrac{4{,}0 \times 10^{-3}}{1{,}963 \times 10^{-3}} = 2{,}04$ m/s.`,
         tex`Halber Durchmesser heißt Viertelfläche, und die Kontinuitätsgleichung $A_1 v_1 = A_2 v_2$ vervierfacht dann die Geschwindigkeit.`,
-        tex`Also $v_2 = 4 \times 2{,}04 = 8{,}15$ m/s.`,
-        "Vier mal schneller bei halbem Durchmesser – das ist die Zahl zum Mitnehmen: Rohrauslegung reagiert viel empfindlicher, als man denkt.",
+        tex`Also $v_2 = 4 \times 2{,}037 = 8{,}15$ m/s.`,
+        "Viermal so schnell bei halbem Durchmesser – das ist die Zahl zum Mitnehmen: Rohrauslegung reagiert viel empfindlicher, als man denkt.",
       ),
     },
     "fluids-3": {
@@ -232,7 +232,7 @@ export const ENGINEERING_PRACTICE_DE: PracticeTranslation = {
       ),
     },
     "thermodynamics-6": {
-      problem: tex`Luft wird adiabat von $1{,}0$ bar und $293$ K auf $6{,}0$ bar verdichtet. Nimm $\gamma = 1{,}40$ und $c_v = 718$ J/(kg·K). Bestimme die Austrittstemperatur und die zugeführte Arbeit pro Kilogramm.`,
+      problem: tex`Luft in einem geschlossenen Zylinder wird mit einem Kolben adiabat von $1{,}0$ bar und $293$ K auf $6{,}0$ bar verdichtet. Nimm $\gamma = 1{,}40$ und $c_v = 718$ J/(kg·K). Bestimme die Endtemperatur und die am Gas verrichtete Arbeit pro Kilogramm.`,
       hint: "Kombinier pVᵞ = konstant mit dem Gasgesetz, dann bekommst du eine Beziehung zwischen p und T. Adiabat heißt: keine Wärme über die Systemgrenze, vom ersten Hauptsatz bleiben also nur zwei Terme.",
       answer: tex`$T_2 = 489$ K, also rund $216$ °C, und es gehen $141$ kJ/kg Arbeit hinein`,
       solution: steps(
@@ -242,7 +242,7 @@ export const ENGINEERING_PRACTICE_DE: PracticeTranslation = {
         tex`Also $T_2 = 293 \times 1{,}668 = 489$ K, das sind rund $216$ °C.`,
         tex`Adiabat heißt $Q = 0$, aus dem ersten Hauptsatz $\Delta U = Q - W$ wird also $\Delta U = -W$: Die innere Energie steigt genau um die am Gas verrichtete Arbeit.`,
         tex`Pro Kilogramm: $\Delta u = c_v\,\Delta T = 718 \times \left(489 - 293\right) = 718 \times 196 \approx 141$ kJ/kg.`,
-        "Den Temperaturanstieg vergisst man beim Auslegen gern. Luft, die einstufig verdichtet mit über 200 °C herauskommt, ist der Grund, warum echte Verdichter mehrstufig gebaut werden – mit einem Kühler dazwischen.",
+        tex`Den Temperaturanstieg vergisst man beim Auslegen gern: Einmal von 1 auf 6 bar verdichtet, ist die Luft über 200 °C heiß – deshalb werden echte Verdichter mehrstufig gebaut, mit einem Kühler dazwischen. Ein durchströmter Verdichter bräuchte übrigens mehr Arbeit als dieser geschlossene Zylinder, nämlich $c_p\,\Delta T \approx 197$ kJ/kg, weil er das Gas auch noch hinein- und hinausschieben muss.`,
       ),
     },
   },

@@ -29,9 +29,12 @@ interface Messages {
   unavailableSettings: string;
   workspaceUnreadable: string;
   workspaceTooBig: string;
+  oneFileAtATime: string;
+  unreadableRequest: string;
   notesOnly: string;
   folderName: (max: number) => string;
   folderGone: string;
+  nothingToFocusOn: string;
   foldersForNotes: string;
   serverError: string;
   generation: Record<GenerationProblem, string>;
@@ -50,9 +53,12 @@ const en: Messages = {
   unavailableSettings: "Those quiz or exam settings aren't available.",
   workspaceUnreadable: "TiLearn couldn't save that – it had something in it TiLearn doesn't know. Reload the page and give it another go.",
   workspaceTooBig: "That's more than TiLearn can save for one material. Clear a few drawings or boards and it'll save again.",
+  oneFileAtATime: "Add one file at a time. Each one gets its own page.",
+  unreadableRequest: "TiLearn couldn't read what your browser sent. Reload the page and give it another go.",
   notesOnly: "This is one of your own documents, so it's for your notes, not for a summary or quiz. Add it under a subject to get those.",
   folderName: (max) => `Give the folder a name, up to ${max} characters.`,
   folderGone: "That folder doesn't exist anymore. Reload the page to see your folders.",
+  nothingToFocusOn: "There's no document in this one to work on. Pick something you uploaded or pasted.",
   foldersForNotes: "Folders are for your own notes. Materials under a subject stay on that subject's page.",
   serverError: "Something went wrong on the server. Give it another go.",
   generation: {
@@ -82,9 +88,12 @@ const de: Messages = {
   unavailableSettings: "Diese Quiz- oder Klausur-Einstellungen gibt's nicht.",
   workspaceUnreadable: "Das konnte TiLearn nicht speichern – da war was drin, was es nicht kennt. Lad die Seite neu und probier's nochmal.",
   workspaceTooBig: "Das ist mehr, als TiLearn für ein Material speichern kann. Lösch ein paar Zeichnungen oder Boards, dann klappt's wieder.",
+  oneFileAtATime: "Lad eine Datei nach der anderen hoch. Jede bekommt ihre eigene Seite.",
+  unreadableRequest: "TiLearn konnte nicht lesen, was dein Browser geschickt hat. Lad die Seite neu und probier's nochmal.",
   notesOnly: "Das ist eins deiner eigenen Dokumente, also für deine Notizen, nicht für Zusammenfassung oder Quiz. Füg es unter einem Fach hinzu, dann gibt's die auch.",
   folderName: (max) => `Gib dem Ordner einen Namen, höchstens ${max} Zeichen.`,
   folderGone: "Diesen Ordner gibt's nicht mehr. Lad die Seite neu, dann siehst du deine Ordner.",
+  nothingToFocusOn: "Hier gibt's kein Dokument zum Bearbeiten. Such dir was aus, das du hochgeladen oder eingefügt hast.",
   foldersForNotes: "Ordner sind für deine eigenen Notizen. Materialien unter einem Fach bleiben auf der Seite von dem Fach.",
   serverError: "Auf dem Server ist was schiefgelaufen. Probier's nochmal.",
   generation: {

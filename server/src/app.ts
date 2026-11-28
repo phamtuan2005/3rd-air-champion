@@ -23,11 +23,28 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   const app = express();
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: config.maxUploadBytes, files: 1 },
+    // fieldSize: multer's own default of 1 MB would turn away pasted notes sent
+    // as a form field long before the character limit the route checks.
+    limits: { fileSize: config.maxUploadBytes, files: 1, fieldSize: config.maxPastedBytes },
     // Multer's default reads filenames as latin1, but browsers send UTF-8, so
     // "Übung.pdf" would otherwise arrive as "Ã\x9cbung.pdf".
     defParamCharset: "utf8",
   });
+
+  // Paid generations in flight, keyed by what they will make. A double click,
+  // two tabs, or a page reloaded while "writing..." showed used to send a
+  // second request for the same summary or explanation, and both were paid
+  // for. A second ask now waits for the first one's answer instead. In memory
+  // is enough: there is one server process, and a restart ends the requests.
+  const inFlight = new Map<string, Promise<unknown>>();
+  function onlyOnce<T>(key: string, work: () => Promise<T>): Promise<T> {
+    const running = inFlight.get(key);
+    if (running) return running as Promise<T>;
+    const made = work().finally(() => inFlight.delete(key));
+    inFlight.set(key, made);
+    return made;
+  }
+  const studyKey = (id: string, kind: string) => `study:${id}:${kind}`;
 
   // A student's workspace: their marks on the document and the boards they
   // built beside it. Registered before the app-wide JSON parser because a
@@ -54,7 +71,37 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
     res.json({ workspace: await store.saveWorkspace(req.params.id, tidyWorkspace(parsed.data)) });
   });
 
-  app.use(express.json({ limit: "1mb" }));
+  // A focus session's attempt, saved as a new document: a copy of the upload
+  // with the marks made during the session on it. Copy and marks arrive in one
+  // request so a failure can't leave an empty copy behind with the marks lost.
+  // Here, before the app-wide parser, for the same size reason as the workspace.
+  app.post("/api/materials/:id/attempts", express.json({ limit: config.maxWorkspaceBytes }), async (req, res) => {
+    const parsed = WorkspaceSchema.safeParse(req.body?.workspace);
+    if (!parsed.success) {
+      res.status(400).json({ error: messagesFor(req).workspaceUnreadable });
+      return;
+    }
+    const original = await store.get(req.params.id);
+    if (!original) {
+      res.status(404).json({ error: messagesFor(req).materialGone });
+      return;
+    }
+    const givenTitle = typeof req.body.title === "string" ? req.body.title.trim().slice(0, 200) : "";
+    // Next to the original when that is one of the student's own documents in
+    // a folder. A subject's material has no folder, so its attempt goes loose.
+    const folderId = original.subject === null && original.folderId && (await store.getFolder(original.folderId)) ? original.folderId : undefined;
+    const copy = await store.copyUpload(original.id, { title: givenTitle || original.title, folderId });
+    if (!copy) {
+      res.status(400).json({ error: messagesFor(req).nothingToFocusOn });
+      return;
+    }
+    await store.saveWorkspace(copy.id, tidyWorkspace(parsed.data));
+    res.status(201).json({ material: await store.get(copy.id) });
+  });
+
+  // Sized for pasted notes at their character limit (see config), the biggest
+  // JSON body anything but the workspace sends.
+  app.use(express.json({ limit: config.maxPastedBytes }));
 
   app.get("/api/subjects", (_req, res) => {
     res.json({ subjects: Object.values(SUBJECTS), acceptedExtensions: ACCEPTED_EXTENSIONS });
@@ -71,17 +118,20 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   // must still be a real one, and a bare topic needs one, because a topic is
   // nothing but a subject's worth of study material to write.
   app.post("/api/materials", upload.single("file"), async (req, res) => {
-    const given = req.body.subject;
+    // Express 5 leaves req.body undefined when nothing was sent (no form, no
+    // JSON), which crashed here with a server error instead of saying what to add.
+    const body = req.body ?? {};
+    const given = body.subject;
     const subject = given === undefined || given === "" ? null : given;
     if (subject !== null && !isSubjectId(subject)) {
       res.status(400).json({ error: messagesFor(req).chooseSubject });
       return;
     }
-    const text = typeof req.body.text === "string" ? req.body.text.trim() : "";
-    const topic = typeof req.body.topic === "string" ? req.body.topic.trim() : "";
-    const givenTitle = typeof req.body.title === "string" ? req.body.title.trim().slice(0, 200) : "";
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    const topic = typeof body.topic === "string" ? body.topic.trim() : "";
+    const givenTitle = typeof body.title === "string" ? body.title.trim().slice(0, 200) : "";
     // Added while a folder was open in the notes box, so it lands in there.
-    const folderId = typeof req.body.folderId === "string" && req.body.folderId ? req.body.folderId : undefined;
+    const folderId = typeof body.folderId === "string" && body.folderId ? body.folderId : undefined;
     if (folderId) {
       if (subject !== null) {
         res.status(400).json({ error: messagesFor(req).foldersForNotes });
@@ -101,7 +151,8 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
         return;
       }
       const source: MaterialSource = { kind: "file", fileName, mediaType: checked.mediaType, bytes: req.file.size };
-      const title = givenTitle || fileName.replace(/\.[^.]+$/, "");
+      // Cut like a typed title: a file name can run to hundreds of characters.
+      const title = givenTitle || fileName.replace(/\.[^.]+$/, "").slice(0, 200);
       const material = await store.create({ subject, title, source, file: { bytes: req.file.buffer, extension: checked.extension }, folderId });
       res.status(201).json({ material });
       return;
@@ -247,7 +298,9 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
       res.status(404).json({ error: messagesFor(req).materialGone });
       return;
     }
-    res.json({ item: await store.getStudy(id, kind) });
+    // making: one is being written right now, so a page opened meanwhile can
+    // wait for it rather than offer to pay for another.
+    res.json({ item: await store.getStudy(id, kind), making: inFlight.has(studyKey(id, kind)) });
   });
 
   // Makes (or remakes) a summary, overview, quiz or exam. Each call is a paid
@@ -274,10 +327,15 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
       res.status(400).json({ error: messagesFor(req).notesOnly });
       return;
     }
-    const content = await generator.generate(kind, source, options.data);
-    const item = { kind, options: options.data, generatedAt: new Date().toISOString(), content };
-    const material = await store.saveStudy(id, item);
-    res.status(201).json({ item, material });
+    // A second ask while one is being written gets that one, even with other
+    // settings: the student wanted one of this kind, not to pay twice.
+    const made = await onlyOnce(studyKey(id, kind), async () => {
+      const content = await generator.generate(kind, source, options.data);
+      const item = { kind, options: options.data, generatedAt: new Date().toISOString(), content };
+      const material = await store.saveStudy(id, item);
+      return { item, material };
+    });
+    res.status(201).json(made);
   });
 
   // A formula sheet explanation. It hangs off the sheet, not off a material, so
@@ -315,26 +373,48 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
       res.json({ item: saved });
       return;
     }
-    const content = await generator.explain({
-      subject: found.key.subject,
-      language: found.key.language,
-      topic: found.topic,
-      formula: found.formula,
+    // Keyed like the file it is saved to, so two students tapping the same
+    // formula at once pay for it once between them.
+    const item = await onlyOnce(`explanation:${JSON.stringify(found.key)}`, async () => {
+      const content = await generator.explain({
+        subject: found.key.subject,
+        language: found.key.language,
+        topic: found.topic,
+        formula: found.formula,
+      });
+      const item = { ...found.key, generatedAt: new Date().toISOString(), content };
+      await store.saveExplanation(item);
+      return item;
     });
-    const item = { ...found.key, generatedAt: new Date().toISOString(), content };
-    await store.saveExplanation(item);
     res.status(201).json({ item });
   });
 
   const handleErrors: ErrorRequestHandler = (error, req, res, _next) => {
     const messages = messagesFor(req);
-    if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
-      res.status(413).json({ error: messages.fileTooBig(config.maxUploadBytes / 1024 / 1024) });
+    if (error instanceof multer.MulterError) {
+      if (error.code === "LIMIT_FILE_SIZE") {
+        res.status(413).json({ error: messages.fileTooBig(config.maxUploadBytes / 1024 / 1024) });
+      } else if (error.code === "LIMIT_FIELD_VALUE") {
+        res.status(413).json({ error: messages.tooMuchText });
+      } else if (error.code === "LIMIT_FILE_COUNT" || error.code === "LIMIT_UNEXPECTED_FILE") {
+        res.status(400).json({ error: messages.oneFileAtATime });
+      } else {
+        res.status(400).json({ error: messages.unreadableRequest });
+      }
       return;
     }
-    // body-parser's own error for a JSON body over its limit.
-    if ((error as { type?: string }).type === "entity.too.large") {
-      res.status(413).json({ error: messages.workspaceTooBig });
+    // body-parser's errors carry a type and a 4xx status. Every one used to
+    // answer "workspace too big", even for pasted notes, and a broken JSON body
+    // came back as a server error.
+    const { type, status } = error as { type?: unknown; status?: unknown };
+    if (type === "entity.too.large") {
+      const workspace = req.method === "PUT" && /^\/api\/materials\/[^/]+\/workspace$/.test(req.path);
+      const adding = req.method === "POST" && req.path === "/api/materials";
+      res.status(413).json({ error: workspace ? messages.workspaceTooBig : adding ? messages.tooMuchText : messages.unreadableRequest });
+      return;
+    }
+    if (typeof type === "string" && typeof status === "number" && status >= 400 && status < 500) {
+      res.status(status).json({ error: messages.unreadableRequest });
       return;
     }
     if (error instanceof GenerationError) {

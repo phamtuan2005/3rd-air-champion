@@ -158,7 +158,7 @@ export const MATHS_PRACTICE: PracticeTopic[] = [
           tex`Put in what you know: $N_0e^{12k} = 0.4\,N_0$, and divide by $N_0$ to get $e^{12k} = 0.4$.`,
           tex`Take the natural logarithm: $12k = \ln 0.4 = -0.9163$.`,
           tex`So $k = \dfrac{-0.9163}{12} = -0.0764$ per hour. It is negative, as it must be for decay.`,
-          tex`Half-life: $T_{1/2} = \dfrac{\ln 2}{|k|} = \dfrac{0.6931}{0.0764} = 9.08$ hours.`,
+          tex`Half-life: $T_{1/2} = \dfrac{\ln 2}{|k|}$, and with the unrounded $|k| = \dfrac{\ln 2.5}{12}$ that is $T_{1/2} = \dfrac{12\ln 2}{\ln 2.5} = \dfrac{8.318}{0.9163} = 9.08$ hours.`,
           tex`Sensible? In 12 hours a little over one half-life passes, and $0.4$ is a little under a half.`,
         ),
       },
@@ -205,7 +205,7 @@ export const MATHS_PRACTICE: PracticeTopic[] = [
           tex`Opposite over hypotenuse is the sine: $\sin\alpha = \dfrac{7}{12} = 0.5833$.`,
           tex`Undo it with the inverse sine: $\alpha = \sin^{-1}(0.5833)$.`,
           tex`So $\alpha = 35.7^\circ$.`,
-          tex`Sensible? The opposite side is a little under half the hypotenuse, and half would give exactly $30^\circ$.`,
+          tex`Sensible? The opposite side is a little over half the hypotenuse, and exactly half would give $30^\circ$, so a bit more than $30^\circ$ fits.`,
         ),
       },
       {
@@ -609,7 +609,7 @@ export const MATHS_PRACTICE: PracticeTopic[] = [
           tex`Cross product for the normal: $\vec n = \overrightarrow{AB}\times\overrightarrow{AC} = \begin{pmatrix} 2\cdot 3 - 0\cdot 0 \\ 0\cdot(-1) - (-1)\cdot 3 \\ (-1)\cdot 0 - 2\cdot(-1) \end{pmatrix} = \begin{pmatrix} 6 \\ 3 \\ 2 \end{pmatrix}$.`,
           tex`The right-hand side is $d = \vec n\cdot\vec a = 6\cdot 1 + 3\cdot 0 + 2\cdot 0 = 6$, so the plane is $6x_1 + 3x_2 + 2x_3 = 6$.`,
           tex`Check with $C(0, 0, 3)$: $2\cdot 3 = 6$, which fits.`,
-          tex`Distance from the origin: $|\vec n| = \sqrt{36 + 9 + 4} = \sqrt{49} = 7$, and $d = \dfrac{|0 + 0 + 0 - 6|}{7} = \dfrac{6}{7}$.`,
+          tex`Distance from the origin: $|\vec n| = \sqrt{36 + 9 + 4} = \sqrt{49} = 7$, so the distance is $\dfrac{|0 + 0 + 0 - 6|}{7} = \dfrac{6}{7}$.`,
         ),
       },
       {

@@ -6,6 +6,6 @@ export default defineConfig({
   server: {
     // The browser only ever talks to /api on its own origin. The API key stays
     // on the server; nothing Claude-related is compiled into the client bundle.
-    proxy: { "/api": "http://localhost:3001" },
+    proxy: { "/api": "http://127.0.0.1:3001" },
   },
 });

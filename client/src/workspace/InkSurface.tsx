@@ -1,15 +1,20 @@
-import { INK_COLOURS, type Annotation, type InkColour, type PageNote } from "@tilearn/shared";
+import { type Annotation, type InkColour, type PageNote } from "@tilearn/shared";
 import {
   Eraser,
+  Grid3x3,
   Hand,
   Highlighter,
   LassoSelect,
+  Magnet,
   MousePointer2,
   MoveHorizontal,
   Pen,
   Plus,
   Redo2,
   Ruler as RulerIcon,
+  RulerDimensionLine,
+  Table,
+  ChartSpline,
   StickyNote,
   Type,
   Undo2,
@@ -21,7 +26,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLanguage } from "../i18n";
 import { ICON_STROKE } from "../icons";
 import { WHEEL_ZOOM, clampZoom, rulerEdges, scrollAfterZoom, stepZoom, type Edge } from "./geometry";
-import { PAGE_INK, type InkProps, type Tool } from "./InkLayer";
+import { GridRulers } from "./GridRulers";
+import { ColourPicker } from "./ColourPicker";
+import { PEN_SIZES, START_PEN_SIZES, type InkProps, type Tool } from "./InkLayer";
+import { pageInk } from "./colour";
 import { Ruler, RULER_THICKNESS, type RulerPlace } from "./Ruler";
 
 const TOOL_ICONS: Record<Tool, LucideIcon> = {
@@ -31,18 +39,56 @@ const TOOL_ICONS: Record<Tool, LucideIcon> = {
   highlighter: Highlighter,
   note: StickyNote,
   text: Type,
+  table: Table,
+  graph: ChartSpline,
   eraser: Eraser,
   lasso: LassoSelect,
 };
 
 // Each tool remembers its own colour, so going from a red pen to the
 // highlighter picks up yellow again rather than highlighting in red.
-const START_COLOURS: Record<"pen" | "highlighter" | "note" | "text", InkColour> = { pen: "ink", highlighter: "yellow", note: "yellow", text: "ink" };
+// For a graph, the colour of its first curve; the axes stay black.
+const START_COLOURS: Record<"pen" | "highlighter" | "note" | "text" | "table" | "graph", InkColour> = { pen: "ink", highlighter: "yellow", note: "yellow", text: "ink", table: "ink", graph: "blue" };
 const hasColour = (tool: Tool): tool is keyof typeof START_COLOURS => tool in START_COLOURS;
+const hasSize = (tool: Tool): tool is keyof typeof PEN_SIZES => tool in PEN_SIZES;
+
+// The pen and highlighter sizes last picked, like the table bar's place: the
+// student's own taste rather than their work, so kept in the browser.
+const PEN_SIZE_KEY = "tilearn.penSizes";
+function storedPenSizes(): typeof START_PEN_SIZES {
+  try {
+    const value = JSON.parse(localStorage.getItem(PEN_SIZE_KEY) ?? "null");
+    const ok = (n: unknown, tool: keyof typeof PEN_SIZES) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < PEN_SIZES[tool].length;
+    if (ok(value?.pen, "pen") && ok(value?.highlighter, "highlighter")) return { pen: value.pen, highlighter: value.highlighter };
+  } catch {
+    // Unreadable or blocked: the usual sizes.
+  }
+  return START_PEN_SIZES;
+}
 
 // A CSS centimetre. Only for a picture, which has no printed size of its own.
 const SCREEN_PX_PER_CM = 96 / 2.54;
 const PAGE_GAP = 16;
+
+// Auto-align and the grid marks are the student's way of working rather than
+// part of a material, so they live in the browser and stay on for every page.
+const ALIGN_KEY = "tilearn.workspace.align";
+const GRID_KEY = "tilearn.workspace.gridMarks";
+function storedFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === "on";
+  } catch {
+    // Unreadable or blocked: off, as it starts.
+    return false;
+  }
+}
+function storeFlag(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? "on" : "off");
+  } catch {
+    // Not remembered, but it still works for this visit.
+  }
+}
 
 export interface History {
   undo: () => void;
@@ -74,6 +120,8 @@ interface Props {
   /** Off where the pane around it already has undo buttons and Ctrl+Z. */
   ownHistory?: boolean;
   onAddToBoard?: (text: string) => void;
+  /** Gets the selection with its line breaks, which become the table's rows. */
+  onMakeTable?: (text: string) => void;
   children: (args: PagesArgs) => ReactNode;
 }
 
@@ -93,11 +141,20 @@ export function InkSurface({
   toolbarExtra,
   ownHistory = true,
   onAddToBoard,
+  onMakeTable,
   children,
 }: Props) {
   const { t } = useLanguage();
   const [tool, setTool] = useState<Tool>("select");
   const [colours, setColours] = useState(START_COLOURS);
+  const [penSizes, setPenSizes] = useState(storedPenSizes);
+  useEffect(() => {
+    try {
+      localStorage.setItem(PEN_SIZE_KEY, JSON.stringify(penSizes));
+    } catch {
+      // Not remembered, but the size holds for this visit.
+    }
+  }, [penSizes]);
   const [zoom, setZoom] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -142,10 +199,18 @@ export function InkSurface({
   // Ctrl + wheel (and a trackpad pinch, which browsers report the same way)
   // zooms the pages rather than the whole app. Needs a non-passive listener
   // to stop the browser zooming everything.
+  //
+  // With the hand picked, the plain wheel zooms too: the hand already moves
+  // the page by dragging, so the wheel is free to do the other half, as in a
+  // map. Read through a ref so the listener is not re-added on every tool pick.
+  const toolNow = useRef(tool);
+  toolNow.current = tool;
   useEffect(() => {
     const el = scroller.current!;
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      // The ruler turns on the wheel and has already claimed this one.
+      if (event.defaultPrevented) return;
+      if (!event.ctrlKey && !event.metaKey && toolNow.current !== "hand") return;
       event.preventDefault();
       const rect = el.getBoundingClientRect();
       setZoom((current) => {
@@ -250,12 +315,80 @@ export function InkSurface({
     return rulerEdges(rect.left + place.x, rect.top + place.y, place.angle, RULER_THICKNESS);
   }, []);
 
+  // ---- Auto-align and the grid marks ------------------------------------------
+
+  const [align, setAlign] = useState(() => storedFlag(ALIGN_KEY));
+  const [gridMarks, setGridMarks] = useState(() => storedFlag(GRID_KEY));
+
+  function toggleAlign() {
+    setAlign(!align);
+    storeFlag(ALIGN_KEY, !align);
+  }
+
+  function toggleGridMarks() {
+    setGridMarks(!gridMarks);
+    storeFlag(GRID_KEY, !gridMarks);
+  }
+
+  // ---- Measuring between two things -----------------------------------------
+
+  // A mode on top of the tools rather than one of them: it is switched on from
+  // the corner with the grid, and picking a tool from the toolbar ends it.
+  const [measuring, setMeasuring] = useState(false);
+  const [measured, setMeasured] = useState<string[]>([]);
+  // Read when a pick lands, so the ink props need not change with every mark.
+  const annotationsNow = useRef(annotations);
+  annotationsNow.current = annotations;
+  // Page widths in real centimetres, as the ruler measures them. A picture
+  // has no printed size, so it gets screen centimetres at 100%, as the ruler does.
+  const cmPerPage = pageWidthCm ?? fitWidth / SCREEN_PX_PER_CM;
+
+  function toggleMeasuring() {
+    setMeasuring(!measuring);
+    setMeasured([]);
+  }
+
+  function pickTool(name: Tool) {
+    setTool(name);
+    setMeasuring(false);
+    setMeasured([]);
+  }
+
+  const pickToMeasure = useCallback((id: string | null) => {
+    setMeasured((current) => {
+      if (!id) return [];
+      if (current.includes(id)) return current.filter((c) => c !== id);
+      // A third pick starts again from it. So does a second on another page:
+      // the gap between two pages is not a distance on paper.
+      const all = annotationsNow.current;
+      const first = all.find((a) => a.id === current[0]);
+      const next = all.find((a) => a.id === id);
+      if (current.length >= 2 || !first || first.page !== next?.page) return [id];
+      return [...current, id];
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!measuring) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMeasuring(false);
+        setMeasured([]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [measuring]);
+
   // ---- Marks ----------------------------------------------------------------
 
   const ink: InkProps = useMemo(
     () => ({
       tool,
+      align,
+      measure: measuring ? { ids: measured, cmPerPage, onPick: pickToMeasure } : null,
       colour: hasColour(tool) ? colours[tool] : "ink",
+      penWidth: hasSize(tool) ? PEN_SIZES[tool][penSizes[tool]] : PEN_SIZES.pen[START_PEN_SIZES.pen],
       onAdd: (annotation) => setAnnotations((all) => [...all, annotation], `note-${annotation.id}`),
       onErase: (ids, gesture) => setAnnotations((all) => all.filter((a) => !ids.includes(a.id)), `erase-${gesture}`),
       onReplace: (changed, gesture) => {
@@ -267,7 +400,7 @@ export function InkSurface({
       onNotePlaced: () => setTool("select"),
       rulerEdges: edgesNow,
     }),
-    [tool, colours, setAnnotations, edgesNow],
+    [tool, align, measuring, measured, cmPerPage, pickToMeasure, colours, penSizes, setAnnotations, edgesNow],
   );
 
   const byPage = useMemo(() => {
@@ -279,20 +412,23 @@ export function InkSurface({
   // ---- Selecting text to send to a board ------------------------------------
 
   const pane = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null);
+  // `text` is folded onto one line for a card or a branch; `raw` keeps the
+  // line breaks, because a table needs them to know where its rows are.
+  const [picked, setPicked] = useState<{ text: string; raw: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!onAddToBoard) return;
     const onChange = () => {
       const selection = document.getSelection();
-      const text = selection?.toString().replace(/\s+/g, " ").trim() ?? "";
+      const raw = selection?.toString() ?? "";
+      const text = raw.replace(/\s+/g, " ").trim();
       if (!selection || !text || selection.rangeCount === 0 || !scroller.current?.contains(selection.anchorNode)) {
         setPicked(null);
         return;
       }
       const rect = selection.getRangeAt(0).getBoundingClientRect();
       const box = pane.current!.getBoundingClientRect();
-      setPicked({ text, x: rect.left + rect.width / 2 - box.left, y: rect.top - box.top });
+      setPicked({ text, raw, x: rect.left + rect.width / 2 - box.left, y: rect.top - box.top });
     };
     document.addEventListener("selectionchange", onChange);
     return () => document.removeEventListener("selectionchange", onChange);
@@ -301,6 +437,13 @@ export function InkSurface({
   function sendPicked() {
     if (!picked || !onAddToBoard) return;
     onAddToBoard(picked.text);
+    document.getSelection()?.removeAllRanges();
+    setPicked(null);
+  }
+
+  function tablePicked() {
+    if (!picked || !onMakeTable) return;
+    onMakeTable(picked.raw);
     document.getSelection()?.removeAllRanges();
     setPicked(null);
   }
@@ -348,7 +491,7 @@ export function InkSurface({
                 aria-pressed={tool === name}
                 aria-label={t.workspace.tool[name]}
                 title={t.workspace.tool[name]}
-                onClick={() => setTool(name)}
+                onClick={() => pickTool(name)}
               >
                 <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
               </button>
@@ -368,20 +511,33 @@ export function InkSurface({
           )}
         </div>
         {canDraw && hasColour(tool) && (
-          <div className="tool-group swatches" role="radiogroup" aria-label={t.workspace.colour}>
-            {INK_COLOURS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={colours[tool] === c}
-                className={`swatch${colours[tool] === c ? " active" : ""}`}
-                style={{ "--swatch": PAGE_INK[c] } as React.CSSProperties}
-                aria-label={t.workspace.colours[c]}
-                title={t.workspace.colours[c]}
-                onClick={() => setColours((current) => ({ ...current, [tool]: c }))}
-              />
-            ))}
+          <div className="tool-group">
+            <ColourPicker value={colours[tool]} onChange={(c) => setColours((current) => ({ ...current, [tool]: c }))} />
+            {hasSize(tool) && (
+              <label className="pen-size" title={t.workspace.penSize}>
+                {/* The line at its real size on the page now, so the stops mean something at any zoom. */}
+                <span className="pen-size-preview" aria-hidden>
+                  <span
+                    className={tool === "highlighter" ? "is-highlighter" : undefined}
+                    style={{
+                      width: Math.min(26, Math.max(2, PEN_SIZES[tool][penSizes[tool]] * pageWidth)),
+                      height: Math.min(26, Math.max(2, PEN_SIZES[tool][penSizes[tool]] * pageWidth)),
+                      background: pageInk(colours[tool]),
+                    }}
+                  />
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={PEN_SIZES[tool].length - 1}
+                  step={1}
+                  value={penSizes[tool]}
+                  aria-label={t.workspace.penSize}
+                  aria-valuetext={t.workspace.penSizeOf(penSizes[tool] + 1, PEN_SIZES[tool].length)}
+                  onChange={(e) => setPenSizes((current) => ({ ...current, [tool]: Number(e.target.value) }))}
+                />
+              </label>
+            )}
           </div>
         )}
         {toolbarExtra}
@@ -411,6 +567,11 @@ export function InkSurface({
         </div>
         {pageCount > 1 && <span className="muted small page-count">{t.workspace.pageOf(pageNumber, pageCount)}</span>}
       </div>
+      {/* Where an open table's bar goes (InkLayer.tsx): just under the
+          toolbar, outside the scrolling pages, so it stays in one place
+          however the table grows or the pages scroll. Zero height, so it
+          moves nothing when empty. */}
+      <div className="ink-bar-slot" />
 
       <div ref={view} className="surface-view">
         <div
@@ -428,21 +589,67 @@ export function InkSurface({
         >
           {fitWidth > 0 && children({ width: pageWidth, zoom, ink, byPage })}
         </div>
+        {canDraw && gridMarks && <GridRulers view={view} scroller={scroller} zoom={zoom} pxPerCm={pxPerCm} />}
+        {measuring && (
+          <div className="measure-hint" role="status">
+            {t.workspace.measureHint(measured.length)}
+          </div>
+        )}
         {ruler && <Ruler place={ruler} onMove={setRuler} pxPerCm={pxPerCm} />}
+        {/* Settings for the page rather than tools to pick, so they sit in
+            the corner of the pages instead of crowding the toolbar, which
+            already wraps onto a second line in a narrow pane. */}
+        {canDraw && (
+          <div className="layout-toggles" role="group" aria-label={t.workspace.lineUp}>
+            <button
+              type="button"
+              className={`icon-button${align ? " active" : ""}`}
+              aria-pressed={align}
+              aria-label={t.workspace.autoAlign}
+              title={t.workspace.autoAlign}
+              onClick={toggleAlign}
+            >
+              <Magnet size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={`icon-button${gridMarks ? " active" : ""}`}
+              aria-pressed={gridMarks}
+              aria-label={t.workspace.gridMarks}
+              title={t.workspace.gridMarks}
+              onClick={toggleGridMarks}
+            >
+              <Grid3x3 size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={`icon-button${measuring ? " active" : ""}`}
+              aria-pressed={measuring}
+              aria-label={t.workspace.measure}
+              title={t.workspace.measure}
+              onClick={toggleMeasuring}
+            >
+              <RulerDimensionLine size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
 
       {picked && (
-        <button
-          type="button"
-          className="button add-to-board"
-          style={{ left: picked.x, top: Math.max(56, picked.y) }}
-          // Before the click lands, the selection would already be gone.
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={sendPicked}
-        >
-          <Plus size={16} strokeWidth={2} aria-hidden />
-          {t.workspace.addToBoard}
-        </button>
+        <div className="add-to-board" style={{ left: picked.x, top: Math.max(56, picked.y) }}>
+          {/* preventDefault on pointerdown: before the click lands, the
+              selection would already be gone. */}
+          <button type="button" className="button" onPointerDown={(e) => e.preventDefault()} onClick={sendPicked}>
+            <Plus size={16} strokeWidth={2} aria-hidden />
+            {t.workspace.addToBoard}
+          </button>
+          {onMakeTable && (
+            <button type="button" className="button" onPointerDown={(e) => e.preventDefault()} onClick={tablePicked}>
+              <Table size={16} strokeWidth={2} aria-hidden />
+              {t.workspace.asTable}
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

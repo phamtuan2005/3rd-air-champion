@@ -403,7 +403,7 @@ export const CHEMISTRY_PRACTICE: PracticeTopic[] = [
       {
         id: "kinetics-6",
         difficulty: "advanced",
-        problem: tex`The decomposition $\ce{2NO2 -> 2NO + O2}$ follows $v = k[\ce{NO2}]^2$ with $k = 0.54$ L/(mol s). Starting from $0.020$ mol/L, how long until the concentration has halved, and how much longer until it halves again? What does that tell you compared with a first-order reaction?`,
+        problem: tex`The decomposition $\ce{2NO2 -> 2NO + O2}$ follows the rate law $-\dfrac{\mathrm{d}[\ce{NO2}]}{\mathrm{d}t} = k[\ce{NO2}]^2$, the rate at which $\ce{NO2}$ is used up, with $k = 0.54$ L/(mol s). Starting from $0.020$ mol/L, how long until the concentration has halved, and how much longer until it halves again? What does that tell you compared with a first-order reaction?`,
         hint: "Use the second-order integrated law for each halving. Watch what happens to the time.",
         answer: tex`$92.6$ s to halve, then another $185$ s to halve again — the half-life doubles each time`,
         solution: steps(
@@ -438,7 +438,7 @@ export const CHEMISTRY_PRACTICE: PracticeTopic[] = [
         answer: tex`$\dfrac{1}{49} = 0.0204$ reversed, and $7$ halved`,
         solution: steps(
           tex`Reversed: $K = \dfrac{1}{49} = 0.0204$.`,
-          tex`Halved means multiplied by $\tfrac{1}{2}$: $K = 49^{1/2} = 7$.`,
+          tex`Halving every coefficient raises $K$ to the power $\tfrac{1}{2}$: $K = 49^{1/2} = 7$.`,
         ),
       },
       {

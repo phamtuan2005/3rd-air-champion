@@ -295,7 +295,7 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
           tex`Distance from the centre: $r = 6.37\times 10^{6} + 0.40\times 10^{6} = 6.77\times 10^{6}$ m.`,
           tex`Field strength: $g = \dfrac{GM}{r^2} = \dfrac{6.674\times 10^{-11}\cdot 5.97\times 10^{24}}{\left(6.77\times 10^{6}\right)^2}$.`,
           tex`Top: $3.984\times 10^{14}$. Bottom: $4.583\times 10^{13}$. So $g = 8.69$ N/kg.`,
-          tex`Sensible? Only about 11 % less than at the surface — the space station is not floating because there is no gravity up there.`,
+          tex`Sensible? Only about 11 % less than at the surface — astronauts float because they're in free fall, not because there's no gravity.`,
         ),
       },
       {
@@ -319,7 +319,7 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
         solution: steps(
           tex`Period in seconds: $T = 24\cdot 3600 = 86\,400$ s.`,
           tex`Gravity provides the centripetal force, which gives Kepler's third law: $r^3 = \dfrac{GMT^2}{4\pi^2}$.`,
-          tex`Put the numbers in: $r^3 = \dfrac{3.984\times 10^{14}\cdot 86\,400^2}{4\pi^2} = 7.534\times 10^{22}$ m³.`,
+          tex`Put the numbers in: $r^3 = \dfrac{3.984\times 10^{14}\cdot 86\,400^2}{4\pi^2} = 7.533\times 10^{22}$ m³.`,
           tex`Cube root: $r = 4.223\times 10^{7}$ m.`,
           tex`Height above the surface: $4.223\times 10^{7} - 0.637\times 10^{7} = 3.586\times 10^{7}$ m, about $35\,900$ km.`,
           tex`Speed: $v = \dfrac{2\pi r}{T} = \dfrac{2\pi\cdot 4.223\times 10^{7}}{86\,400} = 3070$ m/s.`,
@@ -463,7 +463,7 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
         id: "thermal-4",
         difficulty: "standard",
         problem: tex`A car tyre is at $2.2\times 10^{5}$ Pa at $10$ °C. After a long drive it has warmed to $40$ °C. Assuming its volume has not changed, what is the pressure now?`,
-        hint: "The gas laws need temperatures in kelvin — in °C the answer comes out four times too big.",
+        hint: "The gas laws need temperatures in kelvin — in °C you'd get four times the starting pressure.",
         answer: tex`$2.43\times 10^{5}$ Pa`,
         solution: steps(
           tex`In kelvin: $T_1 = 283.15$ K and $T_2 = 313.15$ K.`,
@@ -716,7 +716,7 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
       {
         id: "optics-5",
         difficulty: "advanced",
-        problem: tex`A converging lens with a focal length of $10$ cm is used as a magnifying glass, with the object $6.0$ cm from the lens. Where is the image, and how much is the object magnified? Where must the object be placed for a magnification of $4$?`,
+        problem: tex`A converging lens with a focal length of $10$ cm is used as a magnifying glass, with the object $6.0$ cm from the lens. Where is the image, and how many times bigger is the image than the object? Where must the object be placed for a magnification of $4$?`,
         hint: "Inside the focal length the image distance comes out negative: the image is virtual, on the same side as the object. For magnification 4, write the image distance as −4 times the object distance.",
         answer: tex`Image $15$ cm from the lens on the object's side (virtual), magnified $2.5$ times; object at $7.5$ cm for a magnification of $4$`,
         solution: steps(
@@ -734,10 +734,10 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
         hint: "A ray that enters at an angle to the axis meets the core wall at 90° minus that angle, measured from the wall's normal. Work backwards from the critical angle to the end face.",
         answer: tex`Critical angle $69.0^\circ$; light up to $32.6^\circ$ from the axis stays trapped`,
         solution: steps(
-          tex`Critical angle at the boundary: $\sin\theta_\text{c} = \dfrac{1.40}{1.50} = 0.9333$, so $\theta_\text{c} = 69.0^\circ$.`,
+          tex`Critical angle at the boundary: $\sin\theta_\text{c} = \dfrac{1.40}{1.50} = 0.9333$, so $\theta_\text{c} = 68.96^\circ$, about $69.0^\circ$.`,
           tex`Inside the core, a ray at angle $\theta_r$ to the axis meets the wall at $90^\circ - \theta_r$ to the wall's normal.`,
-          tex`It stays trapped if $90^\circ - \theta_r \ge 69.0^\circ$, so $\theta_r \le 21.0^\circ$.`,
-          tex`Snell's law at the end face, from air: $\sin\theta_\text{air} = 1.50\cdot\sin 21.0^\circ = 1.50\cdot 0.3590 = 0.5385$.`,
+          tex`It stays trapped if $90^\circ - \theta_r \ge 68.96^\circ$, so $\theta_r \le 21.04^\circ$.`,
+          tex`Snell's law at the end face, from air: $\sin\theta_\text{air} = 1.50\cdot\sin 21.04^\circ = 1.50\cdot 0.3590 = 0.5385$. (Same thing without rounding: $\sin\theta_\text{air} = \sqrt{1.50^2 - 1.40^2} = 0.5385$.)`,
           tex`So $\theta_\text{air} = 32.6^\circ$. Anything steeper leaks out into the cladding.`,
         ),
       },
@@ -777,7 +777,7 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
         hint: "Work in electronvolts throughout — then the stopping voltage in volts is the same number as the energy in eV.",
         answer: tex`$0.82$ eV, and a stopping voltage of $0.82$ V`,
         solution: steps(
-          tex`Photon energy: $E = \dfrac{1.986\times 10^{-25}}{400\times 10^{-9}} = 4.966\times 10^{-19}$ J $= 3.10$ eV.`,
+          tex`Photon energy: $E = \dfrac{1.986\times 10^{-25}}{400\times 10^{-9}} = 4.965\times 10^{-19}$ J $= 3.10$ eV.`,
           tex`Photoelectric equation: $E_\text{k,max} = hf - \phi = 3.10 - 2.28 = 0.82$ eV.`,
           tex`Stopping voltage: $eV_\text{s} = E_\text{k,max}$, so an energy of $0.82$ eV needs $0.82$ V.`,
         ),
@@ -785,7 +785,7 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
       {
         id: "quantum-4",
         difficulty: "standard",
-        problem: tex`An electron in a hydrogen atom drops from level $n = 3$ to $n = 2$. Find the energy of the photon it emits and its wavelength. Use $hc = 1.986\times 10^{-25}$ J m and $1$ eV $= 1.602\times 10^{-19}$ J.`,
+        problem: tex`An electron in a hydrogen atom drops from level $n = 3$ to $n = 2$. Find the energy of the photon it emits and its wavelength. Use $E_n = -\dfrac{13.6\text{ eV}}{n^2}$, $hc = 1.986\times 10^{-25}$ J m and $1$ eV $= 1.602\times 10^{-19}$ J.`,
         hint: "Find both energy levels, take the difference, then turn the energy into a wavelength.",
         answer: tex`$1.89$ eV, wavelength $656$ nm`,
         solution: steps(
@@ -802,10 +802,10 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
         hint: "The stopping voltage tells you the maximum kinetic energy. The photon energy minus that is what the metal kept back.",
         answer: tex`Work function $2.86$ eV; threshold frequency $6.91\times 10^{14}$ Hz`,
         solution: steps(
-          tex`Photon energy: $E = \dfrac{1.986\times 10^{-25}}{250\times 10^{-9}} = 7.946\times 10^{-19}$ J $= 4.96$ eV.`,
+          tex`Photon energy: $E = \dfrac{1.986\times 10^{-25}}{250\times 10^{-9}} = 7.944\times 10^{-19}$ J $= 4.96$ eV.`,
           tex`From the stopping voltage: $E_\text{k,max} = 2.10$ eV.`,
-          tex`Work function: $\phi = 4.96 - 2.10 = 2.86$ eV $= 4.582\times 10^{-19}$ J.`,
-          tex`Threshold frequency: $f_0 = \dfrac{\phi}{h} = \dfrac{4.582\times 10^{-19}}{6.626\times 10^{-34}} = 6.91\times 10^{14}$ Hz.`,
+          tex`Work function: $\phi = 4.96 - 2.10 = 2.86$ eV $= 4.58\times 10^{-19}$ J.`,
+          tex`Threshold frequency: $f_0 = \dfrac{\phi}{h} = \dfrac{4.58\times 10^{-19}}{6.626\times 10^{-34}} = 6.91\times 10^{14}$ Hz.`,
           tex`Sensible? That frequency is violet light, so visible red light would release nothing from this metal.`,
         ),
       },
@@ -885,8 +885,8 @@ export const PHYSICS_PRACTICE: PracticeTopic[] = [
         solution: steps(
           tex`Helium-4 has $2$ protons and $2$ neutrons: $2\cdot 1.007276 + 2\cdot 1.008665 = 4.031882$ u.`,
           tex`Mass defect: $\Delta m = 4.031882 - 4.001506 = 0.030376$ u.`,
-          tex`Binding energy: $E = 0.030376\cdot 931.5 = 28.3$ MeV.`,
-          tex`Per nucleon: $\dfrac{28.3}{4} = 7.07$ MeV.`,
+          tex`Binding energy: $E = 0.030376\cdot 931.5 = 28.295$ MeV, about $28.3$ MeV.`,
+          tex`Per nucleon: $\dfrac{28.295}{4} = 7.07$ MeV.`,
           tex`That is unusually high for such a light nucleus, which is why alpha particles come out of heavy nuclei as one piece.`,
         ),
       },

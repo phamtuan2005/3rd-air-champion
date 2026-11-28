@@ -1,10 +1,10 @@
 import type { TableBoard } from "@tilearn/shared";
 import { BetweenHorizontalEnd, BetweenVerticalEnd, Columns3, Rows3 } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Rich } from "../components/Rich";
 import { useLanguage } from "../i18n";
 import { ICON_STROKE } from "../icons";
-import { nextCell, withCell, withColumn, withRow, withoutColumn, withoutRow, type Cell } from "./table";
+import { nextCell, parseTable, pasteInto, withCell, withColumn, withRow, withoutColumn, withoutRow, type Cell } from "./table";
 
 interface Props {
   board: TableBoard;
@@ -53,6 +53,18 @@ export function TableBoardView({ board, update }: Props) {
     }
   }
 
+  // Cells copied from Excel, Google Sheets or a Word table arrive as lines of
+  // tab-separated text. Pasted into one cell, that was a wall of text in a
+  // single box; spread over the cells instead, like a spreadsheet does. Text
+  // without a tab is ordinary writing and goes into the cell as it is.
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>, cell: Cell) {
+    const text = event.clipboardData.getData("text/plain");
+    if (!text.includes("\t")) return;
+    event.preventDefault();
+    setRows((r) => pasteInto(r, cell, parseTable(text)));
+    setEditing(null);
+  }
+
   const buttons = [
     { label: t.workspace.addRow, Icon: BetweenHorizontalEnd, run: () => setRows((r) => withRow(r, at.row + 1)) },
     { label: t.workspace.addColumn, Icon: BetweenVerticalEnd, run: () => setRows((r) => withColumn(r, at.column + 1)) },
@@ -95,6 +107,7 @@ export function TableBoardView({ board, update }: Props) {
                           label={t.workspace.cellLabel(r + 1, c + 1)}
                           onChange={(value) => setRows((all) => withCell(all, cell, value), `cell-${board.id}-${r}-${c}`)}
                           onKeyDown={(e) => onKeyDown(e, cell)}
+                          onPaste={(e) => onPaste(e, cell)}
                           onDone={() => setEditing((e) => (e?.row === r && e.column === c ? null : e))}
                         />
                       ) : text ? (
@@ -120,12 +133,14 @@ function CellEditor({
   label,
   onChange,
   onKeyDown,
+  onPaste,
   onDone,
 }: {
   text: string;
   label: string;
   onChange: (text: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   onDone: () => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
@@ -148,6 +163,7 @@ function CellEditor({
       aria-label={label}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={onKeyDown}
+      onPaste={onPaste}
       onBlur={onDone}
     />
   );

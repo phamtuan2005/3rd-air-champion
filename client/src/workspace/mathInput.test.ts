@@ -13,6 +13,14 @@ describe("the symbol palette", () => {
     expect(cursor).toBe("Speed $\\frac{".length);
   });
 
+  it("keeps new maths apart from a formula it touches, so the two $ never make $$", () => {
+    const { text, cursor } = insertSnippet("Time $t$", 8, 8, find("alpha"));
+    // A Greek letter comes with a space after it, so typing can carry on.
+    expect(text).toBe("Time $t$ $\\alpha $");
+    expect(cursor).toBe("Time $t$ $\\alpha ".length);
+    expect(insertSnippet("$x$", 0, 0, find("alpha")).text).toBe("$\\alpha $ $x$");
+  });
+
   it("does not add $ signs inside maths that is already open", () => {
     expect(insertSnippet("$x + $", 5, 5, find("root")).text).toBe("$x + \\sqrt{}$");
   });

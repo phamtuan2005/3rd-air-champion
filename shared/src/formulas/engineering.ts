@@ -199,7 +199,7 @@ export const ENGINEERING_FORMULAS: FormulaTopic[] = [
         name: "Eigenvalues and eigenvectors",
         latex: tex`A\mathbf{v} = \lambda\mathbf{v} \qquad \det(A - \lambda I) = 0`,
         symbols: tex`$\lambda$ eigenvalue, $\mathbf{v}$ eigenvector, never the zero vector`,
-        note: "These are the natural frequencies of a vibrating structure and the buckling loads of a frame. An eigenvector is only fixed up to a scale factor.",
+        note: tex`For a vibrating structure the eigenvalues are the squared natural angular frequencies $\omega^2$, not the frequencies themselves; for a frame they are the buckling loads. An eigenvector is only fixed up to a scale factor.`,
       },
     ],
   },
@@ -302,7 +302,7 @@ export const ENGINEERING_FORMULAS: FormulaTopic[] = [
         name: "Damped oscillator",
         latex: tex`m\ddot{x} + c\dot{x} + kx = 0 \qquad \omega_0 = \sqrt{\frac{k}{m}} \qquad \zeta = \frac{c}{2\sqrt{km}}`,
         symbols: tex`$\omega_0$ undamped natural frequency (rad s⁻¹), $\zeta$ damping ratio (no units), $c$ damping coefficient (N s m⁻¹)`,
-        note: tex`$\zeta < 1$ underdamped, so it oscillates; $\zeta = 1$ critically damped, back to rest quickest without overshoot; $\zeta > 1$ overdamped and sluggish. A car suspension aims just under $1$.`,
+        note: tex`$\zeta < 1$ underdamped, so it oscillates; $\zeta = 1$ critically damped, back to rest quickest without overshoot; $\zeta > 1$ overdamped and sluggish. A car suspension sits well under $1$, around $0.2$–$0.5$, trading a little bounce for comfort.`,
       },
       {
         name: "Damped natural frequency",
@@ -329,7 +329,7 @@ export const ENGINEERING_FORMULAS: FormulaTopic[] = [
       {
         name: "Resolving a force",
         latex: tex`F_x = F\cos\theta \qquad F_y = F\sin\theta \qquad F = \sqrt{F_x^2 + F_y^2}`,
-        note: tex`$\theta$ is measured from the axis you are resolving onto. Which function goes with which component depends on that, so mark the angle on the diagram.`,
+        note: tex`Here $\theta$ is measured from the $x$-axis. The component along the axis $\theta$ is measured from always gets $\cos$, so mark the angle on the diagram.`,
       },
       {
         name: "Moment of a force",
@@ -553,7 +553,7 @@ export const ENGINEERING_FORMULAS: FormulaTopic[] = [
       {
         name: "Adiabatic process",
         latex: tex`pV^{\gamma} = \text{constant} \qquad \gamma = \frac{c_p}{c_v} \qquad c_p - c_v = R_\text{s}`,
-        note: tex`No heat crosses the boundary, which in practice means it happens fast. $\gamma = 1.40$ for air.`,
+        note: tex`The $pV^{\gamma}$ form needs a reversible adiabatic process of an ideal gas. No heat crosses the boundary, which in practice means it happens fast. $\gamma = 1.40$ for air.`,
       },
       {
         name: "Thermal efficiency",
@@ -591,7 +591,7 @@ export const ENGINEERING_FORMULAS: FormulaTopic[] = [
         name: "Radiation",
         latex: tex`\dot Q = \varepsilon\,\sigma\,A\left(T^{4} - T_\text{surr}^{4}\right)`,
         symbols: tex`$\varepsilon$ emissivity, between $0$ and $1$; $\sigma = 5.670 \times 10^{-8}$ W m⁻² K⁻⁴`,
-        note: "Kelvin, to the fourth power. Negligible at room temperature next to convection, and dominant in a furnace.",
+        note: "Kelvin, to the fourth power. At room temperature it's comparable to natural convection, and in a furnace it dominates.",
       },
       {
         name: "Steady-flow energy equation",
@@ -655,8 +655,9 @@ export const ENGINEERING_FORMULAS: FormulaTopic[] = [
       },
       {
         name: "Inductance",
-        latex: tex`V = -L\,\frac{\mathrm{d}I}{\mathrm{d}t} \qquad E = \tfrac{1}{2}L\,I^{2}`,
-        note: "The minus sign is Lenz's law: the induced voltage opposes the change that caused it.",
+        latex: tex`V_L = L\,\frac{\mathrm{d}I}{\mathrm{d}t} \qquad E = \tfrac{1}{2}L\,I^{2}`,
+        symbols: tex`$V_L$ voltage across the inductor, the one you use in circuit analysis`,
+        note: tex`The minus sign you'll see elsewhere belongs to the induced emf, $\varepsilon = -L\,\mathrm{d}I/\mathrm{d}t$. That's Lenz's law: the induced emf opposes the change that caused it.`,
       },
       {
         name: "RMS values",

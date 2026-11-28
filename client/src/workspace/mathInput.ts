@@ -140,8 +140,13 @@ export function insertSnippet(text: string, start: number, end: number, snippet:
   const hole = raw.indexOf("#");
   const body = hole < 0 ? raw : raw.slice(0, hole) + selected + raw.slice(hole + 1);
   const wrap = !snippet.plain && !maths;
-  const inserted = wrap ? `$${body}$` : body;
-  const offset = wrap ? 1 : 0;
+  // New maths straight after a closing $ (or straight before an opening one)
+  // made "$t$$\alpha$", and $$ is display maths: the whole cell turned into an
+  // error. A space between the two keeps them two formulas.
+  const before = wrap && text[start - 1] === "$" ? " " : "";
+  const after = wrap && text[end] === "$" ? " " : "";
+  const inserted = wrap ? `${before}$${body}$${after}` : body;
+  const offset = wrap ? 1 + before.length : 0;
   const cursor = start + offset + (hole < 0 ? body.length : hole + selected.length);
   return { text: text.slice(0, start) + inserted + text.slice(end), cursor };
 }

@@ -6,6 +6,7 @@ import { useLanguage } from "../i18n";
 import { InkLayer, type InkProps } from "./InkLayer";
 import { InkSurface } from "./InkSurface";
 import { PdfPage, usePdf, type PageSize } from "./PdfPages";
+import { fromSource } from "./table";
 import type { DocumentState, Undoable } from "./useWorkspace";
 
 type DocumentKind = "pdf" | "image" | "text" | "none";
@@ -26,10 +27,13 @@ const CM_PER_POINT = 2.54 / 72;
 interface Props {
   material: Material;
   doc: Undoable<DocumentState>;
-  onAddToBoard: (text: string) => void;
+  // Left out where there are no boards to add to: a focus session works on
+  // the document alone, and offering "Add to board" there would do nothing.
+  onAddToBoard?: (text: string) => void;
+  onMakeTable?: (text: string) => void;
 }
 
-export function DocumentPane({ material, doc, onAddToBoard }: Props) {
+export function DocumentPane({ material, doc, onAddToBoard, onMakeTable }: Props) {
   const { t } = useLanguage();
   const kind = documentKind(material);
   const [editingText, setEditingText] = useState(false);
@@ -40,6 +44,11 @@ export function DocumentPane({ material, doc, onAddToBoard }: Props) {
     (change: (all: Annotation[]) => Annotation[], key?: string | null) => set((d) => ({ ...d, annotations: change(d.annotations) }), key),
     [set],
   );
+
+  // A text document's notes as written, which still have the line breaks and
+  // tabs that drawing them as Markdown takes away; see fromSource.
+  const source = useRef<string | null>(null);
+  const makeTable = onMakeTable && ((selected: string) => onMakeTable((kind === "text" && source.current && fromSource(source.current, selected)) || selected));
 
   if (kind === "none") {
     return (
@@ -60,9 +69,10 @@ export function DocumentPane({ material, doc, onAddToBoard }: Props) {
       pageCount={sizes.length}
       toolbarExtra={kind === "text" && <TextModeSwitch editing={editingText} onChange={setEditingText} />}
       onAddToBoard={onAddToBoard}
+      onMakeTable={makeTable}
     >
       {({ width, zoom, ink, byPage }) => {
-        if (kind === "text") return <TextDocument materialId={material.id} doc={doc} zoom={zoom} editing={editingText} />;
+        if (kind === "text") return <TextDocument materialId={material.id} doc={doc} zoom={zoom} editing={editingText} source={source} />;
         if (kind === "image") return <ImageDocument url={api.fileUrl(material.id)} alt={material.title} width={width} annotations={byPage.get(0) ?? NO_ANNOTATIONS} ink={ink} />;
         if (failed) return <p className="notice notice-error doc-empty">{t.workspace.documentFailed}</p>;
         if (!pdf) return <p className="muted doc-empty">{t.workspace.openingDocument}</p>;
@@ -116,7 +126,19 @@ function TextModeSwitch({ editing, onChange }: { editing: boolean; onChange: (ed
   );
 }
 
-function TextDocument({ materialId, doc, zoom, editing }: { materialId: string; doc: Undoable<DocumentState>; zoom: number; editing: boolean }) {
+function TextDocument({
+  materialId,
+  doc,
+  zoom,
+  editing,
+  source,
+}: {
+  materialId: string;
+  doc: Undoable<DocumentState>;
+  zoom: number;
+  editing: boolean;
+  source: { current: string | null };
+}) {
   const { t } = useLanguage();
   const [original, setOriginal] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -129,6 +151,7 @@ function TextDocument({ materialId, doc, zoom, editing }: { materialId: string; 
   if (failed) return <p className="notice notice-error doc-empty">{t.workspace.documentFailed}</p>;
   if (original === null) return <p className="muted doc-empty">{t.workspace.openingDocument}</p>;
   const text = doc.value.editedText ?? original;
+  source.current = text;
 
   function type(value: string) {
     // A pause of a couple of seconds starts a new undo step, so undo takes back

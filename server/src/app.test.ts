@@ -32,16 +32,32 @@ class FakeGenerator implements Generator {
   calls: { kind: StudyKind; options: unknown }[] = [];
   explained: ExplainRequest[] = [];
   failWith?: Error;
+  /** While set, a generation waits for it, like a real one taking minutes. */
+  holdUntil?: Promise<void>;
   async generate<K extends StudyKind>(kind: K, _source: unknown, options: unknown): Promise<StudyContentByKind[K]> {
     this.calls.push({ kind, options });
+    await this.holdUntil;
     if (this.failWith) throw this.failWith;
     return quiz as StudyContentByKind[K];
   }
   async explain(request: ExplainRequest): Promise<FormulaExplanation> {
     this.explained.push(request);
+    await this.holdUntil;
     if (this.failWith) throw this.failWith;
     return explanation;
   }
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Holds the generator until release() is called, and waits until it is first asked. */
+function holdGenerator(generator: FakeGenerator) {
+  let release!: () => void;
+  generator.holdUntil = new Promise((resolve) => (release = resolve));
+  const asked = async (count: () => number) => {
+    for (let i = 0; i < 200 && count() === 0; i++) await pause(5);
+  };
+  return { release, asked };
 }
 
 let dataDir: string;
@@ -121,6 +137,48 @@ describe("adding material", () => {
     expect((await request(app).post("/api/materials").send({ subject: "biology", topic: "cells" })).status).toBe(400);
     expect((await request(app).post("/api/materials").send({ subject: "maths" })).status).toBe(400);
   });
+
+  // Express 5 leaves the body undefined when nothing at all is sent, which
+  // used to crash the route with a server error.
+  it("says what to add when a request sends nothing at all", async () => {
+    const res = await request(app).post("/api/materials");
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/Add a file/);
+  });
+
+  it("cuts a title taken from a very long file name like a typed one", async () => {
+    const res = await request(app).post("/api/materials").field("subject", "physics").attach("file", PDF, `${"a".repeat(240)}.pdf`);
+    expect(res.status).toBe(201);
+    expect(res.body.material.title).toHaveLength(200);
+  });
+
+  // ∫ is 3 bytes of UTF-8, so these notes are well inside the character limit
+  // but past the 1 MB the JSON parser used to stop at.
+  it("takes pasted notes full of symbols up to the character limit", async () => {
+    const res = await request(app).post("/api/materials").send({ subject: "maths", text: `Integrals\n${"∫".repeat(390_000)}` });
+    expect(res.status).toBe(201);
+  });
+
+  it("says pasted notes are too long, not that a workspace is too big", async () => {
+    const res = await request(app)
+      .post("/api/materials")
+      .set("x-tilearn-language", "de")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ subject: "maths", text: "∫".repeat(700_000) }));
+    expect(res.status).toBe(413);
+    expect(res.body.error).toMatch(/zu viel Text/);
+  });
+
+  it("answers a broken request with what to do, not a server error", async () => {
+    const broken = await request(app).post("/api/materials").set("Content-Type", "application/json").send('{"subject": "maths",');
+    expect(broken.status).toBe(400);
+    expect(broken.body.error).toMatch(/Reload the page/);
+
+    const twoFiles = await request(app).post("/api/materials").field("subject", "maths").attach("file", PDF, "a.pdf").attach("file", PDF, "b.pdf");
+    expect(twoFiles.status).toBe(400);
+    expect(twoFiles.body.error).toMatch(/one file at a time/);
+    expect(await store.list()).toHaveLength(0);
+  });
 });
 
 describe("study material", () => {
@@ -161,6 +219,27 @@ describe("study material", () => {
     expect(res.status).toBe(422);
     expect(res.body.error).toMatch(/Split it into chapters/);
     expect((await store.get(id))?.study.exam).toBeUndefined();
+  });
+
+  // A double click, a second tab or a reload while it is being written used
+  // to pay for the same quiz twice.
+  it("pays once when the same thing is asked for again while it is being written", async () => {
+    const id = await addTopic();
+    const { release, asked } = holdGenerator(generator);
+    const first = request(app).post(`/api/materials/${id}/study/quiz`).send({}).then((r) => r);
+    await asked(() => generator.calls.length);
+
+    const meanwhile = await request(app).get(`/api/materials/${id}/study/quiz`);
+    expect(meanwhile.body).toEqual({ item: null, making: true });
+
+    const second = request(app).post(`/api/materials/${id}/study/quiz`).send({}).then((r) => r);
+    await pause(100);
+    release();
+    const [a, b] = await Promise.all([first, second]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(b.body.item.generatedAt).toBe(a.body.item.generatedAt);
+    expect(generator.calls).toHaveLength(1);
+    expect((await request(app).get(`/api/materials/${id}/study/quiz`)).body.making).toBe(false);
   });
 
   it("asks for material in the language the student has TiLearn in", async () => {
@@ -265,6 +344,18 @@ describe("explaining a formula", () => {
     expect(generator.explained).toHaveLength(1);
   });
 
+  it("pays once when two students tap the same formula at the same moment", async () => {
+    const { release, asked } = holdGenerator(generator);
+    const first = request(app).post(url).then((r) => r);
+    await asked(() => generator.explained.length);
+    const second = request(app).post(url).then((r) => r);
+    await pause(100);
+    release();
+    const [a, b] = await Promise.all([first, second]);
+    expect(b.body.item).toEqual(a.body.item);
+    expect(generator.explained).toHaveLength(1);
+  });
+
   it("sends Claude the formula off the sheet, in the language the student is in", async () => {
     await request(app).post(url).set("x-tilearn-language", "de");
     expect(generator.explained[0]).toMatchObject({ subject: "physics", language: "de" });
@@ -336,6 +427,37 @@ describe("a student's workspace", () => {
     return res.body.material.id as string;
   }
 
+  it("saves a focus session's attempt as a new copy, leaving the original and its marks alone", async () => {
+    const id = await addPdf();
+    await request(app).put(`/api/materials/${id}/workspace`).send(workspace);
+    const attempt = { version: 1, annotations: [{ id: "a1", kind: "pen", page: 0, colour: "blue", width: 0.004, points: [0.3, 0.3, 0.4, 0.4] }], editedText: null, boards: [] };
+
+    const res = await request(app).post(`/api/materials/${id}/attempts`).send({ title: "forces – focus attempt", workspace: attempt });
+    expect(res.status).toBe(201);
+    const copy = res.body.material;
+    expect(copy).toMatchObject({ subject: null, title: "forces – focus attempt", source: { kind: "file", fileName: "forces.pdf" }, study: {} });
+    expect(copy.id).not.toBe(id);
+    // The same upload, byte for byte, with only the session's marks on it.
+    expect((await request(app).get(`/api/materials/${copy.id}/file`)).body).toEqual((await request(app).get(`/api/materials/${id}/file`)).body);
+    expect((await request(app).get(`/api/materials/${copy.id}/workspace`)).body.workspace.annotations.map((a: { id: string }) => a.id)).toEqual(["a1"]);
+    // The original keeps the marks it had, untouched.
+    expect((await request(app).get(`/api/materials/${id}/workspace`)).body.workspace.annotations.map((a: { id: string }) => a.id)).toEqual(["s1", "n1"]);
+  });
+
+  it("copies pasted notes as they were pasted, and refuses a topic, which has no document", async () => {
+    const notes = (await request(app).post("/api/materials").send({ text: "Newton's second law\nF = ma" })).body.material;
+    const empty = { version: 1, annotations: [], editedText: "Newton's second law\nF = ma, answered", boards: [] };
+    const copy = (await request(app).post(`/api/materials/${notes.id}/attempts`).send({ title: "", workspace: empty })).body.material;
+    expect(copy.title).toBe(notes.title);
+    expect((await request(app).get(`/api/materials/${copy.id}/text`)).body.text).toBe("Newton's second law\nF = ma");
+
+    const topic = (await request(app).post("/api/materials").send({ subject: "physics", topic: "Momentum" })).body.material;
+    const refused = await request(app).post(`/api/materials/${topic.id}/attempts`).set("x-tilearn-language", "de").send({ workspace: empty });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatch(/kein Dokument/);
+    expect((await request(app).post(`/api/materials/${notes.id}/attempts`).send({ workspace: { nope: true } })).status).toBe(400);
+  });
+
   it("starts empty, then keeps what was saved", async () => {
     const id = await addPdf();
     expect((await request(app).get(`/api/materials/${id}/workspace`)).body.workspace).toBeNull();
@@ -355,6 +477,56 @@ describe("a student's workspace", () => {
     const listed = (await request(app).get("/api/materials")).body.materials[0];
     expect(listed.workspace).toMatchObject({ marks: 1, notes: 1, boards: { mindmap: 1, flow: 0, cards: 1 }, edited: false });
     expect(listed.workspace.updatedAt).toBeTruthy();
+  });
+
+  // A colour from the wheel or the hex box is stored as the student chose it,
+  // but only as #rrggbb: the field must not become a way to save any text.
+  it("keeps a student's own colour, and refuses anything that is not one", async () => {
+    const id = await addPdf();
+    const own = { ...workspace.annotations[0], colour: "#e8448f" };
+    const node = { ...workspace.boards[0].nodes![0], colour: "#00897b" };
+    const boards = [{ ...workspace.boards[0], nodes: [node, workspace.boards[0].nodes![1]] }, workspace.boards[1]];
+
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [own], boards });
+    expect(saved.status).toBe(200);
+    const read = (await request(app).get(`/api/materials/${id}/workspace`)).body.workspace;
+    expect(read.annotations[0].colour).toBe("#e8448f");
+    expect(read.boards[0].nodes[0].colour).toBe("#00897b");
+
+    for (const colour of ["#E8448F", "#f80", "e8448f", "url(evil)", "magenta"]) {
+      const res = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [{ ...own, colour }] });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  // Saved as the functions typed, so it can be opened and changed later.
+  it("keeps a graph as the functions the student typed", async () => {
+    const id = await addPdf();
+    const graph = {
+      id: "g1", kind: "graph", page: 0, colour: "ink", x: 0.1, y: 0.2, width: 0.5, height: 0.35,
+      functions: [{ expression: "y = x^2 - 3x + 1", colour: "blue" }, { expression: "sin x", colour: "#e8448f" }],
+      xMin: -5, xMax: 5, yMin: null, yMax: null, grid: true,
+    };
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [graph] });
+    expect(saved.status).toBe(200);
+    expect((await request(app).get(`/api/materials/${id}/workspace`)).body.workspace.annotations).toEqual([graph]);
+
+    const tooMany = { ...graph, functions: Array(5).fill(graph.functions[0]) };
+    expect((await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [tooMany] })).status).toBe(400);
+  });
+
+  // The graph draws Auto unless both ends are numbers, while its settings
+  // would show a blank box for the missing one.
+  it("treats a graph with only one end of its y range as Auto", async () => {
+    const id = await addPdf();
+    const graph = {
+      id: "g1", kind: "graph", page: 0, colour: "ink", x: 0.1, y: 0.2, width: 0.5, height: 0.35,
+      functions: [{ expression: "y = x", colour: "blue" }], xMin: -5, xMax: 5, yMin: -2, yMax: null, grid: true,
+    };
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [graph, { ...graph, id: "g2", yMax: 4 }] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.workspace.annotations[0]).toMatchObject({ yMin: null, yMax: null });
+    expect(saved.body.workspace.annotations[1]).toMatchObject({ yMin: -2, yMax: 4 });
   });
 
   it("keeps tables and paper in shape: rows the same length, no ink on a page that is gone", async () => {
@@ -387,10 +559,20 @@ describe("a student's workspace", () => {
     const saved = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [text] });
     expect(saved.status).toBe(200);
     expect(saved.body.workspace.annotations).toEqual([text]);
-    expect((await request(app).get("/api/materials")).body.materials[0].workspace).toMatchObject({ texts: 1, marks: 0, notes: 0 });
+    expect((await request(app).get("/api/materials")).body.materials[0].workspace).toMatchObject({ texts: 1, marks: 0, notes: 0, tables: 0, graphs: 0 });
     // A size outside what the app offers is not stored.
     const tiny = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [{ ...text, size: 0 }] });
     expect(tiny.status).toBe(400);
+  });
+
+  it("keeps a table drawn on a page, evening out a row a broken save left short", async () => {
+    const id = await addPdf();
+    const table = { id: "tb1", kind: "table", page: 0, colour: "ink", x: 0.1, y: 0.3, width: 0.5, size: 0.022, rows: [["$v$", "$t$"], ["3"]] };
+    const saved = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [table] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.workspace.annotations[0].rows).toEqual([["$v$", "$t$"], ["3", ""]]);
+    const noRows = await request(app).put(`/api/materials/${id}/workspace`).send({ ...workspace, annotations: [{ ...table, rows: [] }] });
+    expect(noRows.status).toBe(400);
   });
 
   it("drops an arrow whose box is gone rather than drawing it to nowhere", async () => {
@@ -539,5 +721,24 @@ describe("folders for the student's own notes", () => {
     expect(kept).not.toHaveProperty("folderId");
     expect((await store.get(elsewhere.id))?.folderId).toBe(elsewhere.folderId);
     expect((await request(app).delete(`/api/folders/${folderId}`)).status).toBe(404);
+  });
+
+  // Each of these reads a file, changes it and writes it back. Run at once,
+  // both used to read the old file and the second write lost the first change.
+  it("keeps both changes when a document is filed while its workspace saves", async () => {
+    const folderId = await addFolder("Revision");
+    const notes = await addNotes();
+    await Promise.all([
+      store.moveToFolder(notes.id, folderId),
+      store.saveWorkspace(notes.id, { version: 1, annotations: [], editedText: "changed", boards: [] }),
+    ]);
+    const after = await store.get(notes.id);
+    expect(after?.folderId).toBe(folderId);
+    expect(after?.workspace?.edited).toBe(true);
+  });
+
+  it("keeps both folders when two are made at once", async () => {
+    await Promise.all([store.createFolder("Maths"), store.createFolder("Physics")]);
+    expect((await store.listFolders()).map((f) => f.name).sort()).toEqual(["Maths", "Physics"]);
   });
 });

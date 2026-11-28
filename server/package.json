@@ -7,7 +7,8 @@
     "start": "tsx --env-file-if-exists=.env src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "seed:demo": "tsx scripts/seed-demo.ts"
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "explain:all": "tsx --env-file-if-exists=.env scripts/explain-all.ts"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

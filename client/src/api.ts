@@ -92,6 +92,9 @@ export const api = {
   // Null until the student first marks something up or makes a board.
   workspace: (id: string) => call<{ workspace: SavedWorkspace | null }>(`/materials/${id}/workspace`).then((r) => r.workspace),
 
+  /** A focus session's attempt, saved as a new copy of the upload so the original stays as it was. */
+  saveAttempt: (id: string, title: string, workspace: Workspace) =>
+    call<{ material: Material }>(`/materials/${id}/attempts`, json({ title, workspace })).then((r) => r.material),
   saveWorkspace: (id: string, workspace: Workspace) =>
     call<{ workspace: SavedWorkspace }>(`/materials/${id}/workspace`, { ...json(workspace), method: "PUT" }).then((r) => r.workspace),
 

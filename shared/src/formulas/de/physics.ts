@@ -17,7 +17,7 @@ export const PHYSICS_DE: SheetTranslation = {
         name: "Gleichmäßig beschleunigte Bewegung",
         latex: tex`v = v_0 + at \qquad s = v_0 t + \tfrac{1}{2}at^2 \qquad v^2 = v_0^2 + 2as \qquad s = \tfrac{1}{2}(v_0 + v)\,t`,
         symbols: tex`$v_0$ Anfangsgeschwindigkeit, $v$ Endgeschwindigkeit (m/s), $a$ Beschleunigung (m/s²), $s$ Weg (m), $t$ Zeit (s)`,
-        note: "Nur bei konstanter Beschleunigung. Lege eine positive Richtung fest und bleib dabei: Beim Wurf nach oben ist a = −g.",
+        note: "Nur bei konstanter Beschleunigung. Leg eine positive Richtung fest und bleib dabei: Beim Wurf nach oben ist a = −g.",
       },
       "Projectile components": {
         name: "Schiefer Wurf in Komponenten",
@@ -48,8 +48,8 @@ export const PHYSICS_DE: SheetTranslation = {
       Friction: {
         name: "Reibungskraft",
         latex: tex`F_\text{R} \le \mu\,F_\text{N}`,
-        symbols: tex`$\mu$ Reibungszahl, $F_\text{N}$ Normalkraft`,
-        note: "Gleichheit gilt, sobald der Körper gleitet.",
+        symbols: tex`$\mu = \mu_\text{H}$ Haftreibungszahl, $F_\text{N}$ Normalkraft`,
+        note: tex`Gleichheit gilt genau an der Grenze zum Rutschen. Sobald der Körper gleitet, ist $F_\text{R} = \mu_\text{G}\,F_\text{N}$ mit $\mu_\text{G} < \mu_\text{H}$.`,
       },
       "Hooke's law": {
         name: "Hookesches Gesetz",
@@ -102,11 +102,19 @@ export const PHYSICS_DE: SheetTranslation = {
         note: "Keine zusätzliche Kraft: Sie ist die Resultierende der wirklichen Kräfte (Seilkraft, Gravitation, Reibung), die zum Mittelpunkt zeigt.",
       },
       "Newton's law of gravitation": { name: "Gravitationsgesetz", symbols: tex`$r$ Abstand der Massenmittelpunkte` },
-      "Gravitational field strength": { name: "Gravitationsfeldstärke" },
-      "Gravitational potential energy (far from Earth)": { name: "Potentielle Energie im Gravitationsfeld" },
-      "Orbital speed": { name: "Bahngeschwindigkeit" },
-      "Escape velocity": { name: "Fluchtgeschwindigkeit" },
-      "Kepler's third law": { name: "Drittes Keplersches Gesetz" },
+      "Gravitational field strength": {
+        name: "Gravitationsfeldstärke",
+        symbols: tex`$M$ Masse des Zentralkörpers (Planet, Stern), $r$ Abstand von seinem Mittelpunkt`,
+      },
+      "Gravitational potential energy (far from Earth)": {
+        name: "Potentielle Energie im Gravitationsfeld",
+        latex: tex`E_\text{pot} = -\frac{GMm}{r}`,
+        symbols: tex`$M$ Masse des Zentralkörpers, $m$ Masse des Körpers, $r$ Abstand vom Mittelpunkt`,
+        note: tex`Gilt überall außerhalb des Zentralkörpers, nicht nur weit weg. Im Unendlichen ist sie null, also ist sie immer negativ.`,
+      },
+      "Orbital speed": { name: "Bahngeschwindigkeit", symbols: tex`$M$ Masse des Zentralkörpers, $r$ Bahnradius` },
+      "Escape velocity": { name: "Fluchtgeschwindigkeit", symbols: tex`$M$ Masse des Zentralkörpers, $r$ Abstand von seinem Mittelpunkt` },
+      "Kepler's third law": { name: "Drittes Keplersches Gesetz", symbols: tex`$M$ Masse des Zentralkörpers, $r$ Bahnradius` },
     },
   },
   "oscillations-waves": {
@@ -158,7 +166,12 @@ export const PHYSICS_DE: SheetTranslation = {
     name: "Wärmelehre",
     description: "Erwärmen, Aggregatzustände, ideale Gase, Hauptsätze der Thermodynamik und Wärmestrahlung.",
     formulas: {
-      "Kelvin and Celsius": { name: "Kelvin und Grad Celsius", note: "In den Gasgesetzen immer Kelvin verwenden." },
+      "Kelvin and Celsius": {
+        name: "Kelvin und Grad Celsius",
+        latex: tex`T/\text{K} = \vartheta/{}^\circ\text{C} + 273.15`,
+        symbols: tex`$\vartheta$ Celsius-Temperatur, $T$ absolute Temperatur`,
+        note: "In den Gasgesetzen immer Kelvin verwenden.",
+      },
       "Specific heat capacity": {
         name: "Spezifische Wärmekapazität",
         symbols: tex`$c$ spezifische Wärmekapazität (J/(kg·K)); Wasser: $4180$`,
@@ -181,7 +194,10 @@ export const PHYSICS_DE: SheetTranslation = {
       },
       "Work done by a gas at constant pressure": { name: "Volumenarbeit bei konstantem Druck" },
       "Maximum (Carnot) efficiency": { name: "Maximaler Wirkungsgrad (Carnot)" },
-      "Stefan–Boltzmann law": { name: "Stefan-Boltzmann-Gesetz" },
+      "Stefan–Boltzmann law": {
+        name: "Stefan-Boltzmann-Gesetz",
+        note: tex`Für einen schwarzen Körper. Eine echte Oberfläche strahlt nur das $\varepsilon$-Fache ab, $P = \varepsilon\sigma A T^4$, mit dem Emissionsgrad $0 \le \varepsilon \le 1$. $T$ in Kelvin.`,
+      },
       "Wien's displacement law": { name: "Wiensches Verschiebungsgesetz" },
     },
   },
@@ -227,7 +243,8 @@ export const PHYSICS_DE: SheetTranslation = {
       "Coulomb's law": { name: "Coulombsches Gesetz" },
       "Electric field strength": {
         name: "Elektrische Feldstärke",
-        latex: tex`E = \frac{F}{Q} \qquad E = \frac{Q}{4\pi\varepsilon_0 r^2}\ \text{(Punktladung)}`,
+        latex: tex`E = \frac{F}{q} \qquad E = \frac{Q}{4\pi\varepsilon_0 r^2}\ \text{(Punktladung)}`,
+        symbols: tex`$q$ kleine Probeladung, auf die die Kraft wirkt, $Q$ felderzeugende Ladung`,
       },
       "Uniform field between plates": { name: "Homogenes Feld im Plattenkondensator", latex: tex`E = \frac{U}{d}` },
       "Electric potential of a point charge": {
@@ -254,12 +271,15 @@ export const PHYSICS_DE: SheetTranslation = {
         latex: tex`Q = Q_0\,e^{-t/RC}\ \text{(Entladen)} \qquad U = U_0\left(1 - e^{-t/RC}\right)\ \text{(Laden)}`,
         symbols: tex`$\tau = RC$ Zeitkonstante`,
       },
-      "Force on a current in a magnetic field": { name: "Kraft auf einen stromdurchflossenen Leiter" },
-      "Force on a moving charge": { name: "Lorentzkraft" },
+      "Force on a current in a magnetic field": {
+        name: "Kraft auf einen stromdurchflossenen Leiter",
+        symbols: tex`$l$ Länge des Leiters im Feld, $\theta$ Winkel zwischen Leiter und $B$`,
+      },
+      "Force on a moving charge": { name: "Lorentzkraft", symbols: tex`$\theta$ Winkel zwischen $v$ und $B$` },
       "Radius of a charged particle's path": { name: "Bahnradius eines geladenen Teilchens" },
       "Field of a long straight wire": { name: "Magnetfeld eines langen geraden Leiters" },
       "Field inside a solenoid": { name: "Magnetfeld in einer langen Spule" },
-      "Magnetic flux": { name: "Magnetischer Fluss" },
+      "Magnetic flux": { name: "Magnetischer Fluss", symbols: tex`$\theta$ Winkel zwischen $B$ und der Flächennormalen, nicht der Fläche selbst` },
       "Faraday's and Lenz's law": {
         name: "Induktionsgesetz und Lenzsche Regel",
         latex: tex`U_\text{ind} = -N\,\frac{\Delta\Phi}{\Delta t}`,
@@ -333,7 +353,7 @@ export const PHYSICS_DE: SheetTranslation = {
       "Mass defect": { name: "Massendefekt", latex: tex`\Delta m = Z m_\text{p} + (A - Z)\,m_\text{n} - m_\text{Kern}` },
       "Mass–energy equivalence": {
         name: "Äquivalenz von Masse und Energie",
-        symbols: tex`$1\ \text{u} \equiv 931{,}5\ \text{MeV}/c^2$`,
+        symbols: tex`$1\ \text{u} \approx 931{,}5\ \text{MeV}/c^2$`,
       },
     },
   },

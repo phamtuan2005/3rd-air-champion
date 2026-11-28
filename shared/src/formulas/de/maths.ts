@@ -77,7 +77,7 @@ export const MATHS_DE: SheetTranslation = {
       "Double angles": { name: "Doppelter Winkel" },
       "General sine function": {
         name: "Allgemeine Sinusfunktion",
-        symbols: tex`Amplitude $|a|$, Periode $\frac{2\pi}{b}$, Verschiebung $c$ in $x$-Richtung, Mittellinie $y = d$`,
+        symbols: tex`Amplitude $|a|$, Periode $\frac{2\pi}{|b|}$, Verschiebung $c$ in $x$-Richtung, Mittellinie $y = d$`,
       },
     },
   },
@@ -107,11 +107,14 @@ export const MATHS_DE: SheetTranslation = {
       "Quotient rule": { name: "Quotientenregel" },
       "Chain rule": { name: "Kettenregel" },
       "Tangent at x = a": { name: "Tangente an der Stelle x = a" },
-      "Normal at x = a": { name: "Normale an der Stelle x = a" },
+      "Normal at x = a": {
+        name: "Normale an der Stelle x = a",
+        note: tex`Nur für $f'(a) \neq 0$. Ist die Tangente waagrecht, ist die Normale die senkrechte Gerade $x = a$.`,
+      },
       "Turning points": {
         name: "Extrempunkte",
         latex: tex`f'(x_0) = 0 \qquad f''(x_0) > 0 \Rightarrow \text{Tiefpunkt} \qquad f''(x_0) < 0 \Rightarrow \text{Hochpunkt}`,
-        note: tex`Ist $f''(x_0) = 0$, sagt dieser Test nichts: Prüfe dann den Vorzeichenwechsel von $f'$.`,
+        note: tex`Ist $f''(x_0) = 0$, sagt dieser Test nichts: Prüf dann den Vorzeichenwechsel von $f'$.`,
       },
       "Point of inflection": {
         name: "Wendepunkt",
@@ -131,7 +134,7 @@ export const MATHS_DE: SheetTranslation = {
         name: "Hauptsatz der Differential- und Integralrechnung",
         latex: tex`\int_a^b f(x)\,dx = F(b) - F(a) \qquad \text{mit } F' = f`,
       },
-      "Linear substitution": { name: "Lineare Substitution" },
+      "Linear substitution": { name: "Lineare Substitution", symbols: tex`$F$ eine Stammfunktion von $f$, $a \neq 0$` },
       "Integration by parts": { name: "Partielle Integration" },
       "Integration by substitution": {
         name: "Integration durch Substitution",

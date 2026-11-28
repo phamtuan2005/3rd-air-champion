@@ -59,7 +59,7 @@ export const MATHS_PRACTICE_DE: PracticeTranslation = {
       solution: steps(
         tex`Hier ist $a = 1$, $b = k$ und $c = 9$, die Diskriminante also $\Delta = k^2 - 4\cdot 1\cdot 9 = k^2 - 36$.`,
         tex`Genau eine Lösung heißt $\Delta = 0$, also $k^2 = 36$.`,
-        tex`Beide Wurzeln zählen: $k = 6$ und $k = -6$.`,
+        tex`Beide Lösungen zählen: $k = 6$ und $k = -6$.`,
         tex`Probe für $k = 6$: $x^2 + 6x + 9 = (x + 3)^2$, und das ist nur bei $x = -3$ null.`,
       ),
     },
@@ -130,7 +130,7 @@ export const MATHS_PRACTICE_DE: PracticeTranslation = {
         tex`Einsetzen, was du weißt: $N_0e^{12k} = 0{,}4\,N_0$, dann durch $N_0$ teilen: $e^{12k} = 0{,}4$.`,
         tex`Natürlichen Logarithmus nehmen: $12k = \ln 0{,}4 = -0{,}9163$.`,
         tex`Also $k = \dfrac{-0{,}9163}{12} = -0{,}0764$ pro Stunde. Negativ, wie es beim Zerfall sein muss.`,
-        tex`Halbwertszeit: $T_{1/2} = \dfrac{\ln 2}{|k|} = \dfrac{0{,}6931}{0{,}0764} = 9{,}08$ Stunden.`,
+        tex`Halbwertszeit: $T_{1/2} = \dfrac{\ln 2}{|k|}$, und mit dem ungerundeten $|k| = \dfrac{\ln 2{,}5}{12}$ ist das $T_{1/2} = \dfrac{12\ln 2}{\ln 2{,}5} = \dfrac{8{,}318}{0{,}9163} = 9{,}08$ Stunden.`,
         tex`Plausibel? In 12 Stunden vergeht etwas mehr als eine Halbwertszeit, und $0{,}4$ ist etwas weniger als die Hälfte.`,
       ),
     },
@@ -168,7 +168,7 @@ export const MATHS_PRACTICE_DE: PracticeTranslation = {
         tex`Gegenkathete durch Hypotenuse ist der Sinus: $\sin\alpha = \dfrac{7}{12} = 0{,}5833$.`,
         tex`Mit dem Arkussinus auflösen: $\alpha = \sin^{-1}(0{,}5833)$.`,
         tex`Also $\alpha = 35{,}7^\circ$.`,
-        tex`Plausibel? Die Gegenkathete ist etwas kleiner als die halbe Hypotenuse, und genau die Hälfte gäbe $30^\circ$.`,
+        tex`Plausibel? Die Gegenkathete ist etwas länger als die halbe Hypotenuse, und genau die Hälfte gäbe $30^\circ$ – etwas mehr als $30^\circ$ passt also.`,
       ),
     },
     "trigonometry-2": {
@@ -261,7 +261,7 @@ export const MATHS_PRACTICE_DE: PracticeTranslation = {
         tex`Als Summe schreiben: $0{,}4 + 0{,}04 + 0{,}004 + \ldots$`,
         tex`Das ist geometrisch mit $a_1 = 0{,}4$ und $r = 0{,}1$.`,
         tex`Wegen $|r| < 1$ konvergiert sie: $S_\infty = \dfrac{a_1}{1 - r} = \dfrac{0{,}4}{0{,}9}$.`,
-        tex`Kürzen: $\dfrac{0{,}4}{0{,}9} = \dfrac{4}{9}$.`,
+        tex`Mit 10 erweitern: $\dfrac{0{,}4}{0{,}9} = \dfrac{4}{9}$.`,
         tex`Probe durch Dividieren: $4 : 9 = 0{,}4444\ldots$`,
       ),
     },
@@ -402,7 +402,7 @@ export const MATHS_PRACTICE_DE: PracticeTranslation = {
     },
     "integration-3": {
       problem: tex`Berechne $\displaystyle\int_0^1 2x\left(x^2 + 1\right)^3 dx$ mit Substitution.`,
-      hint: tex`Setz $u = x^2 + 1$ und schau, dass $2x$ genau $\dfrac{du}{dx}$ ist. Die Grenzen mitändern.`,
+      hint: tex`Setz $u = x^2 + 1$ – dann ist $2x$ genau $\dfrac{du}{dx}$. Die Grenzen mitändern.`,
       answer: tex`$\dfrac{15}{4} = 3{,}75$`,
       solution: steps(
         tex`Substituiere $u = x^2 + 1$, dann ist $\dfrac{du}{dx} = 2x$ und $du = 2x\,dx$.`,
@@ -504,7 +504,7 @@ export const MATHS_PRACTICE_DE: PracticeTranslation = {
         tex`Kreuzprodukt für den Normalenvektor: $\vec n = \overrightarrow{AB}\times\overrightarrow{AC} = \begin{pmatrix} 2\cdot 3 - 0\cdot 0 \\ 0\cdot(-1) - (-1)\cdot 3 \\ (-1)\cdot 0 - 2\cdot(-1) \end{pmatrix} = \begin{pmatrix} 6 \\ 3 \\ 2 \end{pmatrix}$.`,
         tex`Die rechte Seite ist $d = \vec n\cdot\vec a = 6\cdot 1 + 3\cdot 0 + 2\cdot 0 = 6$, die Ebene also $6x_1 + 3x_2 + 2x_3 = 6$.`,
         tex`Probe mit $C(0 \mid 0 \mid 3)$: $2\cdot 3 = 6$ – passt.`,
-        tex`Abstand des Ursprungs: $|\vec n| = \sqrt{36 + 9 + 4} = \sqrt{49} = 7$, und $d = \dfrac{|0 + 0 + 0 - 6|}{7} = \dfrac{6}{7}$.`,
+        tex`Abstand des Ursprungs: $|\vec n| = \sqrt{36 + 9 + 4} = \sqrt{49} = 7$, der Abstand ist also $\dfrac{|0 + 0 + 0 - 6|}{7} = \dfrac{6}{7}$.`,
       ),
     },
     "vectors-6": {
@@ -569,7 +569,7 @@ export const MATHS_PRACTICE_DE: PracticeTranslation = {
     },
     "probability-5": {
       problem: tex`Eine Maschine produziert 5 % Ausschuss. Bestimme die Wahrscheinlichkeit, dass in einer Kiste mit 40 Teilen mindestens eines defekt ist, und dann die kleinste Kistengröße $n$, bei der diese Wahrscheinlichkeit über $0{,}9$ liegt.`,
-      hint: "„Mindestens eines“ geht viel leichter als 1 minus der Wahrscheinlichkeit für keines. Im zweiten Teil steht n oben im Exponenten.",
+      hint: "„Mindestens eines“ rechnest du viel leichter über 1 minus die Wahrscheinlichkeit für keines aus. Im zweiten Teil steht n oben im Exponenten.",
       answer: tex`$P = 0{,}871$ bei 40, und $n = 45$`,
       solution: steps(
         tex`„Mindestens eines“ ist das Gegenereignis zu „keines“: $P(X \ge 1) = 1 - P(X = 0)$.`,

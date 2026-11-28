@@ -55,6 +55,16 @@ describe("tidyExam", () => {
     expect(tidy.questions).toHaveLength(1);
     expect(tidy.questions[0].marks).toBe(3);
   });
+
+  it("times the exam for as long as the student asked, and keeps any other stated time sane", () => {
+    const exam = (duration_minutes: number): Exam => ({ title: "", duration_minutes, instructions: "", questions: [examQuestion(2, [2])] });
+    expect(tidyExam(exam(45), 90).duration_minutes).toBe(90);
+    expect(tidyExam(exam(0)).duration_minutes).toBe(60);
+    expect(tidyExam(exam(Number.NaN)).duration_minutes).toBe(60);
+    expect(tidyExam(exam(6000)).duration_minutes).toBe(240);
+    expect(tidyExam(exam(2)).duration_minutes).toBe(10);
+    expect(tidyExam(exam(44.6)).duration_minutes).toBe(45);
+  });
 });
 
 describe("scoring", () => {

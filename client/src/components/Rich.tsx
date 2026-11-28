@@ -1,5 +1,5 @@
 import "katex/contrib/mhchem";
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -18,17 +18,21 @@ import { normaliseDisplayMath, splitSideBySide } from "../markdown";
 // on different elements and never fired the double-click that opens the box.
 const INLINE = { p: ({ children }: { children?: React.ReactNode }) => <span>{children}</span> };
 
-export function Rich({ children, inline = false }: { children: string; inline?: boolean }) {
+const REMARK_PLUGINS = [remarkMath];
+const REHYPE_PLUGINS = [rehypeKatex];
+
+// Memoised on its text: notes and text boxes on a workspace page sit inside
+// the ink layer, which re-renders on every pointer move while the student
+// draws, and running Markdown and KaTeX again for every box each time made
+// the pen lag behind. Only the text (a string) and `inline` decide what it
+// draws, so equal props are the same picture.
+export const Rich = memo(function Rich({ children, inline = false }: { children: string; inline?: boolean }) {
   return (
-    <ReactMarkdown
-      remarkPlugins={[remarkMath]}
-      rehypePlugins={[rehypeKatex]}
-      components={inline ? INLINE : undefined}
-    >
+    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS} components={inline ? INLINE : undefined}>
       {normaliseDisplayMath(children)}
     </ReactMarkdown>
   );
-}
+});
 
 // KaTeX's own size for display maths, from katex.css.
 const KATEX_EM = 1.21;

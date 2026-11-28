@@ -18,7 +18,7 @@
   --radius: 12px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.04);
   color-scheme: light;
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.55;
   color: var(--text);
   background: var(--bg);
@@ -170,16 +170,16 @@ h1, h2, h3, h4, .formula-name, .topic-table td, .material-title, .option, .quest
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 5px solid var(--accent);
+  border-top: 3px solid var(--accent);
   box-shadow: var(--shadow);
   text-decoration: none;
   color: var(--text);
-  transition: transform 0.12s ease;
+  transition: border-color 0.12s ease;
 }
-.subject-card:hover { transform: translateY(-2px); }
+.subject-card:hover { border-color: var(--accent); }
 .subject-card .title-icon { width: 42px; height: 42px; }
 .subject-text { display: flex; flex-direction: column; gap: 2px; }
-.subject-name { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+.subject-name { font-size: 1.3rem; font-weight: 700; }
 .subject-tagline { color: var(--muted); }
 /* A size below the tagline, so the two muted lines read as a heading and a
    sentence rather than as one block of grey. The facts row keeps its
@@ -187,7 +187,11 @@ h1, h2, h3, h4, .formula-name, .topic-table td, .material-title, .option, .quest
 .subject-description { font-size: 0.9rem; line-height: 1.5; color: var(--muted); }
 .subject-facts { display: flex; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--muted); }
 .subject-go { color: var(--accent); font-weight: 600; }
-.subject-heading { color: var(--accent); }
+/* Page titles stay in the text colour. They used to take the subject colour,
+   along with every link and tag on the page, and with everything highlighted
+   nothing stood out. The colour now marks the icon, where you are, and the
+   one main button. */
+.subject-heading { color: var(--text); }
 
 /* The subject's icon, drawn in its colour. Icons are kept to subject tiles,
    page titles and the study tabs, so they stay signposts rather than clutter. */
@@ -195,7 +199,7 @@ h1, h2, h3, h4, .formula-name, .topic-table td, .material-title, .option, .quest
 .title-row h1 { margin: 0; }
 .title-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid var(--accent); color: var(--accent); }
 
-.card.continue { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 20px 22px; border-left: 4px solid var(--accent); }
+.card.continue { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 20px 22px; }
 .continue .title-icon { grid-row: span 2; }
 .continue-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .continue-title { font-size: 1.25rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
@@ -246,13 +250,20 @@ h1, h2, h3, h4, .formula-name, .topic-table td, .material-title, .option, .quest
 }
 @media (prefers-color-scheme: dark) { .button { color: #111; } }
 .button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Also used on links (Link className="button-quiet"), which brought their
+   underline along and looked like a third kind of button. */
 .button-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: transparent;
-  color: var(--accent);
+  color: var(--text);
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 7px 14px;
+  text-decoration: none;
 }
+.button-quiet:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
 .link-button { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
 .actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
 
@@ -285,17 +296,23 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
   padding: 20px;
   border: 2px dashed var(--line);
   border-radius: var(--radius);
-  background: var(--accent-soft);
+  background: transparent;
   text-align: center;
   cursor: pointer;
 }
+/* Tinted only while it is being used: a solid tinted block was the loudest
+   thing on the home page while it sat there doing nothing. */
+.dropzone:hover, .dropzone:focus-within { background: var(--accent-soft); }
 .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .dropzone:focus-within { border-color: var(--accent); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 5px 12px; font-size: 0.875rem; }
 .chip:hover { border-color: var(--accent); }
-.pill { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; }
+/* Grey with a dot of the subject colour: a row of fully coloured tags under
+   every material read as a row of buttons. */
+.pill { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); color: var(--muted); border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; }
+.pill::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
 .notice { padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
 .notice-error { background: var(--bad-soft); color: var(--bad); }
@@ -325,7 +342,10 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .choice-label { min-width: 80px; font-weight: 600; }
 
 .study { overflow-wrap: break-word; }
-.prose p, .prose li { max-width: 70ch; }
+/* Long reading is where focus goes first: a shorter line and a little more
+   room between lines keep the eye from losing its place. */
+.prose { line-height: 1.65; }
+.prose p, .prose li { max-width: 66ch; }
 .prose h2 { font-size: 1.15rem; margin-top: 1.4em; }
 .prose h3 { font-size: 1rem; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
@@ -427,8 +447,8 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .progress-list a .status .icon { color: inherit; }
 .topic-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
 .topic-list li:first-child { border-top: 0; }
-.topic-list a { text-decoration: none; font-weight: 500; }
-.topic-list a:hover { text-decoration: underline; }
+.topic-list a { color: var(--text); text-decoration: none; font-weight: 500; }
+.topic-list a:hover { color: var(--accent); text-decoration: underline; }
 .topic-list span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rail-link { display: inline-block; margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
 
@@ -517,9 +537,9 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
   padding: 10px 20px 6px;
 }
 .topic-table td { padding: 9px 20px; border-top: 1px solid var(--line); vertical-align: baseline; }
-.topic-table td a { font-weight: 600; text-decoration: none; }
-.topic-table td a:hover { text-decoration: underline; }
-.topic-table tbody tr:hover { background: var(--accent-soft); }
+.topic-table td a { color: var(--text); font-weight: 600; text-decoration: none; }
+.topic-table td a:hover { color: var(--accent); text-decoration: underline; }
+.topic-table tbody tr:hover { background: var(--surface-2); }
 .topic-table .topic-table-count { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* The pinned copy of the topics header. Fixed rather than sticky, and lined up
@@ -766,6 +786,12 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
   --ink-green: #188038; --ink-green-soft: #e3f3ea;
   --ink-yellow: #b58900; --ink-yellow-soft: #fdf5d3;
   --ink-purple: #7b3fb0; --ink-purple-soft: #efe6f8;
+  --ink-grey: #6b6b66; --ink-grey-soft: #efefec;
+  --ink-orange: #d46a00; --ink-orange-soft: #fdeedd;
+  --ink-teal: #00796b; --ink-teal-soft: #dff3f0;
+  --ink-sky: #1784c7; --ink-sky-soft: #e1f2fc;
+  --ink-pink: #c2185b; --ink-pink-soft: #fce4ef;
+  --ink-brown: #7a4a1e; --ink-brown-soft: #f3e9df;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -775,6 +801,12 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
     --ink-green: #5cc98e; --ink-green-soft: #1b3326;
     --ink-yellow: #f2c94c; --ink-yellow-soft: #3a3217;
     --ink-purple: #c49bf0; --ink-purple-soft: #2c2447;
+    --ink-grey: #b5b5ae; --ink-grey-soft: #2c2c29;
+    --ink-orange: #ffad5c; --ink-orange-soft: #3d2b17;
+    --ink-teal: #4fd1c0; --ink-teal-soft: #173431;
+    --ink-sky: #7cc8f5; --ink-sky-soft: #1a3040;
+    --ink-pink: #f48fb8; --ink-pink-soft: #3d1f2c;
+    --ink-brown: #d2a679; --ink-brown-soft: #33271c;
   }
 }
 
@@ -800,6 +832,32 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .divider::after { content: ""; width: 4px; height: 48px; border-radius: 4px; background: var(--line); transition: background 0.12s; }
 .divider:hover::after, .divider:focus-visible::after { background: var(--accent); }
 .divider:focus-visible { outline: none; }
+
+.workspace-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+/* Full screen: the workspace lifts over the site's top bar and fills the
+   window. Done in CSS first and the browser's own full screen second (see
+   useBrowserFullscreen), so it works on an iPhone, which has none. The crumbs
+   go too: in full screen the button to leave is the way out. */
+.workspace-full { position: fixed; inset: 0; z-index: 50; padding: 10px 14px 14px; background: var(--bg); }
+.workspace-full .crumbs { display: none; }
+
+/* Presenting: one board at a time over everything, the board itself as large
+   as the screen allows. The bar stays small so the board gets the room. */
+.presentation { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 10px; background: var(--bg); }
+.presentation-head { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.presentation-title { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: 0; font-size: 1.6rem; }
+.presentation-title svg { flex: none; color: var(--accent); }
+.presentation-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presentation-count { margin: 0; font-variant-numeric: tabular-nums; }
+.presentation-nav { display: flex; align-items: center; gap: 4px; }
+.presentation-nav .button-quiet { margin-left: 8px; }
+.presentation-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.presentation-stage:focus { outline: none; }
+.presentation-hint { margin: 0; text-align: center; }
+@media (max-width: 720px) {
+  .presentation-title { font-size: 1.2rem; }
+  .presentation-hint { display: none; }
+}
 
 .doc-pane, .board-pane {
   margin-top: 0;
@@ -836,9 +894,68 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .small-button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-size: 0.875rem; }
 .zoom-level { min-width: 52px; border: 0; background: none; font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--muted); cursor: pointer; }
 
-.swatches { gap: 4px; }
-.swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--surface); background: var(--swatch); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
-.swatch.active { box-shadow: 0 0 0 2px var(--accent); }
+/* The colour picker (ColourPicker.tsx): one button, and a list going down
+   with a colour wheel under it. The list lives in <body>, so it is fixed to
+   the screen and above full screen (50) and the presentation (60). */
+.swatch-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
+.colour-trigger { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 6px 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
+.colour-trigger:hover, .colour-trigger.open { border-color: var(--accent); }
+.lasso-bar .colour-trigger { height: 30px; background: #fff; color: #1d1d1b; border-color: #ddd; }
+.colour-popover {
+  position: fixed;
+  z-index: 80;
+  width: 232px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.3);
+  font-size: 0.875rem;
+}
+.colour-list { display: flex; flex-direction: column; }
+.colour-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.colour-option:hover, .colour-option:focus-visible { background: var(--accent-soft); }
+.colour-option[aria-checked="true"] { font-weight: 600; }
+.colour-option svg { margin-left: auto; color: var(--accent); }
+.colour-custom { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 10px 8px 4px; border-top: 1px solid var(--line); }
+.colour-heading { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+/* Hue round the rim, red at the top going clockwise (as wheelPoint in
+   colour.ts reads it), white at the centre; --dim darkens it all for the
+   brightness slider. */
+.colour-wheel {
+  position: relative;
+  align-self: center;
+  width: 168px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #fff, rgb(255 255 255 / 0)), conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: crosshair;
+  touch-action: none;
+}
+.colour-wheel::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #000; opacity: var(--dim, 0); pointer-events: none; }
+.colour-wheel-marker { position: absolute; z-index: 1; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5); transform: translate(-50%, -50%); pointer-events: none; }
+.colour-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 0.8rem; }
+.colour-brightness { flex: 1; max-width: 130px; height: 10px; border-radius: 999px; appearance: none; background: linear-gradient(to right, #000, var(--bright)); cursor: pointer; }
+.colour-brightness::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid rgb(0 0 0 / 0.4); }
+.colour-brightness::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid rgb(0 0 0 / 0.4); }
+.colour-hex { width: 104px; padding: 5px 8px; font: inherit; font-family: ui-monospace, monospace; font-size: 0.85rem; text-transform: uppercase; color: var(--text); }
+.colour-hex[aria-invalid="true"] { border-color: var(--danger, #c62828); }
+.colour-hint { font-size: 0.75rem; color: var(--muted); }
+.colour-use { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+/* The pen and highlighter size slider, beside the colour button. */
+.pen-size { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.pen-size input { width: 90px; accent-color: var(--accent); cursor: pointer; }
+.pen-size-preview { display: inline-grid; place-items: center; width: 28px; height: 28px; }
+.pen-size-preview span { border-radius: 50%; }
+.pen-size-preview .is-highlighter { border-radius: 2px; opacity: 0.45; }
+
+/* Picking a colour off the document where the browser has no eyedropper of
+   its own (eyedropper.ts): a crosshair everywhere, and a note saying what to do. */
+body.colour-sampling, body.colour-sampling * { cursor: crosshair !important; }
+.colour-sampling-hint { position: fixed; z-index: 81; left: 50%; top: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 0.85rem; box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.4); pointer-events: none; }
 
 /* The document itself. Pages are white in both themes, like paper. */
 .doc-scroller { flex: 1; min-height: 0; overflow: auto; background: var(--surface-2); touch-action: pan-x pan-y; overscroll-behavior: contain; }
@@ -890,7 +1007,9 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .page-note-actions .icon-button { color: #6b6a64; }
 .page-note-actions .button-quiet { color: #1d1d1b; border-color: #ddd; }
 
-.add-to-board { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 8px)); display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 0.875rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
+/* Over the selected text: "Add to board", and "As a table" beside it. */
+.add-to-board { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 8px)); display: inline-flex; gap: 6px; white-space: nowrap; }
+.add-to-board .button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 0.875rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
 
 .doc-text { padding: 20px 24px; min-height: 100%; background: var(--surface); }
 .doc-text .notice { margin: 0 0 12px; }
@@ -915,6 +1034,13 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .board-tab:hover { background: var(--surface-2); }
 .board-tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .new-board { position: relative; flex: none; }
+.board-pane { container-type: inline-size; }
+.quick-table { flex: none; }
+/* A narrow board pane keeps the room for the board tabs: icon only. The
+   button keeps its title, and the label stays for screen readers. */
+@container (max-width: 520px) {
+  .quick-table-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 290px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.3); }
 .menu button { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
@@ -982,6 +1108,12 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .colour-green { --node-line: var(--ink-green); --node-bg: var(--ink-green-soft); }
 .colour-yellow { --node-line: var(--ink-yellow); --node-bg: var(--ink-yellow-soft); }
 .colour-purple { --node-line: var(--ink-purple); --node-bg: var(--ink-purple-soft); }
+.colour-grey { --node-line: var(--ink-grey); --node-bg: var(--ink-grey-soft); }
+.colour-orange { --node-line: var(--ink-orange); --node-bg: var(--ink-orange-soft); }
+.colour-teal { --node-line: var(--ink-teal); --node-bg: var(--ink-teal-soft); }
+.colour-sky { --node-line: var(--ink-sky); --node-bg: var(--ink-sky-soft); }
+.colour-pink { --node-line: var(--ink-pink); --node-bg: var(--ink-pink-soft); }
+.colour-brown { --node-line: var(--ink-brown); --node-bg: var(--ink-brown-soft); }
 .edge-line.colour-ink { --node-line: var(--muted); }
 .node.shape-box { border-radius: 4px; }
 .node.shape-terminal { border-radius: 999px; padding-left: 20px; padding-right: 20px; }
@@ -1028,9 +1160,6 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .selection-bar { right: 10px; top: 10px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 200px); }
 .selection-bar select { font: inherit; font-size: 0.875rem; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .selection-bar input[type="text"] { width: 160px; padding: 5px 10px; font-size: 0.875rem; }
-.board-swatch { background: var(--node-bg); box-shadow: 0 0 0 2px var(--node-line); border-width: 3px; }
-.board-swatch.colour-ink { --node-bg: var(--surface); --node-line: var(--muted); }
-.board-swatch.active { box-shadow: 0 0 0 2px var(--node-line), 0 0 0 4px var(--accent); }
 .diagram-help { position: absolute; left: 12px; right: 12px; bottom: 8px; margin: 0; pointer-events: none; font-size: 0.8rem; }
 @media (max-width: 700px) {
   .selection-bar { top: 56px; left: 10px; max-width: none; justify-content: flex-start; }
@@ -1075,15 +1204,17 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .notes-which { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
 .notes-which select { flex: 1; min-width: 0; max-width: 420px; font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .notes-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.notes-tile { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; transition: transform 0.12s ease, border-color 0.12s; }
+/* No border of their own: inside the notes box they were a box in a box in
+   a box. A quiet fill marks them, and the edge shows on hover. */
+.notes-tile { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 16px; border: 1px solid transparent; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-decoration: none; transition: border-color 0.12s, background-color 0.12s; }
 .notes-tile .icon { color: var(--accent); margin-bottom: 2px; }
-a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); background: var(--accent-soft); }
+a.notes-tile:hover { border-color: var(--accent); background: var(--surface); }
 .notes-tiles.disabled .notes-tile { opacity: 0.6; }
 .notes-latest h3 { margin: 4px 0 8px; font-size: 1rem; }
 .notes-latest p { margin: 0; }
 .recent.notes-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .notes-open { grid-column: 2; grid-row: 1 / span 2; color: var(--accent); font-weight: 600; white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .notes-tile { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .notes-tile, .subject-card { transition: none; } }
 
 .notes-add { display: flex; flex-direction: column; gap: 8px; }
 .dropzone.notes-drop { display: flex; align-items: center; gap: 12px; }
@@ -1117,6 +1248,72 @@ a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); b
 /* The ruler lies over the scrolling pages but does not scroll with them. */
 .surface-view { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
 .surface-view > .doc-scroller { flex: 1; }
+/* The grid marks (GridRulers.tsx): strips fixed to the top and left of the
+   view, under the ruler and the corner buttons, and never in the way of a
+   click. Yellow ticks on black: faint blue ticks on a see-through strip were
+   all but invisible, and yellow on its own would vanish on a white page. The
+   same in dark mode, so the marks never change look under a student. */
+.grid-ruler { position: absolute; z-index: 4; pointer-events: none; background: #111; }
+.grid-ruler-top { top: 0; left: 0; border-bottom: 1px solid #f5c400; }
+.grid-ruler-left { top: 0; left: 0; border-right: 1px solid #f5c400; }
+.grid-ruler line { stroke: #f5c400; stroke-width: 1; }
+.grid-ruler line.major { stroke-width: 2; }
+
+/* Measuring (InkLayer.tsx): taps go to the page layer, which works out what
+   was tapped, so text boxes, tables and notes must not catch them first.
+   Lines and boxes keep the same thickness at every zoom. Black and yellow,
+   like the grid strips, so it all reads as one set of measuring things. */
+.ink-layer[data-tool="measure"] > svg { cursor: crosshair; }
+.ink-layer[data-tool="measure"] :is(.page-note, .page-text, .page-table) { pointer-events: none; }
+.measure-box { fill: rgb(245 196 0 / 0.14); stroke: #b8860b; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.measure-line { fill: none; stroke: #111; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.measure-label {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #111;
+  color: #f5c400;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.measure-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  transform: translateX(-50%);
+  max-width: calc(100% - 120px);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #111;
+  color: #f5c400;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+.grid-ruler text { fill: #f5c400; stroke: none; font-size: 9px; font-weight: 600; }
+
+/* Bottom right, clear of the scrollbar, and under the ruler (z-index 6) so
+   the ruler can still be dragged over it. */
+.layout-toggles {
+  position: absolute;
+  right: 22px;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+}
 .doc-scroller.tool-hand { cursor: grab; }
 .doc-scroller.panning, .doc-scroller.panning * { cursor: grabbing !important; }
 /* While dragging the page, the words must not get selected instead. */
@@ -1140,7 +1337,6 @@ a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); b
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
   pointer-events: auto;
 }
-.lasso-bar .swatch { border-color: #fff; box-shadow: 0 0 0 1px #ccc; }
 .lasso-bar .icon-button { color: #1d1d1b; width: 30px; height: 30px; }
 
 /* A clear plastic ruler: see-through, so the page shows under it. */
@@ -1248,6 +1444,101 @@ a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); b
 .page-text-actions .segmented button { padding: 4px 10px; font-size: 0.8rem; }
 .page-text-actions .button { margin-left: auto; }
 
+/* A table on the page (InkLayer.tsx). Like a text box it ignores the pointer
+   unless it can be opened, so a pen stroke over it still draws. Its lines and
+   words are the ink colour (currentColor), and its size follows the page. */
+.ink-layer[data-tool="table"] > svg { cursor: copy; }
+/* With the hand tool, a text box or a table is picked up and moved instead of
+   the page being dragged along underneath it (dragOnPage in InkLayer.tsx). */
+.page-text.grabbable, .page-table.grabbable, .page-graph.grabbable { pointer-events: auto; cursor: grab; touch-action: none; }
+.page-text.grabbable:active, .page-table.grabbable:active, .page-graph.grabbable:active { cursor: grabbing; }
+.page-text.grabbable:hover .page-text-body, .page-table.grabbable:hover table, .page-graph.grabbable:hover .page-graph-body { outline: 1px dashed #2f5bd3; outline-offset: 3px; }
+
+/* A graph on the page (GraphView.tsx). Like a table it lets the pen through
+   when closed, so a student can write on and around it. */
+.ink-layer[data-tool="graph"] > svg { cursor: copy; }
+.page-graph { position: absolute; z-index: 3; pointer-events: none; }
+.page-graph.can-open { pointer-events: auto; }
+.page-graph.can-open .page-graph-body { cursor: pointer; }
+.ink-layer:is([data-tool="pen"], [data-tool="highlighter"], [data-tool="eraser"], [data-tool="lasso"]) .page-graph:not(.open) { pointer-events: none; }
+.page-graph.open { pointer-events: auto; z-index: 5; }
+.page-graph-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
+.page-graph.can-open:hover .page-graph-body, .page-graph.open .page-graph-body { outline: 1px dashed #2f5bd3; outline-offset: 3px; }
+.page-graph.picked .page-graph-body { outline: 2px dashed #2f5bd3; outline-offset: 3px; }
+.graph-grid line { stroke: #000; stroke-opacity: 0.1; stroke-width: 1.5; }
+.graph-numbers, .graph-legend { font-variant-numeric: tabular-nums; }
+.page-graph-editor { width: min(440px, 90vw); }
+.graph-function { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.graph-expression { flex: 1; min-width: 0; padding: 6px 10px; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+.graph-expression[aria-invalid="true"] { border-color: #c62828; }
+.graph-problem { flex-basis: 100%; font-size: 0.78rem; color: #c62828; }
+.graph-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.graph-help { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.graph-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.85rem; }
+.graph-range > span:first-child { width: 1em; font-style: italic; font-weight: 600; }
+.graph-number { width: 70px; padding: 4px 8px; font-size: 0.85rem; }
+.graph-check { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; cursor: pointer; }
+.page-table { position: absolute; z-index: 3; pointer-events: none; line-height: 1.3; }
+.page-table.can-open { pointer-events: auto; }
+.page-table.can-open table { cursor: pointer; }
+.ink-layer:is([data-tool="pen"], [data-tool="highlighter"], [data-tool="eraser"], [data-tool="lasso"]) .page-table:not(.open) { pointer-events: none; }
+.page-table.open { pointer-events: auto; z-index: 5; }
+.page-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.page-table td { padding: 0.25em 0.4em; border: max(1px, 0.12em) solid currentColor; vertical-align: top; overflow-wrap: break-word; height: 1.8em; }
+.page-table td p { margin: 0; }
+.page-table td .katex-display { margin: 0.2em 0; }
+.page-table.can-open:hover table, .page-table.open table { outline: 1px dashed #2f5bd3; outline-offset: 3px; }
+.page-table.picked table { outline: 2px dashed #2f5bd3; outline-offset: 3px; }
+.page-table.open td.current { background: rgb(47 91 211 / 0.07); }
+/* Typing happens in the cell itself, at the page's size, so what is typed
+   sits where it will stay. field-sizing grows the box with its words; where a
+   browser lacks it, the cell scrolls instead. */
+.page-table td textarea { display: block; width: 100%; min-height: 1.3em; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; line-height: inherit; resize: none; field-sizing: content; }
+.page-table td textarea:focus-visible { outline: none; }
+/* The move handle sits just outside the top-left corner, so it never covers
+   the first cell. Always the app's size, whatever the zoom. */
+.page-table-move { position: absolute; top: -26px; left: -2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: #2f5bd3; color: #fff; cursor: move; touch-action: none; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
+.page-table-move:focus-visible { outline: 2px solid #1d3f9e; outline-offset: 2px; }
+.page-table-resize { position: absolute; top: 0; bottom: 0; right: -7px; width: 14px; cursor: ew-resize; touch-action: none; }
+.page-table-resize::after { content: ""; position: absolute; top: 50%; left: 5px; width: 4px; height: 28px; transform: translateY(-50%); border-radius: 4px; background: #2f5bd3; }
+/* The slot under a page pane's toolbar that an open table's bar is drawn
+   into (InkSurface.tsx). The bar floats over the top of the pages, centred,
+   and stays there while the table grows and the pages scroll. */
+.ink-bar-slot { position: relative; height: 0; z-index: 20; }
+.page-table-actions {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  /* Centred, plus wherever the student dragged it: set inline, in InkLayer.tsx. */
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: min(460px, calc(100cqw - 24px), 90vw);
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.3);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.page-table-actions .segmented button { padding: 4px 10px; font-size: 0.8rem; }
+.bar-grip { display: grid; place-items: center; width: 22px; height: 30px; margin-left: -4px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+.bar-grip:hover { background: var(--surface-2); color: var(--text); }
+.bar-grip:active { cursor: grabbing; }
+/* The maths keys take a row of their own under the counters. */
+.page-table-maths { flex-basis: 100%; padding-top: 8px; border-top: 1px solid var(--line); }
+.counter { display: inline-flex; align-items: center; gap: 6px; padding: 2px 2px 2px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.counter-label { font-size: 0.8rem; color: var(--muted); }
+.counter-value { min-width: 1.6em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.counter-arrows { display: flex; flex-direction: column; }
+.counter-arrows button { display: grid; place-items: center; width: 24px; height: 15px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text); cursor: pointer; }
+.counter-arrows button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+.counter-arrows button:disabled { opacity: 0.3; cursor: default; }
+
 .math-editor { display: flex; flex-direction: column; gap: 6px; }
 .math-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .math-tabs button { flex: none; padding: 4px 9px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
@@ -1266,7 +1557,7 @@ a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); b
    a student learning the notation needs to see the two characters. */
 .math-input, .doc-text-editor { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 
-/* The drifting shapes in the side gutters (components/Backdrop.tsx). Wide
+/* The shapes in the side gutters (components/Backdrop.tsx). Wide
    screens only: below ~1340px the gutter is too thin to hold a shape, and on a
    phone there is none. Painted at z-index -1 so it sits under everything,
    including the topbar's own background, and nothing else needs a z-index. */
@@ -1292,31 +1583,74 @@ a.notes-tile:hover { transform: translateY(-2px); border-color: var(--accent); b
   -webkit-mask-image: linear-gradient(to left, #000 75%, transparent);
   mask-image: linear-gradient(to left, #000 75%, transparent);
 }
-/* A regular grid of shapes, tilted 20 degrees, sliding "down" its own columns,
-   which the tilt turns into down-and-to-the-right on screen. It is far bigger
-   than the gutter so the tilted edges and the slide never show. It slides
-   exactly --cell-rows rows per loop (PERIOD_ROWS in Backdrop.tsx), where every
-   shape lands on a copy of itself, so the restart is invisible. */
-.backdrop-side { --cell: 110px; --cell-rows: 5; }
+/* A regular grid of shapes, tilted 20 degrees, and far bigger than the
+   gutter so its tilted edges never show. It used to slide down the page
+   without stopping. Even faint, movement at the edge of sight pulls the eye
+   off whatever a student is reading, so it holds still now, and sits fainter. */
+.backdrop-side { --cell: 110px; }
 .drift-field {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%) rotate(-20deg);
   color: var(--muted);
-  opacity: 0.22;
+  opacity: 0.14;
 }
-@media (prefers-color-scheme: dark) { .drift-field { opacity: 0.28; } }
-.drift-lattice { display: flex; animation: drift 32s linear infinite; will-change: transform; }
+@media (prefers-color-scheme: dark) { .drift-field { opacity: 0.18; } }
+.drift-lattice { display: flex; }
 .drift-column { display: flex; flex-direction: column; }
 /* Every other column sits half a cell lower, so the shapes form a staggered
    pattern instead of plain rows. */
 .drift-column:nth-child(even) { margin-top: calc(var(--cell) / 2); }
 .drift-cell { display: grid; place-items: center; width: var(--cell); height: var(--cell); line-height: 0; }
 .drift-glyph { line-height: 1; font-family: "KaTeX_Main", "Times New Roman", serif; font-style: italic; font-weight: 600; white-space: nowrap; }
-@keyframes drift {
-  from { transform: translateY(calc(var(--cell) * var(--cell-rows) * -1)); }
-  to { transform: translateY(0); }
+
+/* Focus and exam mode. The ways off the page are hidden rather than greyed
+   out: a disabled link to the formula sheet in an exam is still a reminder
+   that it exists. Anything that slips through is bounced back by focus.tsx. */
+.focus-on .crumbs,
+.focus-on .tabs,
+.focus-on .rail,
+.focus-on .study-footer,
+.focus-on .back-to-top { display: none; }
+.focus-on .with-rail { grid-template-columns: minmax(0, 1fr); }
+.focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.focus-bar-mode { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--accent); }
+.focus-bar-clock { font-weight: 700; font-variant-numeric: tabular-nums; padding: 4px 12px; border-radius: 999px; background: var(--surface-2); }
+.focus-bar-exam .focus-bar-clock { background: var(--accent-soft); }
+.focus-bar-leaves { font-size: 0.875rem; color: var(--bad); }
+.focus-bar-blocked { font-size: 0.875rem; color: var(--muted); }
+.focus-bar-blocked:empty { display: none; }
+.focus-bar-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.focus-bar-confirm { font-size: 0.875rem; font-weight: 600; }
+.focus-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 20px; }
+.exam-mode-start { margin-top: 14px; }
+.exam-mode-start p { margin: 6px 0 0; }
+@media (max-width: 720px) {
+  /* On a phone the bar shares one row with the logo and the language switch,
+     so the mode keeps only its icon, like the menus it replaces. The label is
+     still there for screen readers, and the bar itself is named after it. */
+  .focus-bar-mode-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .focus-bar { gap: 6px 10px; }
+  .topbar-start { flex: 1; }
+  .language-switch { flex: none; }
 }
-/* Held still rather than removed, so the sides still aren't bare. */
-@media (prefers-reduced-motion: reduce) { .drift-lattice { animation: none; } }
+
+/* Focus mode's own page. Its menu entry is a link among buttons, so it drops the link underline to match them. */
+a.topnav-button { text-decoration: none; }
+.focus-start { max-width: 760px; }
+.focus-start .subject-heading { display: flex; align-items: center; gap: 10px; }
+.focus-step { margin-bottom: 20px; }
+.focus-step h2 { margin-top: 0; font-size: 1.15rem; }
+.focus-upload { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.focus-upload:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.focus-or { margin: 22px 0 2px; font-size: 1rem; }
+.focus-pick { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+.focus-option { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.focus-option > .muted { grid-column: 2; }
+.focus-option.picked { border-color: var(--accent); background: var(--accent-soft); }
+.focus-option-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.focus-step .segmented + p { margin-top: 10px; }
+.focus-go { margin-top: 4px; }
+.focus-clean { margin: 2px 0 0; }
+.focus-after { max-width: 640px; }
