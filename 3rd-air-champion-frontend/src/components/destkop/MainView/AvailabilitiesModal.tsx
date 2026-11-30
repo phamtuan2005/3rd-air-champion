@@ -7,6 +7,7 @@ import RoomBadge from "../../shared/RoomBadge";
 import { fetchAssignments, fetchCleaners, rateOn, CleanerType, CleaningAssignmentType } from "../../../util/cleanerOperations";
 import { fetchMiscExpenses, isExpenseInMonth } from "../../../util/miscOperations";
 import { fetchCharges, isChargeInMonth, ChargeType } from "../../../util/chargeOperations";
+import { chargePattern, projectedMonthCharges } from "../../../util/chargeForecast";
 import { bookingNightAmount, getRoomMonthEstimates, monthDateKeys, getDayGross } from "../../../util/profit";
 import { getCleaningEntriesFor } from "../../../util/cleaningTasks";
 
@@ -397,6 +398,14 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
     return out;
   }, [allCharges]);
 
+  // The typical month's guest charges, from the whole months behind today.
+  // Projected months expect it the way they expect open nights to sell.
+  const todayKey = format(startOfToday(), "yyyy-MM-dd", { timeZone });
+  const pattern = useMemo(
+    () => chargePattern(allCharges, todayKey.slice(0, 7)),
+    [allCharges, todayKey],
+  );
+
   const predictedByMonth = useMemo(() => {
     const activeRooms = rooms.filter((r) => r.active);
     const now = startOfToday();
@@ -427,10 +436,13 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
         const avgRate = weight * (bookedNights > 0 ? bookedProfit / bookedNights : 0) + (1 - weight) * room.price;
         potential += openFutureNights * avgRate;
       }
-      out.set(mk, (grossByMonth.get(mk) ?? 0) + (chargeByMonth.get(mk) ?? 0) + potential);
+      // Charges as PROJECTED, not only as recorded: a month ahead with no
+      // cancellation yet still expects the usual one (host, 2026-11-29).
+      const charges = projectedMonthCharges(chargeByMonth.get(mk) ?? 0, pattern, mk, todayKey);
+      out.set(mk, (grossByMonth.get(mk) ?? 0) + charges + potential);
     }
     return out;
-  }, [rooms, trendMonths, monthMap, timeZone, grossByMonth, chargeByMonth]);
+  }, [rooms, trendMonths, monthMap, timeZone, grossByMonth, chargeByMonth, pattern, todayKey]);
 
   const [trendData, setTrendData] = useState<TrendRow[]>([]);
   useEffect(() => {
@@ -653,11 +665,17 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
   const chargesUnpaid = charges.filter((c) => !c.paid).length;
   // The month this modal is showing — the one the outlook was computed for.
   const viewedMonthKey = format(startOfMonth(currentMonth), "yyyy-MM", { timeZone });
+  // Charges the month is still expected to bring, on top of those recorded —
+  // the same estimate as the open nights in the room rows. Zero for a month
+  // that is over. Kept as its own number so the card can say which part of the
+  // charges is money in hand and which is the pattern's guess.
+  const expectedCharges =
+    projectedMonthCharges(chargesTotal, pattern, viewedMonthKey, todayKey) - chargesTotal;
   // Charges ride INSIDE the headline Total rather than sitting beside it. A fee
   // is money the month earned; splitting it out made the host add two numbers to
   // learn what the month took. Net is unchanged by the move — it always counted
   // them, just further down.
-  const totalWithCharges = totalMonthProfit + chargesTotal;
+  const totalWithCharges = totalMonthProfit + chargesTotal + expectedCharges;
   const netProfit = totalWithCharges - estimatedCleaningFee - miscFee;
   const dollars = (n: number) => `$${Math.round(n).toLocaleString()}`;
   // Shared style so the Total and Net profit amounts always render identical size.
@@ -710,7 +728,6 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
     return { rows, total, best, worst, any: earning.length > 0 };
   }, [weekStart, monthMap, timeZone, chargeByDay]);
 
-  const todayKey = format(startOfToday(), "yyyy-MM-dd", { timeZone });
 
   // Swipe the bars to change week.
   //
@@ -937,10 +954,13 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
             {/* Named, because a charge belongs to no room and so appears nowhere
                 in the rows above — without this the Total would not add up from
                 what is on screen. */}
-            {chargesTotal > 0 && (
+            {(chargesTotal > 0 || expectedCharges >= 0.5) && (
               <tr>
                 <td colSpan={3} className="pt-1 text-right text-[11px] font-medium text-gray-400">
-                  includes {dollars(chargesTotal)} guest charges
+                  includes{" "}
+                  {chargesTotal > 0 && <>{dollars(chargesTotal)} guest charges</>}
+                  {chargesTotal > 0 && expectedCharges >= 0.5 && " + "}
+                  {expectedCharges >= 0.5 && <>{dollars(expectedCharges)} expected charges</>}
                 </td>
               </tr>
             )}
@@ -1002,7 +1022,7 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
           {/* Guest charges — the only PLUS among the cost rows, so it is emerald
               and signed "+", never rose. A cancellation fee arrives here because
               unbooking deleted the stay it was charged against. */}
-          {charges.length > 0 && (
+          {(charges.length > 0 || expectedCharges >= 0.5) && (
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-col">
                 <span className="text-sm font-bold text-gray-800">
@@ -1018,12 +1038,22 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
                   {chargesUnpaid > 0 && (
                     <span className="font-bold text-amber-600"> · {chargesUnpaid} unpaid</span>
                   )}
+                  {/* The expected part, and what it rests on, so the host can
+                      watch the pattern rather than take a number on trust. */}
+                  {expectedCharges >= 0.5 && (
+                    <span className="block">
+                      {charges.length > 0 && "+ "}
+                      <span className="font-bold text-gray-800">{dollars(expectedCharges)}</span>{" "}
+                      expected · usual {dollars(pattern.perMonth)}/mo over the last{" "}
+                      {pattern.months === 1 ? "month" : `${pattern.months} months`}
+                    </span>
+                  )}
                 </span>
               </div>
               {/* No "+" any more: it is already inside the Total above, and a
                   plus sign here read as a second addition. */}
               <span className="shrink-0 text-xl font-bold tabular-nums text-emerald-600">
-                {dollars(chargesTotal)}
+                {dollars(chargesTotal + expectedCharges)}
               </span>
             </div>
           )}
