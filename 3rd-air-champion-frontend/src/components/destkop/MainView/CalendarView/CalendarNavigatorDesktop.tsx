@@ -48,6 +48,10 @@ interface CalendarNavigatorProps {
     total: number;
     airbnb: number;
   };
+  // True until the month's guest charges have arrived. The total shows "$…"
+  // meanwhile: without them it reads low, and the host took that low figure
+  // for the month's real one (2026-11-29).
+  profitPending?: boolean;
   rooms: roomType[];
   selectedRoomName: string | null;
   getCurrentGuestBill: (guest: string) => number;
@@ -83,6 +87,7 @@ const CalendarNavigator = ({
   monthMap,
   occupancy,
   profit,
+  profitPending,
   paidDates,
   rooms,
   selectedRoomName,
@@ -442,7 +447,7 @@ const CalendarNavigator = ({
         {showStrip && (
           <div className="ml-3 flex shrink-0 items-baseline justify-end gap-1.5 font-bold text-nowrap">
             <span className="text-2xl leading-none text-emerald-600">
-              ${Math.round(profit.total).toLocaleString()}
+              {profitPending ? "$…" : `$${Math.round(profit.total).toLocaleString()}`}
             </span>
             <span className="font-normal text-gray-300">·</span>
             <span>${Math.round(profit.airbnb).toLocaleString()} (A)</span>

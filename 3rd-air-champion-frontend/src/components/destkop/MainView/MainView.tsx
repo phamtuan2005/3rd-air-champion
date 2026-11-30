@@ -512,21 +512,41 @@ const MainView = ({
   // monthMap alone, and a charge has no stay and so no place in monthMap — the
   // header would report a month's money while leaving out a fee earned in it.
   // badgeTick brings it back after one is added or marked in the Charges modal.
-  const [monthChargeTotal, setMonthChargeTotal] = useState(0);
+  //
+  // Kept with the month it was counted for. The header used to show the total
+  // without charges at load and only add them about a minute later (host,
+  // 2026-11-29): a failed fetch here set the charges to 0 and nothing asked
+  // again until the 30s poll, sometimes two polls later. Now a failure keeps
+  // the last good figure and asks again in a few seconds, a stale answer for
+  // a month no longer on screen is dropped, and until this month's charges are
+  // known the header holds its total rather than show one that is too low.
+  const [monthCharges, setMonthCharges] = useState<{ month: string; total: number } | null>(null);
+  const [chargeRetry, setChargeRetry] = useState(0);
+  const chargeMonthKey = format(currentMonth, "yyyy-MM");
   useEffect(() => {
-    if (!hostId || !token) {
-      setMonthChargeTotal(0);
-      return;
-    }
-    const mk = format(currentMonth, "yyyy-MM");
+    if (!hostId || !token) return;
+    let stale = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     fetchCharges(hostId, token)
-      .then((items) =>
-        setMonthChargeTotal(
-          items.filter((c) => isChargeInMonth(c, mk)).reduce((sum, c) => sum + c.amount, 0),
-        ),
-      )
-      .catch(() => setMonthChargeTotal(0));
-  }, [hostId, token, currentMonth, badgeTick, isChargesOpen]);
+      .then((items) => {
+        if (stale) return;
+        setMonthCharges({
+          month: chargeMonthKey,
+          total: items
+            .filter((c) => isChargeInMonth(c, chargeMonthKey))
+            .reduce((sum, c) => sum + c.amount, 0),
+        });
+      })
+      .catch(() => {
+        if (!stale) retryTimer = setTimeout(() => setChargeRetry((n) => n + 1), 3000);
+      });
+    return () => {
+      stale = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [hostId, token, chargeMonthKey, badgeTick, isChargesOpen, chargeRetry]);
+  const chargesReady = monthCharges?.month === chargeMonthKey;
+  const monthChargeTotal = chargesReady ? monthCharges.total : 0;
 
   // Cleaner labels for the calendar. Only fetched while Clean mode is on, and
   // only around the month in view — the calendar browses 24 months back, and
@@ -1500,6 +1520,7 @@ const MainView = ({
               currentMonth={currentMonth}
               paidDates={paidDates}
               profit={{ total: profit.total + monthChargeTotal, airbnb: profit.airbnb }}
+              profitPending={!chargesReady}
               rooms={rooms}
               selectedRoomName={selectedRoomName}
               getCurrentGuestBill={getCurrentGuestBill}
