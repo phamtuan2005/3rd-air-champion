@@ -5,10 +5,35 @@ import { dayType } from "../../../util/types/dayType";
 import { roomType } from "../../../util/types/roomType";
 import RoomBadge from "../../shared/RoomBadge";
 import { fetchAssignments, fetchCleaners, rateOn, CleanerType, CleaningAssignmentType } from "../../../util/cleanerOperations";
-import { fetchMiscExpenses, isExpenseInMonth } from "../../../util/miscOperations";
+import { fetchMiscExpenses, isExpenseInMonth, MiscExpenseType } from "../../../util/miscOperations";
+import {
+  buildPeriodBookings,
+  buildPeriodOverview,
+  periodLabel,
+  periodMonthKeys,
+  periodStart,
+  periodTotals,
+  periodYearBefore,
+  quarterOf,
+  quarterPeriod,
+  sameDayLastYear,
+  yearPeriod,
+  CostItem,
+  Period,
+  PeriodBookings,
+  PeriodOverview,
+  PeriodTotals,
+} from "../../../util/periodOverview";
 import { fetchCharges, isChargeInMonth, ChargeType } from "../../../util/chargeOperations";
 import { chargePattern, projectedMonthCharges } from "../../../util/chargeForecast";
-import { bookingNightAmount, getRoomMonthEstimates, monthDateKeys, getDayGross } from "../../../util/profit";
+import {
+  bookingNightAmount,
+  getRoomMonthEstimates,
+  monthDateKeys,
+  getDayGross,
+  getRoomWeekdayOdds,
+  ODDS_WINDOW_DAYS,
+} from "../../../util/profit";
 import { getCleaningEntriesFor } from "../../../util/cleaningTasks";
 
 // App money palette (matches the Total / Net badges): emerald for profit, rose
@@ -99,8 +124,14 @@ const TrendBars = ({
   // than that and ran into its neighbours. Sized from the slot, not the count,
   // so a wider chart or fewer months get the roomy labels back on their own.
   const roomy = slot >= 40;
-  const valueFont = roomy ? 9 : 7;
-  const axisFont = roomy ? 9 : 8;
+  // The value over each bar is what the chart is for, so it is set as large as
+  // the slot allows. A narrow slot is sized from the longest label: "73%" fits
+  // at 9 where "$10.3k" needs 8 to keep off its neighbour. (Both were 7, which
+  // on a phone came out at about six pixels.)
+  const longest = Math.max(0, ...rows.flatMap((r) => [fmt(r.value).length, r.predicted != null ? fmt(r.predicted).length : 0]));
+  const valueFont = roomy ? 11 : longest <= 4 ? 9.5 : 8;
+  const predFont = roomy ? 10 : valueFont - 0.5;
+  const axisFont = roomy ? 10 : 8.5;
   const zeroY = padTop + (maxV / range) * plotH;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" style={{ display: "block" }}>
@@ -126,8 +157,10 @@ const TrendBars = ({
         // line and the booked number moves inside its own bar, which is solid
         // enough to read white — rather than one of them being dropped.
         const gap = y - yPred;
-        const labelInside = showPred && gap <= 11 && h > 16;
-        const showPredLabel = showPred && (gap > 11 || labelInside);
+        // Room for both labels is one line of the value font plus a little air.
+        const clear = valueFont + 3;
+        const labelInside = showPred && gap <= clear && h > clear + 5;
+        const showPredLabel = showPred && (gap > clear || labelInside);
         return (
           <g key={r.month}>
             {showPred && (
@@ -135,7 +168,7 @@ const TrendBars = ({
                 <rect x={x} y={yPred} width={bw} height={Math.max(0, y - yPred)} fill={colorFor(r.predicted!)} opacity={0.13} />
                 <line x1={x - 2} x2={x + bw + 2} y1={yPred} y2={yPred} stroke={colorFor(r.predicted!)} strokeWidth="1.5" strokeDasharray="3 2" />
                 {showPredLabel && (
-                  <text x={x + bw / 2} y={yPred - 2.5} textAnchor="middle" fontSize={roomy ? 8 : 7} fill="#9aa0a6">
+                  <text x={x + bw / 2} y={yPred - 2.5} textAnchor="middle" fontSize={predFont} fontWeight="600" fill="#6b7280">
                     {fmt(r.predicted!)}
                   </text>
                 )}
@@ -146,11 +179,11 @@ const TrendBars = ({
             </rect>
             <text
               x={x + bw / 2}
-              y={labelInside ? y + 11 : v >= 0 ? y - 3 : zeroY - 4}
+              y={labelInside ? y + valueFont + 2 : v >= 0 ? y - 3 : zeroY - 4}
               textAnchor="middle"
               fontSize={valueFont}
-              fontWeight="600"
-              fill={labelInside ? "#ffffff" : "#52514e"}
+              fontWeight="700"
+              fill={labelInside ? "#ffffff" : "#1f2937"}
             >
               {fmt(v)}
             </text>
@@ -258,6 +291,440 @@ const GroupedBars = ({
   );
 };
 
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "Dec 1" from a yyyy-MM-dd key, by string, so no timezone can change the day.
+const dayLabel = (dateKey: string) =>
+  `${MONTH_SHORT[Number(dateKey.slice(5, 7)) - 1]} ${Number(dateKey.slice(8, 10))}`;
+// "Jan" and "Jan 2026" from a yyyy-MM key.
+const monthShort = (monthKey: string) => MONTH_SHORT[Number(monthKey.slice(5, 7)) - 1];
+const monthLong = (monthKey: string) => `${monthShort(monthKey)} ${monthKey.slice(0, 4)}`;
+
+// The words a period panel needs: "Q4 2026", "Q4 2025", "quarter", "Oct 1".
+const periodWords = (p: Period) => ({
+  label: periodLabel(p),
+  prevLabel: periodLabel(periodYearBefore(p)),
+  unit: p.months === 12 ? "year" : "quarter",
+  start: dayLabel(periodStart(p)),
+});
+
+// The Quarterly and Yearly Profit tabs' body. Kept out of the modal so the
+// modal only fetches and the arithmetic stays in util/periodOverview, where it
+// is tested.
+// The number a panel is for, set larger than anything else on it.
+//
+// The figures were all within a size of each other — net profit in a badge
+// beside rows of gross and costs nearly as large — so the eye had nothing to
+// land on, and the one number the host opens the panel to read sat at the
+// bottom of the card. Now it comes first, at hero size, with the comparison to
+// last year right against it, and the figures that explain it follow smaller.
+const Hero = ({
+  label,
+  value,
+  tone,
+  sub,
+  badge,
+}: {
+  label: string;
+  value: string;
+  tone: "good" | "bad" | "neutral";
+  sub?: React.ReactNode;
+  badge?: React.ReactNode;
+}) => (
+  <div className="flex flex-col gap-0.5">
+    <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</span>
+    <span
+      className={`text-4xl font-extrabold leading-tight tabular-nums ${
+        tone === "good" ? "text-emerald-600" : tone === "bad" ? "text-rose-600" : "text-gray-900"
+      }`}
+    >
+      {value}
+    </span>
+    {badge}
+    {sub && <span className="text-xs text-gray-600">{sub}</span>}
+  </div>
+);
+
+// Last year's comparison as a coloured chip, so "up" or "down" is seen before
+// it is read. Arrow and word both — colour alone fails for a colour-blind host.
+const ChangeBadge = ({ up, flat, text }: { up: boolean; flat?: boolean; text: React.ReactNode }) => (
+  <span
+    className={`inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
+      flat ? "bg-gray-200 text-gray-700" : up ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+    }`}
+  >
+    {flat ? "=" : up ? "▲" : "▼"} {text}
+  </span>
+);
+
+const PeriodProfitPanel = ({
+  overview: y,
+  lastYear,
+}: {
+  overview: PeriodOverview;
+  lastYear: PeriodTotals | null;
+}) => {
+  const w = periodWords(y.period);
+  const dollars = (n: number) => fmtFull(n);
+  const t = y.toDate;
+  // The figures under the hero: what made the net. A step below it in size.
+  const row = (label: string, value: string, cls: string, sub?: React.ReactNode) => (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-col">
+        <span className="text-sm font-bold text-gray-800">{label}</span>
+        {sub && <span className="text-xs text-gray-600">{sub}</span>}
+      </div>
+      <span className={`shrink-0 text-lg font-bold tabular-nums ${cls}`}>{value}</span>
+    </div>
+  );
+  const b = (n: number) => <span className="font-bold text-gray-900">{dollars(n)}</span>;
+  const occupancy = t.availableNights > 0 ? Math.round((t.roomNights / t.availableNights) * 100) : 0;
+  const change =
+    lastYear && lastYear.gross > 0 ? Math.round(((t.gross - lastYear.gross) / lastYear.gross) * 100) : null;
+  const share = y.cleaningShare != null ? Math.round(y.cleaningShare * 100) : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {y.phase !== "future" && (
+        <div className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-xs">
+          <h3 className="text-xs font-bold text-gray-700">
+            {y.phase === "current" ? `So far · ${w.start} – ${dayLabel(y.toDateEnd)}` : `${w.label} · the whole ${w.unit}`}
+          </h3>
+          {/* Like for like: last year cut at the same day, so a period in
+              progress is never measured against a finished one. On gross,
+              not net: last year's cleaning is not fetched. */}
+          <Hero
+            label="Net profit"
+            value={dollars(t.net)}
+            tone={t.net >= 0 ? "good" : "bad"}
+            badge={
+              lastYear && change != null ? (
+                <ChangeBadge
+                  up={change >= 0}
+                  flat={change === 0}
+                  text={
+                    <>
+                      gross {Math.abs(change)}% vs {w.prevLabel}
+                      {y.phase === "current" ? ` to ${dayLabel(sameDayLastYear(y.toDateEnd))}` : ""}
+                    </>
+                  }
+                />
+              ) : undefined
+            }
+          />
+          <div className="flex flex-col gap-1 border-t border-gray-200 pt-2">
+            {/* Where the money came from, because the three arrive differently:
+                AirBnB pays out on its own schedule, direct guests pay the house,
+                and charges are often still owed. */}
+            {row(
+              "Gross",
+              dollars(t.gross),
+              "text-emerald-600",
+              <>
+                Direct {b(t.direct)} · AirBnB {b(t.airbnb)}
+                {t.charges > 0 && <> · Guest charges {b(t.charges)}</>}
+              </>,
+            )}
+            {row("Cleaning fee", `−${dollars(t.cleaning)}`, "text-rose-600")}
+            {row("Misc fee", `−${dollars(t.misc)}`, "text-rose-600")}
+          </div>
+          <p className="text-xs text-gray-600">
+            <span className="font-bold text-gray-900">{t.roomNights.toLocaleString()}</span> room-nights sold of{" "}
+            {t.availableNights.toLocaleString()} (<span className="font-bold text-gray-900">{occupancy}%</span>) ·{" "}
+            <span className="font-bold text-gray-900">{t.stays}</span> stay{t.stays === 1 ? "" : "s"}
+          </p>
+        </div>
+      )}
+
+      {y.phase !== "past" && (
+        <div className="flex flex-col gap-2 rounded-xl border border-gray-200 px-3 py-3 text-xs">
+          <h3 className="text-xs font-bold text-gray-700">
+            {y.phase === "future" ? `${w.label}, expected` : `The whole of ${w.label}, expected`}
+          </h3>
+          <Hero
+            label="Net profit (est.)"
+            value={dollars(y.expected.net)}
+            tone={y.expected.net >= 0 ? "good" : "bad"}
+          />
+          <div className="flex flex-col gap-1 border-t border-gray-200 pt-2">
+            {row("Gross", dollars(y.expected.gross), "text-emerald-600")}
+            {row("Cleaning fee (est.)", `−${dollars(y.expected.cleaning)}`, "text-rose-600")}
+            {row("Misc fee", `−${dollars(y.expected.misc)}`, "text-rose-600")}
+          </div>
+          {/* How the estimate is made, so a number that looks wrong can be
+              checked rather than taken on trust. */}
+          {/* The This Month card's Total counts every open night as sold, so
+              the same month reads higher there. Said here, so two numbers for
+              one month are explained rather than looking like a mistake. */}
+          <p className="mt-1 text-[10px] leading-tight text-gray-400">
+            Months still to come count what is booked, plus each open night at the room's usual
+            rate, as often as that room has sold on that weekday over the last {ODDS_WINDOW_DAYS}{" "}
+            days — so lower than This Month's Total, which counts every open night as sold. They
+            also expect the usual guest charges.{" "}
+            {share != null
+              ? `Their cleaning is ${share}% of gross — its share over the last 12 months.`
+              : "There is no cleaning history yet to estimate their cleaning from, so only what is recorded is counted."}{" "}
+            Bills count every month they repeat.
+          </p>
+        </div>
+      )}
+
+      <div>
+        <div className="mb-1 flex items-baseline justify-between">
+          <span className="text-xs font-semibold text-gray-700">Gross by month</span>
+          <span className="text-[10px] text-gray-400">booked ▪ · expected ┄</span>
+        </div>
+        <TrendBars
+          rows={y.months.map((m) => ({
+            month: m.month,
+            label: monthShort(m.month),
+            longLabel: monthLong(m.month),
+            value: m.gross,
+            predicted: m.ahead ? m.expectedGross : undefined,
+          }))}
+          colorFor={() => TREND_BLUE}
+        />
+      </div>
+
+      {/* nowrap + a left gap on the money columns: the Stats panel is narrow,
+          and a five-figure cost broke between its "−" and its "$" and ran into
+          the net beside it. */}
+      <table className="w-full border-collapse text-[11px] [&_td:not(:first-child)]:whitespace-nowrap [&_td:not(:first-child)]:pl-1.5">
+        <thead>
+          <tr className="border-b text-left text-gray-500">
+            <th className="pb-1 font-semibold">Month</th>
+            <th className="pb-1 text-right font-semibold">Gross</th>
+            <th className="pb-1 text-right font-semibold">Costs</th>
+            <th className="pb-1 text-right font-semibold">Net</th>
+          </tr>
+        </thead>
+        <tbody>
+          {y.months.map((m) => {
+            const costs = m.expectedCleaning + m.misc;
+            return (
+              <tr key={m.month} className={`border-b border-gray-100 ${m.ahead ? "text-gray-500" : "text-gray-800"}`}>
+                <td className="py-1.5 font-medium">
+                  {monthShort(m.month)}
+                  {m.ahead && <span className="ml-1 text-[10px] text-gray-400">est.</span>}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{dollars(m.expectedGross)}</td>
+                <td className="py-1.5 text-right tabular-nums text-rose-600">
+                  {costs > 0 ? `−${dollars(costs)}` : "—"}
+                </td>
+                <td
+                  className={`py-1.5 text-right font-bold tabular-nums ${
+                    m.expectedNet >= 0 ? "text-emerald-600" : "text-rose-600"
+                  }`}
+                >
+                  {dollars(m.expectedNet)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="font-bold text-gray-800">
+            <td className="whitespace-nowrap pt-2">
+              {w.label}
+              {y.phase !== "past" && <span className="ml-1 text-[10px] font-normal text-gray-400">est.</span>}
+            </td>
+            <td className="pt-2 text-right tabular-nums">{dollars(y.expected.gross)}</td>
+            <td className="pt-2 text-right tabular-nums text-rose-600">
+              −{dollars(y.expected.cleaning + y.expected.misc)}
+            </td>
+            <td
+              className={`pt-2 text-right tabular-nums ${y.expected.net >= 0 ? "text-emerald-600" : "text-rose-600"}`}
+            >
+              {dollars(y.expected.net)}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      <p className="text-[10px] text-gray-400">
+        A finished month here is the same figure the Monthly Profit tab shows for it. Gross is room rates,
+        a stay's fees once on its first night, and guest charges. Tap/hover a bar for the exact amount.
+      </p>
+    </div>
+  );
+};
+
+// The Quarterly and Yearly Bookings tabs' body: how full the house was over the
+// period, and how guests came and stayed. Nights only — the money is the
+// Profit tabs'.
+const PeriodBookingsPanel = ({ bookings: y, rooms }: { bookings: PeriodBookings; rooms: roomType[] }) => {
+  const w = periodWords(y.period);
+  const t = y.toDate;
+  const occ = (n: number, of: number) => (of > 0 ? (n / of) * 100 : 0);
+  const occupancy = occ(t.roomNights, t.availableNights);
+  const lastOcc = y.lastYear ? occ(y.lastYear.roomNights, y.lastYear.availableNights) : null;
+  // Percentage POINTS, not percent: 60% → 66% is "up 6 points". "Up 10%" would
+  // be true too, and is exactly the kind of number that gets misread.
+  const points = lastOcc != null ? Math.round(occupancy - lastOcc) : null;
+  // Family stays at $0 are in here on purpose: they are nights the house gave,
+  // and leaving them out would overstate what a sold night brings in.
+  const perNight = t.roomNights > 0 ? (t.direct + t.airbnb) / t.roomNights : 0;
+  const avgStay = t.stays > 0 ? t.stayNights / t.stays : 0;
+  const airShare = occ(t.airbnbNights, t.roomNights);
+  const firstAhead = y.months.find((m) => m.ahead);
+  // A tile per supporting figure, value large and label small — four of them
+  // read at a glance, where a list of rows had to be read line by line.
+  const tile = (label: string, value: string, sub?: React.ReactNode) => (
+    <div className="flex min-w-0 flex-col rounded-lg border border-gray-200 bg-white px-2.5 py-2">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{label}</span>
+      <span className="text-2xl font-extrabold leading-tight tabular-nums text-gray-900">{value}</span>
+      {sub && <span className="text-[11px] leading-tight text-gray-600">{sub}</span>}
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      {y.phase !== "future" && (
+        <div className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-xs">
+          <h3 className="text-xs font-bold text-gray-700">
+            {y.phase === "current" ? `So far · ${w.start} – ${dayLabel(y.toDateEnd)}` : `${w.label} · the whole ${w.unit}`}
+          </h3>
+          {/* Like for like: last year cut at the same day. */}
+          <Hero
+            label="Booking rate"
+            value={`${Math.round(occupancy)}%`}
+            tone="good"
+            badge={
+              y.lastYear && points != null && lastOcc != null ? (
+                <ChangeBadge
+                  up={points > 0}
+                  flat={points === 0}
+                  text={
+                    <>
+                      {points === 0 ? "same as" : `${Math.abs(points)} point${Math.abs(points) === 1 ? "" : "s"} vs`}{" "}
+                      {w.prevLabel}
+                      {y.phase === "current" ? ` to ${dayLabel(sameDayLastYear(y.toDateEnd))}` : ""} (
+                      {Math.round(lastOcc)}%)
+                    </>
+                  }
+                />
+              ) : undefined
+            }
+            sub={
+              <>
+                <span className="font-bold text-gray-900">{t.roomNights.toLocaleString()}</span> of{" "}
+                {t.availableNights.toLocaleString()} room-nights sold
+              </>
+            }
+          />
+          <div className="grid grid-cols-2 gap-1.5 border-t border-gray-200 pt-2">
+            {tile(
+              "Stays",
+              t.stays.toLocaleString(),
+              y.lastYear ? <>{y.lastYear.stays.toLocaleString()} in {w.prevLabel} by now</> : undefined,
+            )}
+            {tile("Average stay", `${avgStay.toFixed(1)}`, "nights")}
+            {tile("Per night sold", fmtFull(perNight), "family stays included")}
+            {tile(
+              "AirBnB",
+              `${Math.round(airShare)}%`,
+              <>
+                {t.airbnbNights.toLocaleString()} nights · direct {(t.roomNights - t.airbnbNights).toLocaleString()}
+              </>,
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* The pipeline: what is already sold for the rest of the period. */}
+      {y.phase !== "past" && (
+        <div className="flex items-baseline gap-2 rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-600">
+          <span className="text-2xl font-extrabold tabular-nums text-gray-900">
+            {y.aheadNights.toLocaleString()}
+          </span>
+          <span>
+            room-night{y.aheadNights === 1 ? "" : "s"} already booked{" "}
+            {y.phase === "future" ? `for ${w.label}` : `for the rest of ${w.label}`}
+          </span>
+        </div>
+      )}
+
+      <div>
+        <div className="mb-1 flex items-baseline justify-between">
+          <span className="text-xs font-semibold text-gray-700">Booking rate by month</span>
+          <span className="text-[10px] text-gray-400">occupancy</span>
+        </div>
+        <TrendBars
+          rows={y.months.map((m) => ({
+            month: m.month,
+            label: monthShort(m.month),
+            longLabel: `${monthLong(m.month)}${m.ahead ? " (booked so far)" : ""}`,
+            value: m.occupancy,
+          }))}
+          colorFor={() => TREND_EMERALD}
+          fmt={fmtPct}
+          fmtTip={fmtPctFull}
+          axisMax={100}
+        />
+      </div>
+      <div>
+        <div className="mb-1 flex items-baseline justify-between">
+          <span className="text-xs font-semibold text-gray-700">AirBnB share by month</span>
+          <span className="text-[10px] text-gray-400">% of booked nights via AirBnB</span>
+        </div>
+        <TrendBars
+          rows={y.months.map((m) => ({
+            month: m.month,
+            label: monthShort(m.month),
+            longLabel: monthLong(m.month),
+            value: m.airbnbShare,
+          }))}
+          colorFor={() => TREND_ORANGE}
+          fmt={fmtPct}
+          fmtTip={fmtPctFull}
+          axisMax={100}
+        />
+      </div>
+
+      <div>
+        <h3 className="mb-1 text-xs font-semibold text-gray-700">
+          By room{y.phase === "current" ? ", so far" : y.phase === "future" ? ", booked so far" : ""}
+        </h3>
+        <table className="w-full border-collapse text-[11px] [&_td:not(:first-child)]:whitespace-nowrap [&_td:not(:first-child)]:pl-1.5">
+          <thead>
+            <tr className="border-b text-left text-gray-500">
+              <th className="pb-1 font-semibold">Room</th>
+              <th className="pb-1 text-right font-semibold">Booked</th>
+              <th className="pb-1 text-right font-semibold">Stays</th>
+              <th className="pb-1 text-right font-semibold">Per night</th>
+            </tr>
+          </thead>
+          <tbody>
+            {y.rooms.map((r) => (
+              <tr key={r.room.id} className="border-b border-gray-100 text-gray-800">
+                <td className="py-1.5">
+                  <RoomBadge room={r.room} rooms={rooms} />
+                </td>
+                {/* Nights spelled out and stacked under the rate rather than
+                    shortened to "245n" — a shorthand saves width and costs a
+                    question, as "5rm" once did on the Weekly tab. */}
+                <td className="py-1.5 text-right tabular-nums leading-tight">
+                  <span className="block font-bold">{Math.round(r.occupancy)}%</span>
+                  <span className="block text-[10px] text-gray-400">{r.roomNights} nights</span>
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{r.stays}</td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {r.roomNights > 0 ? fmtFull(r.income / r.roomNights) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="text-[10px] text-gray-400">
+        Booking rate = booked ÷ available room-nights; a blocked room is off the market, and a held
+        stay counts as booked. A stay counts once, on its first night.
+        {firstAhead && ` From ${monthShort(firstAhead.month)} on, months show what is booked so far.`}{" "}
+        Tap/hover a bar for the exact figure.
+      </p>
+    </div>
+  );
+};
+
 interface AvailabilitiesModalProps {
   monthMap: Map<string, dayType>;
   rooms: roomType[];
@@ -356,7 +823,29 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
   }, [hostId, token, currentMonth, timeZone, cleaners, isOpen]);
 
   // ── Trend tabs: profit & booking metrics over the last TREND_MONTHS ───────
-  const [tab, setTab] = useState<"month" | "profit" | "bookings" | "weekday">("month");
+  //
+  // Two choices, not one list: WHICH PERIOD (this month, a week, or by month,
+  // quarter or year) and, for the last three, WHAT TO MEASURE (profit or
+  // bookings). They were eight tabs in pairs — "Monthly Profit", "Monthly
+  // Bookings", … — which made the host read every label to find the one pair
+  // that mattered. Now the measure is picked once and kept: choose Bookings,
+  // then flip between Monthly, Quarterly and Yearly without choosing it again.
+  const [view, setView] = useState<"month" | "weekday" | "monthly" | "quarterly" | "yearly">("month");
+  const [measure, setMeasure] = useState<"profit" | "bookings">("profit");
+  // The panel to show, from the two choices. Kept as one name so every panel
+  // below still asks a single question.
+  const tab =
+    view === "monthly"
+      ? measure
+      : view === "quarterly"
+        ? measure === "profit"
+          ? "quarterProfit"
+          : "quarterBookings"
+        : view === "yearly"
+          ? measure === "profit"
+            ? "yearProfit"
+            : "yearBookings"
+          : view;
 
   // The trend window (oldest → current), shared by both trend tabs.
   const trendMonths = useMemo(
@@ -728,6 +1217,130 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
     return { rows, total, best, worst, any: earning.length > 0 };
   }, [weekStart, monthMap, timeZone, chargeByDay]);
 
+  // ── Quarterly and Yearly: calendar quarters and calendar years ────────────
+  //
+  // The Monthly tabs show a rolling twelve months, which answers "how are we
+  // trending" but not "what did 2025 make", "how did Q3 go" or "where will this
+  // year land" — the questions taxes (filed by quarter), the mortgage and next
+  // year's rates are decided on. These tabs are calendar periods, starting on
+  // the year and quarter the calendar is showing.
+  const [viewYear, setViewYear] = useState(() => currentMonth.getFullYear());
+  const [viewQuarter, setViewQuarter] = useState(() => quarterOf(format(currentMonth, "yyyy-MM")));
+  useEffect(() => {
+    setViewYear(currentMonth.getFullYear());
+    setViewQuarter(quarterOf(format(currentMonth, "yyyy-MM")));
+  }, [currentMonth]);
+
+  const isQuarterTab = tab === "quarterProfit" || tab === "quarterBookings";
+  const isPeriodTab = isQuarterTab || tab === "yearProfit" || tab === "yearBookings";
+  const viewPeriod: Period = useMemo(
+    () => (isQuarterTab ? quarterPeriod(viewYear, viewQuarter) : yearPeriod(viewYear)),
+    [isQuarterTab, viewYear, viewQuarter],
+  );
+  const viewPeriodKey = `${viewPeriod.firstMonth}/${viewPeriod.months}`;
+
+  // Step the picker one quarter or one year. A quarter step rolls the year at
+  // either end, so ‹ from Q1 2026 lands on Q4 2025.
+  const stepPeriod = (dir: 1 | -1) => {
+    if (!isQuarterTab) return setViewYear((y) => y + dir);
+    const idx = viewYear * 4 + (viewQuarter - 1) + dir;
+    setViewYear(Math.floor(idx / 4));
+    setViewQuarter((idx % 4) + 1);
+  };
+
+  // How far the arrows go: back to the first night on record, forward to the
+  // end of next year (bookings and rates for it are often already in).
+  const periodBounds = useMemo(() => {
+    let firstKey = todayKey;
+    for (const k of monthMap.keys()) if (k < firstKey) firstKey = k;
+    return {
+      firstYear: Number(firstKey.slice(0, 4)),
+      firstQuarter: quarterOf(firstKey),
+      lastYear: Number(todayKey.slice(0, 4)) + 1,
+    };
+  }, [monthMap, todayKey]);
+  const atFirst = isQuarterTab
+    ? viewYear * 4 + viewQuarter <= periodBounds.firstYear * 4 + periodBounds.firstQuarter
+    : viewYear <= periodBounds.firstYear;
+  const atLast = isQuarterTab
+    ? viewYear * 4 + viewQuarter >= periodBounds.lastYear * 4 + 4
+    : viewYear >= periodBounds.lastYear;
+
+  // Recorded cleaning pay and the bill list, fetched only while a Profit tab
+  // is open. The range covers the period shown AND the twelve months before
+  // today, which is what prices the cleanings of months ahead.
+  const [periodCosts, setPeriodCosts] = useState<{
+    key: string;
+    cleaning: CostItem[];
+    misc: MiscExpenseType[];
+  } | null>(null);
+  useEffect(() => {
+    if ((tab !== "yearProfit" && tab !== "quarterProfit") || !hostId || !token) return;
+    const historyStart = format(startOfMonth(subMonths(startOfToday(), 12)), "yyyy-MM-dd", { timeZone });
+    const months = periodMonthKeys(viewPeriod);
+    const periodEnd = monthDateKeys(months[months.length - 1]).slice(-1)[0];
+    const from = [periodStart(viewPeriod), historyStart].sort()[0];
+    const to = [periodEnd, todayKey].sort()[1];
+    let cancelled = false;
+    Promise.all([
+      fetchAssignments(hostId, from, to, token).catch(() => []),
+      fetchMiscExpenses(hostId, token).catch(() => []),
+    ]).then(([assigns, misc]) => {
+      if (cancelled) return;
+      const cleaning: CostItem[] = assigns
+        .filter((a) => a.hours != null && a.cleaner)
+        .map((a) => ({ date: a.date, amount: a.hours! * rateOn(a.cleaner!, a.date) }));
+      // Baseline hours (pay from before hours were tracked) belong to their
+      // month as a whole; the 1st puts them in it, exactly as the Pay tab does.
+      cleaners.forEach((c) => {
+        if (c.baselineMonth && c.baselineHours > 0)
+          cleaning.push({
+            date: `${c.baselineMonth}-01`,
+            amount: c.baselineHours * rateOn(c, `${c.baselineMonth}-01`),
+          });
+      });
+      setPeriodCosts({ key: viewPeriodKey, cleaning, misc });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, viewPeriod, viewPeriodKey, hostId, token, timeZone, todayKey, cleaners, isOpen]);
+
+  const weekdayOdds = useMemo(() => getRoomWeekdayOdds(monthMap), [monthMap]);
+
+  // Nights only, straight from the calendar — no fetch, like Monthly Bookings.
+  const periodBookings = useMemo(
+    () => buildPeriodBookings({ period: viewPeriod, todayKey, monthMap, rooms }),
+    [viewPeriod, todayKey, monthMap, rooms],
+  );
+
+  const periodView = useMemo(() => {
+    if (!periodCosts || periodCosts.key !== viewPeriodKey) return null;
+    const input = {
+      weekdayOdds,
+      period: viewPeriod,
+      todayKey,
+      monthMap,
+      rooms,
+      charges: allCharges.map((c) => ({ date: c.date, amount: c.amount })),
+      chargePattern: pattern,
+      cleaningCosts: periodCosts.cleaning,
+      miscExpenses: periodCosts.misc,
+      // The month the This Month card shows, priced turnover by turnover there.
+      cleaningOverride: { month: viewedMonthKey, amount: estimatedCleaningFee },
+    };
+    const overview = buildPeriodOverview(input);
+    // The same period last year to the same day: like for like, so December's
+    // bookings are not set against a year that has only reached June. Gross
+    // only — last year's cleaning is outside the range fetched, and gross is the
+    // comparison asked.
+    const lastYear =
+      overview.phase === "future"
+        ? null
+        : periodTotals(input, periodStart(periodYearBefore(viewPeriod)), sameDayLastYear(overview.toDateEnd));
+    return { overview, lastYear };
+  }, [periodCosts, viewPeriodKey, viewPeriod, todayKey, monthMap, rooms, allCharges, pattern, viewedMonthKey, estimatedCleaningFee, weekdayOdds]);
+
 
   // Swipe the bars to change week.
   //
@@ -771,32 +1384,66 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
         </span>
       </div>
 
-      {/* Tabs: this month · profit trend · booking trend · day-of-week.
-          Two rows of two rather than four across — four tabs on a phone would
-          shrink each label past reading, and these labels are already long. */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
+      {/* Period: This Month and Weekly on top, then the three periods that
+          split into profit and bookings, in a row of their own, shortest
+          first. */}
+      <div className="flex flex-col gap-1 rounded-xl bg-gray-100 p-1">
         {(
           [
-            ["month", "This Month"],
-            ["weekday", "Weekly"],
-            ["profit", "Monthly Profit"],
-            ["bookings", "Monthly Bookings"],
+            [
+              ["month", "This Month"],
+              ["weekday", "Weekly"],
+            ],
+            [
+              ["monthly", "Monthly"],
+              ["quarterly", "Quarterly"],
+              ["yearly", "Yearly"],
+            ],
           ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setTab(k)}
-            // nowrap: "Monthly Bookings" would otherwise wrap on a phone and
-            // leave this tab two lines tall next to "This Month".
-            className={`whitespace-nowrap rounded-lg py-1.5 text-[11px] font-semibold transition-colors ${
-              tab === k ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"
-            }`}
-          >
-            {label}
-          </button>
+        ).map((row, r) => (
+          <div key={r} className={`grid gap-1 ${row.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+            {row.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setView(k)}
+                aria-pressed={view === k}
+                className={`whitespace-nowrap rounded-lg py-1.5 text-[11px] font-semibold transition-colors ${
+                  view === k ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
+
+      {/* Profit or Bookings — the choice that changes everything below it, so
+          it is the most visible control on the panel: a solid colour on the
+          one chosen, rather than the quiet white of the period tabs above. */}
+      {(view === "monthly" || view === "quarterly" || view === "yearly") && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl border-2 border-emerald-600 p-1" role="group" aria-label="Show profit or bookings">
+          {(
+            [
+              ["profit", "Profit"],
+              ["bookings", "Bookings"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setMeasure(k)}
+              aria-pressed={measure === k}
+              className={`rounded-lg py-2 text-sm font-bold transition-colors ${
+                measure === k ? "bg-emerald-600 text-white shadow-sm" : "text-emerald-700 hover:bg-emerald-50"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {tab === "weekday" && (
         <>
@@ -1136,6 +1783,43 @@ const AvailabilitiesModal = ({ monthMap, rooms, currentMonth, airbnbName, hostId
             </p>
           </div>
         ))}
+
+      {isPeriodTab && (
+        <>
+          {/* Period picker, the same shape as the week picker above it. One
+              year and one quarter are remembered across all four tabs, so
+              going from Quarterly Profit to Quarterly Bookings — or up to the
+              year it belongs to — keeps your place. */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-gray-200 px-2 py-1.5">
+            <button
+              type="button"
+              onClick={() => stepPeriod(-1)}
+              disabled={atFirst}
+              className="rounded-lg px-2 py-1 text-sm font-bold text-gray-500 hover:bg-gray-100 disabled:opacity-30"
+              aria-label={isQuarterTab ? "Previous quarter" : "Previous year"}
+            >
+              ‹
+            </button>
+            <span className="text-xs font-bold text-gray-700">{periodLabel(viewPeriod)}</span>
+            <button
+              type="button"
+              onClick={() => stepPeriod(1)}
+              disabled={atLast}
+              className="rounded-lg px-2 py-1 text-sm font-bold text-gray-500 hover:bg-gray-100 disabled:opacity-30"
+              aria-label={isQuarterTab ? "Next quarter" : "Next year"}
+            >
+              ›
+            </button>
+          </div>
+          {tab === "yearBookings" || tab === "quarterBookings" ? (
+            <PeriodBookingsPanel bookings={periodBookings} rooms={rooms} />
+          ) : periodView ? (
+            <PeriodProfitPanel overview={periodView.overview} lastYear={periodView.lastYear} />
+          ) : (
+            <p className="py-8 text-center text-sm text-gray-400">Adding up {periodLabel(viewPeriod)}…</p>
+          )}
+        </>
+      )}
 
       {tab === "bookings" && (
         <div className="flex flex-col gap-4">
