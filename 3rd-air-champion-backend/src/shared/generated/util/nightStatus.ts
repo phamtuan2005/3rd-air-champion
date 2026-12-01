@@ -59,3 +59,15 @@ export const nightStatus = (
   if (roomsLeft < scopedRooms.length) return { status: "partial", roomsLeft, freeRooms };
   return { status: "available", roomsLeft, freeRooms };
 };
+
+// Whether TiBook offers a night for the guest's wish list (the ☆ on a
+// sold-out tile, "tap to wish-list" in the day list).
+//
+// Only a night the guest cannot have: sold out or blocked, and NOT their own.
+// Their own stay or hold makes a night "full" by the rule above — the hold
+// counts as taken, as it must — so "full" alone is not enough. The month grid
+// asked only that, and a guest's held King nights came up marked "sold out"
+// with a ☆ to wish-list them (2026-12-01). Kept here, beside the rule that
+// calls the night full, so the grid and the list cannot answer differently.
+export const canWishListNight = (status: TileStatus, ownNight: boolean): boolean =>
+  !ownNight && (status === "full" || status === "blocked");
