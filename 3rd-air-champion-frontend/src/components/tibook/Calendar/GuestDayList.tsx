@@ -3,7 +3,7 @@ import type { MutableRefObject } from "react";
 import { addDays, isSameDay, parseISO, startOfToday } from "date-fns";
 import { useTiBookTheme, useRoomChip } from "../../../contexts/TiBookThemeContext";
 import { t, useTiBookLang } from "../../../contexts/TiBookLanguageContext";
-import { nightKey, nightStatus } from "../../../util/nightStatus";
+import { canWishListNight, nightKey, nightStatus } from "../../../util/nightStatus";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { roomType } from "../../../util/types/roomType";
 import { dayType } from "../../../util/types/dayType";
@@ -295,7 +295,9 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
     const inCart = data.cartDates.has(key);
     const isWishlisted = data.wishListDates?.has(key) ?? false;
     const isNewWishList = data.newWishListDates?.has(key) ?? false;
-    const canWishList = data.canWishList && (status === "full" || status === "blocked");
+    // Not the guest's own night: those are drawn by renderStay and never
+    // reach this row (see the note on `detail` below).
+    const canWishList = data.canWishList && canWishListNight(status, false);
     const isToday = isSameDay(date, startOfToday());
     const isWeekend = date.getDay() === 0 || date.getDay() === 6;
     const gone = status === "past";

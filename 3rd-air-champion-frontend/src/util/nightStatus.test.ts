@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nightStatus } from "./nightStatus";
+import { canWishListNight, nightStatus } from "./nightStatus";
 import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
 import { bookingType } from "./types/bookingType";
@@ -66,5 +66,27 @@ describe("what a guest is told about one night", () => {
     const s = nightStatus(night, [queen], new Map([[key, day({ bookings: [bookedIn(king)] })]]), undefined, today);
     expect(s.status).toBe("available");
     expect(s.roomsLeft).toBe(1);
+  });
+});
+
+describe("when a night is offered for the wish list", () => {
+  it("offers a night the guest cannot have: sold out or blocked", () => {
+    expect(canWishListNight("full", false)).toBe(true);
+    expect(canWishListNight("blocked", false)).toBe(true);
+  });
+
+  it("never offers a night that is free, partly free or gone", () => {
+    expect(canWishListNight("available", false)).toBe(false);
+    expect(canWishListNight("partial", false)).toBe(false);
+    expect(canWishListNight("past", false)).toBe(false);
+  });
+
+  // The guest's own hold makes the night full — it counts as taken — so a
+  // held night with the rest of the house booked reads "full". It is theirs,
+  // not a wish: a guest saw a ☆ on their own held King nights (2026-12-01).
+  it("never offers the guest's own night, though their hold makes it full", () => {
+    const s = nightStatus(night, [king], new Map(), new Map([[key, new Set([king.id])]]), today);
+    expect(s.status).toBe("full");
+    expect(canWishListNight(s.status, true)).toBe(false);
   });
 });

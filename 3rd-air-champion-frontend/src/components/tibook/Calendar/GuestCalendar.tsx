@@ -8,7 +8,7 @@ import { dayType } from "../../../util/types/dayType";
 import { roomType } from "../../../util/types/roomType";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { useTiBookTheme, useRoomChip, useCalendarView } from "../../../contexts/TiBookThemeContext";
-import { nightStatus } from "../../../util/nightStatus";
+import { canWishListNight, nightStatus } from "../../../util/nightStatus";
 import GuestDayList from "./GuestDayList";
 import { MONTHS_FORWARD, appliedMonthTrigger, HOLD_HATCH, HOLD_HATCH_TILE } from "./calendarScroll";
 
@@ -608,7 +608,6 @@ const MonthGrid = ({
     const cellLeft = isToday && largeType ? widthCap(metaSize, tileWidth - TODAY_RING, LEFT_EMS) : leftSize;
     const { status, roomsLeft } = getStatus(date);
     const canBook = !isOutside && (status === "available" || status === "partial");
-    const canWishList = !isOutside && !!onWishListClick && (status === "full" || status === "blocked");
     const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const inCart = cartDates.has(dateKey);
     const isWishlisted = wishListDates?.has(dateKey) ?? false;
@@ -638,6 +637,18 @@ const MonthGrid = ({
     // reminder. Confirmed stays win if a date somehow has both.
     const resBars = reservedBars.get(dateKey);
     const isReservedNight = !!resBars?.pm && !inCart && !isStayNight;
+    // The guest's OWN night: a stay, or a hold they have not paid for yet.
+    //
+    // To the availability rule it is "full" — the guest's stay is what fills
+    // it, and a hold counts as occupied, as it must. So without this the tile
+    // read as a stranger's sold-out night: "sold out" under the date and the
+    // ☆ that offers it for the wish list. Stays were spared that; holds were
+    // not, so a guest saw their own held King nights marked sold out with a
+    // star on them (2026-12-01), and tapping the star put a night they already
+    // hold on their own wish list. A night that is theirs is not a wish —
+    // TiBook's free-wish list and the backend's wish-list job already skip it.
+    const isOwnNight = isStayNight || isReservedNight;
+    const canWishList = !isOutside && !!onWishListClick && canWishListNight(status, isOwnNight);
 
     // How wide a room name may run, in px.
     //
@@ -778,7 +789,7 @@ const MonthGrid = ({
             className={`pointer-events-none absolute left-1 top-1 z-20 h-2 w-2 rounded-full bg-current ${inCart ? "text-white" : theme.alertText}`}
           />
         )}
-        {isNewWishList && !inCart && (
+        {isNewWishList && !inCart && !isOwnNight && (
           <div className={`absolute inset-1 rounded-lg ${theme.tileWishBg} pointer-events-none`} />
         )}
         <span className={`${numberClass} relative z-10`} style={{ fontSize: dateSize }}>
@@ -799,7 +810,7 @@ const MonthGrid = ({
             {showRoomsLeft && !veryTightRow ? `${inCart ? " " : ""}${t("{n} left", { n: roomsLeft })}` : ""}
           </span>
         )}
-        {!simplified && !inCart && !isStayNight && (status === "full" || status === "blocked") && (
+        {!simplified && !inCart && !isOwnNight && (status === "full" || status === "blocked") && (
           <>
             {!veryTightRow && (
             <div className="relative z-10 flex flex-col items-center gap-0.5">
