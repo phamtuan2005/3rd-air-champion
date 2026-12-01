@@ -13,6 +13,7 @@ import RoomBadge from "../components/shared/RoomBadge";
 import GuestFigures from "../components/shared/GuestFigures";
 import SofaBedTag from "../components/shared/SofaBedTag";
 import EarlyCheckinTag from "../components/shared/EarlyCheckinTag";
+import SpecialRequestTag from "../components/shared/SpecialRequestTag";
 import MonthlyBars from "../components/shared/MonthlyBars";
 import { verdictLabel } from "../util/feedbackVerdict";
 import FeedbackReply from "../components/shared/FeedbackReply";
@@ -919,7 +920,9 @@ const TiWork = () => {
                             className={`flex min-w-0 flex-col gap-1.5 ${
                               r.earlyCheckin
                                 ? "rounded-xl border-2 border-orange-500 bg-orange-50 px-2 py-1.5"
-                                : ""
+                                : r.specialRequest
+                                  ? "rounded-xl border-2 border-teal-300 px-2 py-1.5"
+                                  : ""
                             }`}
                           >
                           <div className="flex flex-wrap items-center gap-2">
@@ -940,6 +943,12 @@ const TiWork = () => {
                               <EarlyCheckinTag on wrap label="Early check-in · clean first" />
                             </div>
                           )}
+                          {/* The guest's own request, in the host's words,
+                              INSIDE the room's outline and named for it. As a
+                              loose line under the room it sat between Cute and
+                              Cozy, and the cleaner could not tell which room
+                              it was for (host, 2026-11-24). */}
+                          <SpecialRequestTag text={r.specialRequest} room={r.name} />
                           </div>
                           {/* What the guest who stayed after THIS clean of THIS
                               room said — under the room, not under the day. Hung
@@ -969,7 +978,9 @@ const TiWork = () => {
                               <HiPlusCircle aria-hidden className="h-4 w-4 shrink-0" />
                               {job.name}
                             </span>
-                            <span className="text-sm font-semibold text-fuchsia-700">{job.note || "extra job"}</span>
+                            {/* Wraps, and keeps the host's line breaks: notes
+                                run to several lines now (up to 500 characters). */}
+                            <span className="min-w-0 whitespace-pre-line break-words text-sm font-semibold text-fuchsia-700">{job.note || "extra job"}</span>
                           </div>
                         ))}
                       </div>
