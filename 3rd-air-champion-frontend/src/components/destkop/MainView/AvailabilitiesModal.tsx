@@ -377,6 +377,22 @@ const PeriodProfitPanel = ({
     </div>
   );
   const b = (n: number) => <span className="font-bold text-gray-900">{dollars(n)}</span>;
+  // A YEAR leads with gross, at hero size, and net follows smaller under the
+  // costs (host, 2026-12-01): over a whole year the question is first how much
+  // the house took in. Quarters keep net on top — asked for the year only.
+  const grossFirst = y.period.months === 12;
+  const netLine = (label: string, n: number) => (
+    <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-2">
+      <span className="text-sm font-bold text-gray-800">{label}</span>
+      <span
+        className={`shrink-0 text-2xl font-extrabold tabular-nums ${
+          n >= 0 ? "text-emerald-600" : "text-rose-600"
+        }`}
+      >
+        {dollars(n)}
+      </span>
+    </div>
+  );
   const occupancy = t.availableNights > 0 ? Math.round((t.roomNights / t.availableNights) * 100) : 0;
   const change =
     lastYear && lastYear.gross > 0 ? Math.round(((t.gross - lastYear.gross) / lastYear.gross) * 100) : null;
@@ -393,9 +409,17 @@ const PeriodProfitPanel = ({
               progress is never measured against a finished one. On gross,
               not net: last year's cleaning is not fetched. */}
           <Hero
-            label="Net profit"
-            value={dollars(t.net)}
-            tone={t.net >= 0 ? "good" : "bad"}
+            label={grossFirst ? "Gross profit" : "Net profit"}
+            value={dollars(grossFirst ? t.gross : t.net)}
+            tone={grossFirst || t.net >= 0 ? "good" : "bad"}
+            sub={
+              grossFirst ? (
+                <>
+                  Direct {b(t.direct)} · AirBnB {b(t.airbnb)}
+                  {t.charges > 0 && <> · Guest charges {b(t.charges)}</>}
+                </>
+              ) : undefined
+            }
             badge={
               lastYear && change != null ? (
                 <ChangeBadge
@@ -415,18 +439,20 @@ const PeriodProfitPanel = ({
             {/* Where the money came from, because the three arrive differently:
                 AirBnB pays out on its own schedule, direct guests pay the house,
                 and charges are often still owed. */}
-            {row(
-              "Gross",
-              dollars(t.gross),
-              "text-emerald-600",
-              <>
-                Direct {b(t.direct)} · AirBnB {b(t.airbnb)}
-                {t.charges > 0 && <> · Guest charges {b(t.charges)}</>}
-              </>,
-            )}
+            {!grossFirst &&
+              row(
+                "Gross",
+                dollars(t.gross),
+                "text-emerald-600",
+                <>
+                  Direct {b(t.direct)} · AirBnB {b(t.airbnb)}
+                  {t.charges > 0 && <> · Guest charges {b(t.charges)}</>}
+                </>,
+              )}
             {row("Cleaning fee", `−${dollars(t.cleaning)}`, "text-rose-600")}
             {row("Misc fee", `−${dollars(t.misc)}`, "text-rose-600")}
           </div>
+          {grossFirst && netLine("Net profit", t.net)}
           <p className="text-xs text-gray-600">
             <span className="font-bold text-gray-900">{t.roomNights.toLocaleString()}</span> room-nights sold of{" "}
             {t.availableNights.toLocaleString()} (<span className="font-bold text-gray-900">{occupancy}%</span>) ·{" "}
@@ -441,15 +467,16 @@ const PeriodProfitPanel = ({
             {y.phase === "future" ? `${w.label}, expected` : `The whole of ${w.label}, expected`}
           </h3>
           <Hero
-            label="Net profit (est.)"
-            value={dollars(y.expected.net)}
-            tone={y.expected.net >= 0 ? "good" : "bad"}
+            label={grossFirst ? "Gross profit (est.)" : "Net profit (est.)"}
+            value={dollars(grossFirst ? y.expected.gross : y.expected.net)}
+            tone={grossFirst || y.expected.net >= 0 ? "good" : "bad"}
           />
           <div className="flex flex-col gap-1 border-t border-gray-200 pt-2">
-            {row("Gross", dollars(y.expected.gross), "text-emerald-600")}
+            {!grossFirst && row("Gross", dollars(y.expected.gross), "text-emerald-600")}
             {row("Cleaning fee (est.)", `−${dollars(y.expected.cleaning)}`, "text-rose-600")}
             {row("Misc fee", `−${dollars(y.expected.misc)}`, "text-rose-600")}
           </div>
+          {grossFirst && netLine("Net profit (est.)", y.expected.net)}
           {/* How the estimate is made, so a number that looks wrong can be
               checked rather than taken on trust. */}
           {/* The This Month card's Total counts every open night as sold, so
