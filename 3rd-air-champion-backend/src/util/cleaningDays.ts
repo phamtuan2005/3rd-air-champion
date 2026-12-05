@@ -102,7 +102,11 @@ export const loadCleaningDays = async (
     calendar: host.calendar,
     date: { $gte: from, $lte: to },
   }).select(
-    "date isBlocked blockedRooms bookings.room bookings.startDate bookings.endDate bookings.reserved",
+    // lateCheckout, notes and specialRequest: TiWork puts a room whose guest
+    // leaves late at the END of the visit and says from what time, read
+    // from the host's words (util/lateCheckout, host 2026-12-05).
+    "date isBlocked blockedRooms bookings.room bookings.startDate bookings.endDate bookings.reserved " +
+      "bookings.lateCheckout bookings.notes bookings.specialRequest",
   );
 
   for (const day of days) {
@@ -120,6 +124,9 @@ export const loadCleaningDays = async (
           startDate: new Date(b.startDate).toISOString(),
           endDate: new Date(b.endDate).toISOString(),
           reserved: !!b.reserved,
+          lateCheckout: !!b.lateCheckout,
+          notes: String(b.notes ?? ""),
+          specialRequest: String(b.specialRequest ?? ""),
         })),
     } as unknown as dayType);
   }

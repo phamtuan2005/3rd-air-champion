@@ -1,4 +1,5 @@
 import { firstName } from "../../../util/firstName";
+import { lateCheckoutTime } from "../../../util/lateCheckout";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayType } from "../../../util/types/dayType";
 import { bookingType, feesTotal } from "../../../util/types/bookingType";
@@ -301,7 +302,14 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
         // The host's own words for the arriving stay, so the text carries what
         // TiWork shows under the room.
         const req = it.nextCheckIn?.specialRequest?.trim() ? ` · 📝 ${it.nextCheckIn.specialRequest.trim()}` : "";
-        return `${i + 1}. ${room} — for ${n} guest${n === 1 ? "" : "s"}${early}${sofa}${req}`;
+        // A guest still in the room this morning: the list already puts the
+        // room last, and the text says why and from when (host, 2026-12-05).
+        const lateAt = it.vacatedToday && it.booking.lateCheckout ? lateCheckoutTime(it.booking) : null;
+        const late =
+          it.vacatedToday && it.booking.lateCheckout
+            ? ` · 🕐 LATE CHECKOUT, ${lateAt ? `start after ${lateAt.label}` : "clean last"}`
+            : "";
+        return `${i + 1}. ${room} — for ${n} guest${n === 1 ? "" : "s"}${early}${late}${sofa}${req}`;
       });
       body =
         `Hi ${first}! Cleaning for today (${dayLabel}) — ${mine.length} room${mine.length === 1 ? "" : "s"}, in suggested order:\n` +
@@ -689,6 +697,9 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
                           ? firstName(booking.guest.alias || booking.alias || booking.guest.name)
                           : firstName(booking.guest.name)}{" "}
                         requested late checkout
+                        {/* The hour, read from the special request or notes,
+                            so "clean it last" comes with "from when". */}
+                        {lateCheckoutTime(booking) && <> · leaves {lateCheckoutTime(booking)!.label}</>}
                       </p>
                     )}
                     {isCompleted && (
