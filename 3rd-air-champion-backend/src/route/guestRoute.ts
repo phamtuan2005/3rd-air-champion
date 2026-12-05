@@ -2,7 +2,7 @@ import express, { Response, Request } from "express";
 import { sendGraphQLRequest } from "./util/sendToGraphQL";
 import { lookupAirbnbHistory } from "../util/airbnbHistory";
 import Guest from "../model/guestSchema";
-import { applyGuestCredit, guestCreditSummary } from "../util/guestCredit";
+import { guestCreditOf } from "../util/guestCredit";
 
 const router = express.Router();
 
@@ -373,8 +373,8 @@ router.get("/airbnb-history", async (req: Request, res: any) => {
   }
 });
 
-// A guest's credit — money the house owes them, taken off their next stays by
-// itself (util/guestCredit). Read for the booking window; given from it.
+// A guest's credit — money the house owes them, kept on the guest
+// (util/guestCredit). Read and set from the booking window.
 const ownGuest = async (req: Request, id: unknown) => {
   const { hostId } = (req as any).user ?? {};
   if (!hostId || typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id)) return null;
@@ -384,41 +384,30 @@ const ownGuest = async (req: Request, id: unknown) => {
 router.get("/credit/:id", async (req: Request, res: any) => {
   try {
     if (!(await ownGuest(req, req.params.id))) return res.status(404).json({ error: "Guest not found" });
-    res.status(200).json(await guestCreditSummary(req.params.id));
+    res.status(200).json(await guestCreditOf(req.params.id));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// Give credit: ADDS to what was given before, and puts it straight onto the
-// guest's next stay if they have one. A negative amount takes credit back —
-// but never below what their stays already use, or a stay would be showing
-// money off that nobody gave.
-router.post("/credit", async (req: Request, res: any) => {
+// SETS the credit — the amount the guest has now, not an amount to add. The
+// host fixes a typo by typing the right number, and removes it (used, or a
+// mistake) with 0, which clears the reason too.
+router.put("/credit", async (req: Request, res: any) => {
   const { id, amount, note } = req.body ?? {};
   try {
     const guest: any = await ownGuest(req, id);
     if (!guest) return res.status(404).json({ error: "Guest not found" });
     if (guest.name === "AirBnB")
       return res.status(400).json({ error: "Give credit to the guest by name, not to AirBnB." });
-    const add = Math.round(Number(amount) * 100) / 100;
-    if (!Number.isFinite(add) || add === 0 || Math.abs(add) > 10000)
+    const credit = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(credit) || credit < 0 || credit > 10000)
       return res.status(400).json({ error: "Enter an amount in dollars." });
-    const before = await guestCreditSummary(id);
-    const granted = Math.round(((before?.granted ?? 0) + add) * 100) / 100;
-    if (granted < (before?.used ?? 0))
-      return res.status(400).json({ error: `Their stays already use $${before?.used} of it.` });
     await Guest.updateOne(
       { _id: id },
-      {
-        $set: {
-          creditGranted: granted,
-          ...(typeof note === "string" && note.trim() ? { creditNote: note.trim().slice(0, 200) } : {}),
-        },
-      },
+      { $set: { credit, creditNote: credit > 0 ? String(note ?? "").trim().slice(0, 200) : "" } },
     );
-    await applyGuestCredit(id);
-    res.status(200).json(await guestCreditSummary(id));
+    res.status(200).json(await guestCreditOf(id));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

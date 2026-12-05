@@ -179,7 +179,7 @@ export const booking: Record<string, string> = {
     "您原计划在 {date} 前付款。如果需要多一点时间也没关系，告诉 {host} 一声就好。",
   "You said you'd send payment by {date} — thank you!": "您说会在 {date} 前付款，谢谢您！",
   "{amount} fees": "费用 {amount}",
-  "{amount} credit applied": "已抵扣余额 {amount}",
+  "Your credit": "您的余额",
   "{amount} loyalty discount applied": "已减免老客优惠 {amount}",
   Total: "总计",
   "Total to pay": "应付总额",

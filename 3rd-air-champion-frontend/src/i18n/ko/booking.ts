@@ -179,7 +179,7 @@ export const booking: Record<string, string> = {
     "{date}까지 결제하실 예정이었어요. 시간이 조금 더 필요하셔도 괜찮아요. {host} 님께 알려 주세요.",
   "You said you'd send payment by {date} — thank you!": "{date}까지 결제해 주신다고 하셨죠. 감사해요!",
   "{amount} fees": "수수료 {amount}",
-  "{amount} credit applied": "크레딧 {amount} 적용",
+  "Your credit": "내 크레딧",
   "{amount} loyalty discount applied": "단골 할인 {amount} 적용",
   Total: "합계",
   "Total to pay": "결제할 총액",

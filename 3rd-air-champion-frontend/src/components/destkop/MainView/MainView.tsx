@@ -2098,7 +2098,6 @@ const MainView = ({
           onAirbnbPriceUpdate={onAirbnbPriceUpdate}
           onFeesUpdate={onFeesUpdate}
           onSpecialRequestUpdate={onSpecialRequestUpdate}
-          onCreditChanged={() => setIsCalendarLoading(true)}
           onPricingUpdate={onPricingUpdate}
           onRequestRemove={(b) => {
             setSelectedBooking(null);

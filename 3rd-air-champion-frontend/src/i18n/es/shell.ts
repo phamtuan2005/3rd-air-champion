@@ -38,7 +38,7 @@ export const shell: Record<string, string> = {
   "{n} nights": "{n} noches",
   "with us since {date}": "con nosotros desde {date}",
   "You have a ${amount} credit with us": "Tienes un crédito de ${amount} con nosotros",
-  "It comes off your next booking by itself.": "Se descuenta solo de tu próxima reserva.",
+  "It comes off what you pay next.": "Se descuenta de tu próximo pago.",
   "Thank you — you have ${amount} off every night": "Gracias: tienes ${amount} de descuento cada noche",
   "It is already taken off the totals below. Our way of saying we are glad you keep coming back.":
     "Ya está descontado de los totales de abajo. Es nuestra forma de decirte que nos alegra que sigas volviendo.",

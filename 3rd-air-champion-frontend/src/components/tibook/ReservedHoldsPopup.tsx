@@ -18,11 +18,6 @@ export interface ReservedHold {
   // because this is the screen where she decides to send money, and
   // "+ $-5 fees" reads as a mistake sitting on top of a kindness.
   discount?: number;
-  // Credit the house owed her, taken off this stay (a room move, a refund).
-  // Positive magnitude, and NOT folded into `discount`: "loyalty discount"
-  // would thank her for coming back when what happened is that the house
-  // put something right (host, 2026-12-05).
-  credit?: number;
   // yyyy-MM-dd this guest told the host they would pay. Their own words, said
   // back to them — a date they chose is a firmer thing to act on than a vague
   // "pending payment", and they can see it without having to ask.
@@ -31,6 +26,11 @@ export interface ReservedHold {
 
 interface ReservedHoldsPopupProps {
   holds: ReservedHold[];
+  // Credit the house owes this guest (a room move, a refund). The GUEST's, not
+  // any one hold's (host, 2026-12-05), so it comes off the total she is asked
+  // to send rather than off a room — and is shown on its own line, so the
+  // smaller number explains itself.
+  credit?: number;
   hostName?: string;
   hostPhone?: string; // guest texts this to arrange payment
   onClose: () => void;
@@ -39,7 +39,7 @@ interface ReservedHoldsPopupProps {
 // A gentle heads-up the guest sees when the host is HOLDING room(s) for them that
 // aren't paid yet. It summarizes the holds and asks them to pay so the rooms
 // aren't released — warm, not threatening.
-const ReservedHoldsPopup = ({ holds, hostName, hostPhone, onClose }: ReservedHoldsPopupProps) => {
+const ReservedHoldsPopup = ({ holds, credit = 0, hostName, hostPhone, onClose }: ReservedHoldsPopupProps) => {
   const { theme } = useTiBookTheme();
   const roomChip = useRoomChip();
   const hostFirstName = (hostName ?? "").split(" ")[0] || "the host";
@@ -52,13 +52,17 @@ const ReservedHoldsPopup = ({ holds, hostName, hostPhone, onClose }: ReservedHol
   // money needs to know how much; without it the only way to find out was to ask,
   // which is a message and a wait standing between them and paying.
   const costOf = (h: ReservedHold) =>
-    h.nightly == null ? null : h.nightly * h.nights + (h.fees ?? 0) - (h.discount ?? 0) - (h.credit ?? 0);
+    h.nightly == null ? null : h.nightly * h.nights + (h.fees ?? 0) - (h.discount ?? 0);
   // Only totalled when EVERY hold has a price. A total missing one room still
   // reads as the whole amount, and would be quoted back short.
   const priced = holds.map(costOf);
-  const total = priced.every((p) => p != null)
+  const holdsTotal = priced.every((p) => p != null)
     ? (priced as number[]).reduce((sum, p) => sum + p, 0)
     : null;
+  // Her credit, taken off what she sends — never below $0. With no total to
+  // take it from, it is still named on its own line below.
+  const creditUsed = holdsTotal != null ? Math.min(credit, Math.max(0, holdsTotal)) : 0;
+  const total = holdsTotal != null ? holdsTotal - creditUsed : null;
   const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
   // The soonest date this guest gave across their holds, and whether it has
   // passed. String comparison on zero-padded yyyy-MM-dd, so no timezone can
@@ -190,11 +194,6 @@ const ReservedHoldsPopup = ({ holds, hostName, hostPhone, onClose }: ReservedHol
                       &hearts; {t("{amount} loyalty discount applied", { amount: money(h.discount) })}
                     </p>
                   )}
-                  {!!h.credit && (
-                    <p className={`text-[11px] font-semibold ${theme.textPrimary}`}>
-                      ✓ {t("{amount} credit applied", { amount: money(h.credit) })}
-                    </p>
-                  )}
                   {costOf(h) != null && (
                     <p className={`text-sm font-bold ${theme.surfaceText}`}>{shownPrice(costOf(h)!)}</p>
                   )}
@@ -210,6 +209,14 @@ const ReservedHoldsPopup = ({ holds, hostName, hostPhone, onClose }: ReservedHol
             above it in a scroller, it is also the part that would be furthest
             out of reach. */}
         <div className={`shrink-0 border-t ${theme.surfaceBorder} px-4 pb-4 pt-3`}>
+          {credit > 0 && (
+            <div className="mb-1.5 flex items-center justify-between px-3">
+              <span className={`text-sm font-semibold ${theme.textPrimary}`}>✓ {t("Your credit")}</span>
+              <span className={`text-sm font-bold ${theme.textPrimary}`}>
+                {creditUsed > 0 ? `−${money(creditUsed)}` : money(credit)}
+              </span>
+            </div>
+          )}
           {total != null && (
             <div className={`flex items-center justify-between rounded-xl border ${theme.warmBorder} ${theme.warmFill} px-3 py-2`}>
               <span className={`text-sm font-semibold ${theme.warmStrong}`}>

@@ -67,12 +67,10 @@ const guestSchema = new mongoose.Schema(
     // turns it into ONE per-stay fee (see loyaltyDiscount.ts on the frontend).
     loyaltyDiscountPerNight: { type: Number, default: 0, min: 0 },
     // Credit the house OWES the guest — Alaa's $25 for being moved from King
-    // and Queen to Chill (2026-12-05). Dollars GIVEN in total, never "what is
-    // left": what is left is worked out from the "Credit" lines on the guest's
-    // stays (util/guestCredit). A stored balance would go wrong the first time
-    // a stay carrying credit was unbooked or modified; this way the credit
-    // comes back by itself when the stay it sat on is gone.
-    creditGranted: { type: Number, default: 0, min: 0 },
+    // and Queen to Chill (2026-12-05). The guest's, not a stay's: TiBook shows
+    // it beside what they owe, and the host edits or removes it in TiMag once
+    // it is used (see util/guestCredit for why it is not written onto stays).
+    credit: { type: Number, default: 0, min: 0 },
     // Why, in the host's words — shown to the guest with the credit.
     creditNote: { type: String, default: "" },
     host: { type: mongoose.Schema.ObjectId, ref: "Host", required: true },
