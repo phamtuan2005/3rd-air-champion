@@ -186,7 +186,7 @@ const GuestLoyaltyBanner = ({ firstName, totalStays, totalNights, memberSince, l
           </p>
           <p className={`text-[11px] ${theme.surfaceMuted} mt-0.5 leading-relaxed`}>
             {creditNote && <>{creditNote} · </>}
-            {t("It comes off your next booking by itself.")}
+            {t("It comes off what you pay next.")}
           </p>
         </div>
       )}

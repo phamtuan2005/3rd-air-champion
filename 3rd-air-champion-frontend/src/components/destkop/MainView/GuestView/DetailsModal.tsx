@@ -50,9 +50,6 @@ interface DetailsModalProps {
   onAirbnbPriceUpdate?: (bookingId: string, airbnbPrice: number) => void;
   onFeesUpdate?: (bookingId: string, fees: feeType[]) => void;
   onSpecialRequestUpdate?: (bookingId: string, specialRequest: string) => Promise<void>;
-  // Credit was given: it may have just been written onto a stay, so the
-  // calendar reloads to show it.
-  onCreditChanged?: () => void;
   onPricingUpdate: (data: { guest: string; room: string; price: number }[]) => void;
   onRequestRemove?: (booking: bookingType) => void;
 }
@@ -81,7 +78,6 @@ const DetailsModal = ({
   onAirbnbPriceUpdate,
   onFeesUpdate,
   onSpecialRequestUpdate,
-  onCreditChanged,
   onPricingUpdate,
   onRequestRemove,
 }: DetailsModalProps) => {
@@ -830,7 +826,7 @@ const DetailsModal = ({
 
           {/* Credit the house owes this guest — not for AirBnB, whose stays all
               share one placeholder guest. */}
-          {!isAirBnB && <GuestCreditBox guestId={booking.guest.id} onChanged={onCreditChanged} />}
+          {!isAirBnB && <GuestCreditBox guestId={booking.guest.id} />}
 
           {/* Phone */}
           {!isAirBnB && booking.guest.phone && (

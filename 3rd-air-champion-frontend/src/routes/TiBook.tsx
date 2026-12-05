@@ -23,7 +23,6 @@ import MyBookingsSheet, { GuestBooking } from "../components/tibook/MyBookingsSh
 import StayDetailPopup from "../components/tibook/StayDetailPopup";
 import RoomPickerPopup from "../components/tibook/RoomPickerPopup";
 import ReservedHoldsPopup from "../components/tibook/ReservedHoldsPopup";
-import { CREDIT_FEE_LABEL } from "../util/guestCredit";
 import WishFreeCard from "../components/tibook/WishFreeCard";
 import { getGuestWishList, toggleWishListDate } from "../util/wishListOperations";
 import WishListDatePopup from "../components/tibook/WishListDatePopup";
@@ -580,6 +579,8 @@ const TiBookInner = () => {
   // rates so the room cards can strike her rate through and print what she
   // actually pays — she was only ever told about it inside My Bookings.
   const [myLoyaltyPerNight, setMyLoyaltyPerNight] = useState(0);
+  // Credit the house owes this guest — taken off the total in the holds popup.
+  const [myCredit, setMyCredit] = useState(0);
   useEffect(() => {
     if (!guestPhone || !currentHost) {
       setMyRates(new Map());
@@ -595,11 +596,12 @@ const TiBookInner = () => {
         });
         setMyRates(next);
         setMyLoyaltyPerNight(Number(guest?.loyaltyDiscountPerNight) || 0);
+        setMyCredit(Number(guest?.creditLeft) || 0);
         setMyGuestId(guest?.id);
       })
       // A rate we cannot fetch is simply not shown. The room's own price is
       // still there, and a wrong price is far worse than a missing one.
-      .catch(() => { setMyRates(new Map()); setMyLoyaltyPerNight(0); setMyGuestId(undefined); });
+      .catch(() => { setMyRates(new Map()); setMyLoyaltyPerNight(0); setMyCredit(0); setMyGuestId(undefined); });
   }, [guestPhone, currentHost]);
 
   const reservedStays = useMemo(
@@ -641,12 +643,7 @@ const TiBookInner = () => {
               .filter((f) => (Number(f.amount) || 0) > 0)
               .reduce((sum, f) => sum + (Number(f.amount) || 0), 0),
             discount: -(b.fees ?? [])
-              .filter((f) => (Number(f.amount) || 0) < 0 && f.label !== CREDIT_FEE_LABEL)
-              .reduce((sum, f) => sum + (Number(f.amount) || 0), 0),
-            // Her credit, on a line of its own: money the house owed her is
-            // not a loyalty discount (host, 2026-12-05).
-            credit: -(b.fees ?? [])
-              .filter((f) => f.label === CREDIT_FEE_LABEL)
+              .filter((f) => (Number(f.amount) || 0) < 0)
               .reduce((sum, f) => sum + (Number(f.amount) || 0), 0),
             expectedPayDate: b.expectedPayDate ?? "",
           };
@@ -1871,6 +1868,7 @@ const TiBookInner = () => {
       {reservedPopupOpen && reservedStays.length > 0 && (
         <ReservedHoldsPopup
           holds={reservedStays}
+          credit={myCredit}
           hostName={currentHost?.name}
           hostPhone={currentHost?.phone}
           onClose={() => setReservedPopupOpen(false)}
