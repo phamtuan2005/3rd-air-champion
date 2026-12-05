@@ -2,7 +2,7 @@ import express, { Request, Response } from "express";
 import mongoose from "mongoose";
 import Room from "../model/roomSchema";
 import { lookupAirbnbHistory } from "../util/airbnbHistory";
-import { guestCreditOf } from "../util/guestCredit";
+import { guestCreditsOf, unusedCredit } from "../util/guestCredit";
 import { sendGraphQLRequest } from "./util/sendToGraphQL";
 
 const router = express.Router();
@@ -164,10 +164,11 @@ router.post("/guest-by-phone", async (req: Request, res: any) => {
       // Their credit, so TiBook can tell them it is there. Same phone gate as
       // the agreed rates above: nothing a stranger with the number learns
       // beyond what this already answered.
-      const credit = guest?.id ? await guestCreditOf(guest.id).catch(() => null) : null;
-      res.status(200).json(
-        guest ? { ...guest, creditLeft: credit?.credit ?? 0, creditNote: credit?.note ?? "" } : guest,
-      );
+      // Only what is still owed: credits marked used are the host's record,
+      // not something to show the guest.
+      const own = guest?.id ? await guestCreditsOf(guest.id).catch(() => null) : null;
+      const open = unusedCredit(own?.credits ?? []);
+      res.status(200).json(guest ? { ...guest, creditLeft: open.total, creditNote: open.note } : guest);
     })
     .catch((error: any) => {
       res.status(500).json({ error: error.message });

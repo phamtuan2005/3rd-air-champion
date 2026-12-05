@@ -9,6 +9,7 @@ import { roomType } from "../../../../util/types/roomType";
 import RoomBadge from "../../../shared/RoomBadge";
 import PickerModal, { PickerOption } from "../../../shared/PickerModal";
 import CleanerAvatar from "../../../shared/CleanerAvatar";
+import GuestCreditBox from "../../../shared/GuestCreditBox";
 import { GUEST_AVATAR_PRESETS } from "../../../../util/guestAvatars";
 import { toStoredPhone, withUsCodeDropped } from "../../../../util/formatPhone";
 import { DANGER_BUTTON } from "../../../shared/dangerButton";
@@ -504,6 +505,16 @@ const ManageGuestModal = ({
                       : "Blank means this guest pays the room's usual rate. Enter 0 to comp a room. A saved rate can be changed, but not cleared."}
                   </p>
                 </div>
+              )}
+
+              {/* Credit the house owes this guest. Saved on its own, not by
+                  the form's Save below — like the rates, it is about the guest
+                  rather than any one booking (host, 2026-12-05). Never for the
+                  AirBnB placeholder, whose stays are many people's. Keyed by
+                  guest so a half-typed amount never follows the host to the
+                  next guest picked. */}
+              {!addMode && selectedGuest && selectedGuest.name !== "AirBnB" && (
+                <GuestCreditBox key={selectedGuest.id} guestId={selectedGuest.id} />
               )}
 
               {errorMessage && (

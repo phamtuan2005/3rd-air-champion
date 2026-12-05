@@ -68,11 +68,21 @@ const guestSchema = new mongoose.Schema(
     loyaltyDiscountPerNight: { type: Number, default: 0, min: 0 },
     // Credit the house OWES the guest — Alaa's $25 for being moved from King
     // and Queen to Chill (2026-12-05). The guest's, not a stay's: TiBook shows
-    // it beside what they owe, and the host edits or removes it in TiMag once
-    // it is used (see util/guestCredit for why it is not written onto stays).
-    credit: { type: Number, default: 0, min: 0 },
-    // Why, in the host's words — shown to the guest with the credit.
-    creditNote: { type: String, default: "" },
+    // the unused total beside what they owe (see util/guestCredit for why it is
+    // not written onto stays).
+    //
+    // A LIST, every credit ever given, each marked used or not: the host wants
+    // past credits kept and managed — edited, removed, their status changed —
+    // not overwritten by the next one (2026-12-05).
+    credits: [
+      {
+        amount: { type: Number, required: true, min: 0 },
+        note: { type: String, default: "" }, // why, in the host's words
+        givenOn: { type: String, default: "" }, // yyyy-MM-dd
+        used: { type: Boolean, default: false },
+        usedOn: { type: String, default: "" }, // yyyy-MM-dd, when marked used
+      },
+    ],
     host: { type: mongoose.Schema.ObjectId, ref: "Host", required: true },
   },
   { timestamps: true, optimisticConcurrency: true }
