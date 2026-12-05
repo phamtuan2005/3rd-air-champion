@@ -1,6 +1,7 @@
 import { addDays, startOfToday } from "date-fns";
 import { dayType } from "./types/dayType";
 import { bookingType } from "./types/bookingType";
+import { lateCheckoutTime } from "./lateCheckout";
 
 // How far back a vacated-but-never-cleaned room stays on the list.
 export const CLEANING_LOOKBACK_DAYS = 14;
@@ -137,7 +138,22 @@ export const getCleaningItems = (
 
   // Urgency order: earliest next check-in first (no check-in last); early
   // check-in requests float up, late checkouts sink within the same day.
+  //
+  // A room whose guest leaves LATE this morning goes below everything else,
+  // whatever its next arrival. It is not free to clean until they leave, so the
+  // cleaner does every other room first. Sinking it only among same-day
+  // arrivals put Cozy (late checkout, arriving today) above King (arriving
+  // Monday), and the order told the cleaner to start on an occupied room
+  // (host, 2026-12-05).
   return items.sort((a, b) => {
+    const waits = (it: CleaningItem) => (it.vacatedToday && it.booking.lateCheckout ? 1 : 0);
+    if (waits(a) !== waits(b)) return waits(a) - waits(b);
+    // Two late rooms: the guest who leaves first is cleaned first. A time
+    // nobody wrote down goes after the known ones -- it could be any hour.
+    if (waits(a) && waits(b)) {
+      const at = (it: CleaningItem) => lateCheckoutTime(it.booking)?.minutes ?? 24 * 60;
+      if (at(a) !== at(b)) return at(a) - at(b);
+    }
     const keyOf = (it: CleaningItem) => it.nextCheckInDate ?? "9999-99-99";
     if (keyOf(a) !== keyOf(b)) return keyOf(a) < keyOf(b) ? -1 : 1;
     const prio = (it: CleaningItem) =>

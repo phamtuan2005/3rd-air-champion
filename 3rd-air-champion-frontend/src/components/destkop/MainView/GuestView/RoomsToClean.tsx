@@ -1,4 +1,5 @@
 import { firstName } from "../../../../util/firstName";
+import { lateCheckoutTime } from "../../../../util/lateCheckout";
 import { useEffect, useMemo, useState } from "react";
 import { dayType } from "../../../../util/types/dayType";
 import { bookingType } from "../../../../util/types/bookingType";
@@ -106,6 +107,16 @@ const RoomsToClean = ({ selectedDate, monthMap, hostId, token, senderName }: Roo
         return { entry, booking, nextCheckIn, nextCheckInDate };
       })
       .sort((a, b) => {
+        // A late checkout last of all, below even a forecast room: its guest
+        // is still in it, and a forecast room is empty. Two late rooms go in
+        // the order their guests leave (host, 2026-12-05). On a probable
+        // entry the booking is the ARRIVING stay, so it is never "late".
+        const late = (it: typeof a) => (!it.entry.probable && it.booking.lateCheckout ? 1 : 0);
+        if (late(a) !== late(b)) return late(a) - late(b);
+        if (late(a) && late(b)) {
+          const at = (it: typeof a) => lateCheckoutTime(it.booking)?.minutes ?? 24 * 60;
+          return at(a) - at(b);
+        }
         // Confirmed turnovers first — what is certainly due outranks a forecast.
         if (!!a.entry.probable !== !!b.entry.probable) return a.entry.probable ? 1 : -1;
         const pri = (it: { nextCheckIn: bookingType | null; booking: bookingType }) =>
@@ -199,7 +210,15 @@ const RoomsToClean = ({ selectedDate, monthMap, hostId, token, senderName }: Roo
         // Forecast rooms are flagged in the text too — a cleaner planning their
         // morning must know which of these is not yet a certainty.
         const maybe = it.entry.probable ? " (likely — will confirm)" : "";
-        return `${i + 1}. ${room} — for ${n} guest${n === 1 ? "" : "s"}${maybe}`;
+        // The same order words as the To Do list's text: why a room is first
+        // or last, and from when a late room can be started.
+        const early = !it.entry.probable && it.nextCheckIn?.earlyCheckin ? " · ⏰ EARLY CHECK-IN, clean first" : "";
+        const lateAt = lateCheckoutTime(it.booking);
+        const late =
+          !it.entry.probable && it.booking.lateCheckout
+            ? ` · 🕐 LATE CHECKOUT, ${lateAt ? `start after ${lateAt.label}` : "clean last"}`
+            : "";
+        return `${i + 1}. ${room} — for ${n} guest${n === 1 ? "" : "s"}${maybe}${early}${late}`;
       });
       body =
         `Hi ${first}! Cleaning for ${dayLabel} — ${mine.length} room${mine.length === 1 ? "" : "s"}, in suggested order:\n` +
@@ -366,6 +385,7 @@ const RoomsToClean = ({ selectedDate, monthMap, hostId, token, senderName }: Roo
                     ? firstName(booking.guest.alias || booking.alias || booking.guest.name)
                     : firstName(booking.guest.name)}{" "}
                   requested late checkout
+                  {lateCheckoutTime(booking) && <> · leaves {lateCheckoutTime(booking)!.label}</>}
                 </p>
               )}
               {isCompleted && (

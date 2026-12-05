@@ -20,6 +20,7 @@ import {
   chooseHeadcount,
   getCleaningEntriesFor,
 } from "../shared/generated/util/cleaningTasks";
+import { lateCheckoutTime } from "../shared/generated/util/lateCheckout";
 
 // TiWork — the staff-facing app. Mounted PUBLIC, before the JWT middleware:
 // staff have no TiMag login, the same way guests have none for TiBook.
@@ -320,6 +321,20 @@ router.post("/schedule", async (req: Request, res: any) => {
       ? await loadCleaningDays(who.doc.host, dates[0], dates[dates.length - 1])
       : new Map();
     const turnsOver = new Map<string, Set<string>>();
+    // Rooms whose guest leaves LATE on the morning of a clean, keyed
+    // date|roomId, with the hour if the host wrote one. Only a real checkout:
+    // on a "probable" entry the booking is the ARRIVING stay.
+    const lateOut = new Map<string, { at: string; minutes: number | null }>();
+    for (const date of dates) {
+      for (const e of getCleaningEntriesFor(dayMap, date) as any[]) {
+        if (e.probable || !e.checkoutBooking?.lateCheckout) continue;
+        const t = lateCheckoutTime(e.checkoutBooking);
+        lateOut.set(`${date}|${e.checkoutBooking.room.id}`, {
+          at: t?.label ?? "",
+          minutes: t?.minutes ?? null,
+        });
+      }
+    }
     for (const date of dates) {
       turnsOver.set(
         date,
@@ -381,6 +396,13 @@ router.post("/schedule", async (req: Request, res: any) => {
           // Same rule again: the request is the arriving stay's. This is the
           // line the cleaner reads it on (host, 2026-11-24).
           specialRequest: estimating ? "" : need?.specialRequest ?? "",
+          // The guest LEAVING this morning asked to stay late: the room is
+          // cleaned last, from `lateCheckoutAt` ("1pm", or "" if nobody wrote
+          // the hour down). Unlike the fields above it belongs to the stay
+          // that is ending, so it holds even when the next guests are a guess.
+          lateCheckout: lateOut.has(key),
+          lateCheckoutAt: lateOut.get(key)?.at ?? "",
+          lateCheckoutMinutes: lateOut.get(key)?.minutes ?? null,
         });
       if (a.hours != null) {
         g.recordedHours += a.hours;

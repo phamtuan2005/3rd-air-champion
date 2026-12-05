@@ -908,8 +908,22 @@ const TiWork = () => {
                             to be done first is the first thing you see. A
                             stable sort, so the other rooms keep the order the
                             host gave them. */}
+                        {/* And a late checkout goes to the BOTTOM: the guest
+                            is still in the room, so the cleaner does every
+                            other room first, and two late rooms go in the
+                            order their guests leave (host, 2026-12-05). The
+                            rooms are numbered, so the order reads as the
+                            suggestion it is. */}
                         {[...sh.rooms]
-                          .sort((a, b) => Number(!!b.earlyCheckin) - Number(!!a.earlyCheckin))
+                          .sort((a, b) => {
+                            // Late wins over early: a room with its guest still
+                            // in it cannot be cleaned first, whatever is
+                            // arriving. TiMag's list orders it the same way.
+                            const rank = (r: typeof a) => (r.lateCheckout ? 2 : r.earlyCheckin ? 0 : 1);
+                            if (rank(a) !== rank(b)) return rank(a) - rank(b);
+                            if (!a.lateCheckout) return 0;
+                            return (a.lateCheckoutMinutes ?? 24 * 60) - (b.lateCheckoutMinutes ?? 24 * 60);
+                          })
                           .map((r, i) => (
                           <Fragment key={`${r.name}-${i}`}>
                           {/* The tag sits on its own line INSIDE the outline.
@@ -920,12 +934,17 @@ const TiWork = () => {
                             className={`flex min-w-0 flex-col gap-1.5 ${
                               r.earlyCheckin
                                 ? "rounded-xl border-2 border-orange-500 bg-orange-50 px-2 py-1.5"
-                                : r.specialRequest
+                                : r.lateCheckout
+                                  ? "rounded-xl border-2 border-blue-400 bg-blue-50 px-2 py-1.5"
+                                  : r.specialRequest
                                   ? "rounded-xl border-2 border-teal-300 px-2 py-1.5"
                                   : ""
                             }`}
                           >
                           <div className="flex flex-wrap items-center gap-2">
+                            {sh.rooms.length > 1 && (
+                              <span className="text-sm font-bold tabular-nums text-gray-500">{i + 1}.</span>
+                            )}
                             <RoomBadge room={{ name: r.name, color: r.color }} rooms={sh.rooms} />
                             {/* How many people arrive after this clean — asked
                                 for by a cleaner, who sets out beds and towels for
@@ -941,6 +960,17 @@ const TiWork = () => {
                           {r.earlyCheckin && (
                             <div>
                               <EarlyCheckinTag on wrap label="Early check-in · clean first" />
+                            </div>
+                          )}
+                          {/* When to start, not only that it is late: the
+                              hour the host wrote down, or "last" when nobody
+                              did. */}
+                          {r.lateCheckout && (
+                            <div>
+                              <span className="inline-block rounded-md bg-blue-600 px-2 py-0.5 text-sm font-bold text-white">
+                                🕐 Late checkout ·{" "}
+                                {r.lateCheckoutAt ? `start after ${r.lateCheckoutAt}` : "clean this room last"}
+                              </span>
                             </div>
                           )}
                           {/* The guest's own request, in the host's words,
