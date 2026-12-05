@@ -1,6 +1,8 @@
 import express, { Response, Request } from "express";
 import { sendGraphQLRequest } from "./util/sendToGraphQL";
 import { lookupAirbnbHistory } from "../util/airbnbHistory";
+import Guest from "../model/guestSchema";
+import { applyGuestCredit, guestCreditSummary } from "../util/guestCredit";
 
 const router = express.Router();
 
@@ -366,6 +368,57 @@ router.get("/airbnb-history", async (req: Request, res: any) => {
   if (!name || !phone) return res.status(200).json([]);
   try {
     res.status(200).json(await lookupAirbnbHistory(String(hostId), name, phone));
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// A guest's credit — money the house owes them, taken off their next stays by
+// itself (util/guestCredit). Read for the booking window; given from it.
+const ownGuest = async (req: Request, id: unknown) => {
+  const { hostId } = (req as any).user ?? {};
+  if (!hostId || typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id)) return null;
+  return Guest.findOne({ _id: id, host: hostId }).select("_id name").lean();
+};
+
+router.get("/credit/:id", async (req: Request, res: any) => {
+  try {
+    if (!(await ownGuest(req, req.params.id))) return res.status(404).json({ error: "Guest not found" });
+    res.status(200).json(await guestCreditSummary(req.params.id));
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Give credit: ADDS to what was given before, and puts it straight onto the
+// guest's next stay if they have one. A negative amount takes credit back —
+// but never below what their stays already use, or a stay would be showing
+// money off that nobody gave.
+router.post("/credit", async (req: Request, res: any) => {
+  const { id, amount, note } = req.body ?? {};
+  try {
+    const guest: any = await ownGuest(req, id);
+    if (!guest) return res.status(404).json({ error: "Guest not found" });
+    if (guest.name === "AirBnB")
+      return res.status(400).json({ error: "Give credit to the guest by name, not to AirBnB." });
+    const add = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(add) || add === 0 || Math.abs(add) > 10000)
+      return res.status(400).json({ error: "Enter an amount in dollars." });
+    const before = await guestCreditSummary(id);
+    const granted = Math.round(((before?.granted ?? 0) + add) * 100) / 100;
+    if (granted < (before?.used ?? 0))
+      return res.status(400).json({ error: `Their stays already use $${before?.used} of it.` });
+    await Guest.updateOne(
+      { _id: id },
+      {
+        $set: {
+          creditGranted: granted,
+          ...(typeof note === "string" && note.trim() ? { creditNote: note.trim().slice(0, 200) } : {}),
+        },
+      },
+    );
+    await applyGuestCredit(id);
+    res.status(200).json(await guestCreditSummary(id));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

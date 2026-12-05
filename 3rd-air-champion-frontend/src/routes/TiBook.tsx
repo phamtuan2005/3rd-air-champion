@@ -23,6 +23,7 @@ import MyBookingsSheet, { GuestBooking } from "../components/tibook/MyBookingsSh
 import StayDetailPopup from "../components/tibook/StayDetailPopup";
 import RoomPickerPopup from "../components/tibook/RoomPickerPopup";
 import ReservedHoldsPopup from "../components/tibook/ReservedHoldsPopup";
+import { CREDIT_FEE_LABEL } from "../util/guestCredit";
 import WishFreeCard from "../components/tibook/WishFreeCard";
 import { getGuestWishList, toggleWishListDate } from "../util/wishListOperations";
 import WishListDatePopup from "../components/tibook/WishListDatePopup";
@@ -640,7 +641,12 @@ const TiBookInner = () => {
               .filter((f) => (Number(f.amount) || 0) > 0)
               .reduce((sum, f) => sum + (Number(f.amount) || 0), 0),
             discount: -(b.fees ?? [])
-              .filter((f) => (Number(f.amount) || 0) < 0)
+              .filter((f) => (Number(f.amount) || 0) < 0 && f.label !== CREDIT_FEE_LABEL)
+              .reduce((sum, f) => sum + (Number(f.amount) || 0), 0),
+            // Her credit, on a line of its own: money the house owed her is
+            // not a loyalty discount (host, 2026-12-05).
+            credit: -(b.fees ?? [])
+              .filter((f) => f.label === CREDIT_FEE_LABEL)
               .reduce((sum, f) => sum + (Number(f.amount) || 0), 0),
             expectedPayDate: b.expectedPayDate ?? "",
           };

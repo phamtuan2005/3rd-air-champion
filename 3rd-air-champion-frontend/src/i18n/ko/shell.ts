@@ -33,6 +33,8 @@ export const shell: Record<string, string> = {
   "{n} night": "{n}박",
   "{n} nights": "{n}박",
   "with us since {date}": "{date}부터 함께해 주셨어요",
+  "You have a ${amount} credit with us": "${amount} 크레딧이 있어요",
+  "It comes off your next booking by itself.": "다음 예약에서 자동으로 빠져요.",
   "Thank you — you have ${amount} off every night": "감사합니다 — 매박 ${amount} 할인해 드려요",
   "It is already taken off the totals below. Our way of saying we are glad you keep coming back.":
     "아래 합계에 이미 반영되어 있어요. 계속 찾아 주셔서 기쁜 마음을 이렇게 전해요.",

@@ -155,6 +155,7 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
   const [bookings, setBookings] = useState<GuestBooking[] | null>(null);
   const [guestPricing, setGuestPricing] = useState<Map<string, number>>(new Map());
   const [guestDiscount, setGuestDiscount] = useState(0);
+  const [guestCredit, setGuestCredit] = useState({ left: 0, note: "" });
   const [error, setError] = useState("");
   const [wishListOpen, setWishListOpen] = useState(false);
   // House rules start collapsed so they never crowd out the bookings list.
@@ -172,6 +173,7 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
     fetchGuestByPhone(phone.trim(), hostId).then((guest) => {
       if (guest?.name) setResolvedName(guest.name);
       setGuestDiscount(Number(guest?.loyaltyDiscountPerNight) || 0);
+      setGuestCredit({ left: Number(guest?.creditLeft) || 0, note: guest?.creditNote ?? "" });
     }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -238,6 +240,7 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
       setBookings(dedupeCalendar((calendarBookings ?? []) as GuestBooking[]));
       setGuestPricing(new Map((guest?.pricing ?? []).map((pr: { room: string; price: number }) => [pr.room, pr.price])));
       setGuestDiscount(Number(guest?.loyaltyDiscountPerNight) || 0);
+      setGuestCredit({ left: Number(guest?.creditLeft) || 0, note: guest?.creditNote ?? "" });
       // Saving is the parent's call, through the consent gate: a guest who has
       // not been asked yet gets the disclaimer here, and nothing is written
       // until they answer it.
@@ -582,6 +585,8 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
           <div className="px-4 pt-3 pb-2">
             <GuestLoyaltyBanner
             loyaltyDiscountPerNight={guestDiscount}
+              creditLeft={guestCredit.left}
+              creditNote={guestCredit.note}
               firstName={guestFirstName}
               totalStays={totalStays}
               totalNights={totalNights}
