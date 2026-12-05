@@ -4,11 +4,13 @@ import guestRoute from "../guestRoute";
 import Guest from "../../model/guestSchema";
 import Day from "../../model/daySchema";
 import { createMockHost } from "../../model/test/util/mockHost";
+import { unusedCredit } from "../../util/guestCredit";
 
-// A guest's credit (host, 2026-12-05): Alaa was owed $25 for being moved from
-// King and Queen to Chill. It is the GUEST's — the first version wrote it onto
-// his next stay, which was one he had already settled — and the host sets it,
-// fixes a typo in it, and removes it once used or entered by mistake.
+// A guest's credits (host, 2026-12-05): Alaa was owed $25 for being moved from
+// King and Queen to Chill. Credit is the GUEST's — the first version wrote it
+// onto his next stay, one he had already settled. Every credit is kept as its
+// own entry, and the host edits it, marks it used or not, and removes it when
+// it was a mistake. TiBook shows the guest only what is not yet used.
 
 let hostId = "";
 const otherHost = async () => String((await createMockHost(`other-${Date.now()}@example.com`))._id);
@@ -22,54 +24,81 @@ app.use((req: any, _res, next) => {
 app.use("/guest", guestRoute);
 
 const newGuest = async (name = "Alaa", host = hostId) =>
-  String((await Guest.create({ name, phone: `408${Math.floor(Math.random() * 1e7)}`, host }))._id);
-const set = (id: string, amount: number, note = "") => request(app).put("/guest/credit").send({ id, amount, note });
+  String((await Guest.create({ name, phone: `408${Math.floor(1e6 + Math.random() * 9e6)}`, host }))._id);
+const give = (id: string, amount: number, note = "") => request(app).post("/guest/credit").send({ id, amount, note });
+const change = (id: string, creditId: string, body: object) =>
+  request(app).patch("/guest/credit").send({ id, creditId, ...body });
 
-describe("a guest's credit", () => {
+describe("a guest's credits", () => {
   beforeEach(async () => {
     hostId = String((await createMockHost(`credit-${Date.now()}@example.com`))._id);
   });
 
-  it("is set on the guest, with its reason, and read back", async () => {
+  it("keeps each credit given as its own entry, not yet used", async () => {
     const id = await newGuest();
-    expect((await set(id, 25, "moved from King & Queen to Chill")).body).toEqual({
-      credit: 25,
-      note: "moved from King & Queen to Chill",
-    });
-    expect((await request(app).get(`/guest/credit/${id}`)).body).toEqual({
-      credit: 25,
-      note: "moved from King & Queen to Chill",
-    });
+    await give(id, 25, "Relocation credit");
+    const res = await give(id, 10, "Late cleaning");
+    expect(res.body.unused).toBe(35);
+    expect(res.body.credits).toHaveLength(2);
+    expect(res.body.credits[0]).toMatchObject({ used: false, usedOn: "" });
   });
 
   it("is never written onto a stay", async () => {
     const id = await newGuest();
-    await set(id, 25, "room move");
+    await give(id, 25, "room move");
     expect(await Day.countDocuments({ "bookings.fees.label": "Credit" })).toBe(0);
   });
 
-  it("is corrected by typing the right amount, not added to", async () => {
+  it("fixes one credit's amount or reason without touching the others", async () => {
     const id = await newGuest();
-    await set(id, 250, "room move"); // a typo
-    expect((await set(id, 25, "room move")).body.credit).toBe(25);
+    await give(id, 250, "room move"); // a typo
+    const { credits } = (await give(id, 10, "other")).body;
+    const typo = credits.find((c: any) => c.amount === 250);
+    const res = await change(id, typo.id, { amount: 25, note: "Relocation credit" });
+    expect(res.body.unused).toBe(35);
+    expect(res.body.credits.map((c: any) => c.amount).sort()).toEqual([10, 25]);
   });
 
-  it("is removed with 0, and its reason goes with it", async () => {
+  it("marks a credit used, keeps it on record, and can undo that", async () => {
     const id = await newGuest();
-    await set(id, 25, "room move");
-    expect((await set(id, 0)).body).toEqual({ credit: 0, note: "" });
+    const { credits } = (await give(id, 25, "room move")).body;
+    const used = await change(id, credits[0].id, { used: true });
+    expect(used.body.unused).toBe(0);
+    expect(used.body.credits).toHaveLength(1);
+    expect(used.body.credits[0].used).toBe(true);
+    expect(used.body.credits[0].usedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const back = await change(id, credits[0].id, { used: false });
+    expect(back.body.unused).toBe(25);
+    expect(back.body.credits[0].usedOn).toBe("");
   });
 
-  it("refuses a negative amount and the AirBnB placeholder", async () => {
+  it("removes a credit entered by mistake", async () => {
     const id = await newGuest();
-    expect((await set(id, -5)).status).toBe(400);
-    const airbnb = await newGuest("AirBnB");
-    expect((await set(airbnb, 25)).status).toBe(400);
+    const { credits } = (await give(id, 25, "oops")).body;
+    const res = await request(app).delete(`/guest/credit/${id}/${credits[0].id}`);
+    expect(res.body).toEqual({ credits: [], unused: 0 });
+  });
+
+  it("tells TiBook only what is not yet used", () => {
+    // What guest-by-phone hands TiBook as creditLeft / creditNote.
+    const entry = (amount: number, note: string, used: boolean) =>
+      ({ id: "x", amount, note, givenOn: "2026-12-05", used, usedOn: used ? "2026-12-06" : "" });
+    expect(unusedCredit([entry(25, "Relocation credit", false), entry(10, "Old one", true)])).toEqual({
+      total: 25,
+      note: "Relocation credit",
+    });
+  });
+
+  it("refuses a zero or negative amount and the AirBnB placeholder", async () => {
+    const id = await newGuest();
+    expect((await give(id, 0)).status).toBe(400);
+    expect((await give(id, -5)).status).toBe(400);
+    expect((await give(await newGuest("AirBnB"), 25)).status).toBe(400);
   });
 
   it("is only the signed-in host's to read or change", async () => {
     const someoneElses = await newGuest("Alaa", await otherHost());
-    expect((await set(someoneElses, 25)).status).toBe(404);
+    expect((await give(someoneElses, 25)).status).toBe(404);
     expect((await request(app).get(`/guest/credit/${someoneElses}`)).status).toBe(404);
   });
 });

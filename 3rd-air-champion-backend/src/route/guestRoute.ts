@@ -2,7 +2,7 @@ import express, { Response, Request } from "express";
 import { sendGraphQLRequest } from "./util/sendToGraphQL";
 import { lookupAirbnbHistory } from "../util/airbnbHistory";
 import Guest from "../model/guestSchema";
-import { guestCreditOf } from "../util/guestCredit";
+import { guestCreditsOf } from "../util/guestCredit";
 
 const router = express.Router();
 
@@ -373,41 +373,90 @@ router.get("/airbnb-history", async (req: Request, res: any) => {
   }
 });
 
-// A guest's credit — money the house owes them, kept on the guest
-// (util/guestCredit). Read and set from the booking window.
+// A guest's credits — money the house owes them, kept on the guest as a list
+// (util/guestCredit). The guest editor reads them, gives one, edits one, marks
+// one used or not, and removes one entered by mistake.
 const ownGuest = async (req: Request, id: unknown) => {
   const { hostId } = (req as any).user ?? {};
   if (!hostId || typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id)) return null;
   return Guest.findOne({ _id: id, host: hostId }).select("_id name").lean();
 };
 
+const isId = (v: unknown) => typeof v === "string" && /^[a-f0-9]{24}$/i.test(v);
+const dollars = (v: unknown) => {
+  const n = Math.round(Number(v) * 100) / 100;
+  return Number.isFinite(n) && n > 0 && n <= 10000 ? n : null;
+};
+// yyyy-MM-dd of today. UTC day, like every stored date in this app.
+const today = () => new Date().toISOString().slice(0, 10);
+
 router.get("/credit/:id", async (req: Request, res: any) => {
   try {
     if (!(await ownGuest(req, req.params.id))) return res.status(404).json({ error: "Guest not found" });
-    res.status(200).json(await guestCreditOf(req.params.id));
+    res.status(200).json(await guestCreditsOf(req.params.id));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// SETS the credit — the amount the guest has now, not an amount to add. The
-// host fixes a typo by typing the right number, and removes it (used, or a
-// mistake) with 0, which clears the reason too.
-router.put("/credit", async (req: Request, res: any) => {
+// Give a credit: a new entry, not yet used.
+router.post("/credit", async (req: Request, res: any) => {
   const { id, amount, note } = req.body ?? {};
   try {
     const guest: any = await ownGuest(req, id);
     if (!guest) return res.status(404).json({ error: "Guest not found" });
     if (guest.name === "AirBnB")
       return res.status(400).json({ error: "Give credit to the guest by name, not to AirBnB." });
-    const credit = Math.round(Number(amount) * 100) / 100;
-    if (!Number.isFinite(credit) || credit < 0 || credit > 10000)
-      return res.status(400).json({ error: "Enter an amount in dollars." });
+    const value = dollars(amount);
+    if (value == null) return res.status(400).json({ error: "Enter an amount in dollars." });
     await Guest.updateOne(
       { _id: id },
-      { $set: { credit, creditNote: credit > 0 ? String(note ?? "").trim().slice(0, 200) : "" } },
+      {
+        $push: {
+          credits: { amount: value, note: String(note ?? "").trim().slice(0, 200), givenOn: today(), used: false, usedOn: "" },
+        },
+      },
     );
-    res.status(200).json(await guestCreditOf(id));
+    res.status(200).json(await guestCreditsOf(id));
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Change one credit: fix its amount or reason, or mark it used / not used.
+router.patch("/credit", async (req: Request, res: any) => {
+  const { id, creditId, amount, note, used } = req.body ?? {};
+  try {
+    if (!(await ownGuest(req, id))) return res.status(404).json({ error: "Guest not found" });
+    if (!isId(creditId)) return res.status(400).json({ error: "Which credit?" });
+    const set: Record<string, unknown> = {};
+    if (amount !== undefined) {
+      const value = dollars(amount);
+      if (value == null) return res.status(400).json({ error: "Enter an amount in dollars." });
+      set["credits.$.amount"] = value;
+    }
+    if (note !== undefined) set["credits.$.note"] = String(note).trim().slice(0, 200);
+    if (used !== undefined) {
+      set["credits.$.used"] = !!used;
+      set["credits.$.usedOn"] = used ? today() : "";
+    }
+    const result = await Guest.updateOne({ _id: id, "credits._id": creditId }, { $set: set });
+    if (result.matchedCount === 0) return res.status(404).json({ error: "Credit not found" });
+    res.status(200).json(await guestCreditsOf(id));
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Remove one credit — entered by mistake. A credit that was USED is marked
+// used instead, so the record of it stays.
+router.delete("/credit/:id/:creditId", async (req: Request, res: any) => {
+  const { id, creditId } = req.params;
+  try {
+    if (!(await ownGuest(req, id))) return res.status(404).json({ error: "Guest not found" });
+    if (!isId(creditId)) return res.status(400).json({ error: "Which credit?" });
+    await Guest.updateOne({ _id: id }, { $pull: { credits: { _id: creditId } } });
+    res.status(200).json(await guestCreditsOf(id));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
