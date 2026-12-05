@@ -27,6 +27,7 @@ import Pricing from "./Pricing";
 import { getLoyaltyTier } from "../../../tibook/GuestLoyaltyBanner";
 import { DANGER_BUTTON } from "../../../shared/dangerButton";
 import SpecialRequestTag from "../../../shared/SpecialRequestTag";
+import GuestCreditBox from "./GuestCreditBox";
 
 interface DetailsModalProps {
   booking: bookingType;
@@ -49,6 +50,9 @@ interface DetailsModalProps {
   onAirbnbPriceUpdate?: (bookingId: string, airbnbPrice: number) => void;
   onFeesUpdate?: (bookingId: string, fees: feeType[]) => void;
   onSpecialRequestUpdate?: (bookingId: string, specialRequest: string) => Promise<void>;
+  // Credit was given: it may have just been written onto a stay, so the
+  // calendar reloads to show it.
+  onCreditChanged?: () => void;
   onPricingUpdate: (data: { guest: string; room: string; price: number }[]) => void;
   onRequestRemove?: (booking: bookingType) => void;
 }
@@ -77,6 +81,7 @@ const DetailsModal = ({
   onAirbnbPriceUpdate,
   onFeesUpdate,
   onSpecialRequestUpdate,
+  onCreditChanged,
   onPricingUpdate,
   onRequestRemove,
 }: DetailsModalProps) => {
@@ -822,6 +827,10 @@ const DetailsModal = ({
               </button>
             )}
           </div>
+
+          {/* Credit the house owes this guest — not for AirBnB, whose stays all
+              share one placeholder guest. */}
+          {!isAirBnB && <GuestCreditBox guestId={booking.guest.id} onChanged={onCreditChanged} />}
 
           {/* Phone */}
           {!isAirBnB && booking.guest.phone && (

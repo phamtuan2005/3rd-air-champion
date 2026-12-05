@@ -25,6 +25,7 @@ import { buildDateRange } from "../../util/dateRange";
 import { splitStay } from "../../util/holdSplit";
 import { reservationCode, reservationMatch, sameReservation } from "../../util/reservationCode";
 import BookingRequest from "../../model/bookingRequestSchema";
+import { applyGuestCredit } from "../../util/guestCredit";
 
 export const dayResolvers = {
   Date: GraphQLDate,
@@ -504,6 +505,13 @@ export const dayResolvers = {
 
       await Day.bulkWrite(bulkOperation);
 
+      // A guest with credit waiting has it taken off this stay at once —
+      // nobody has to remember it was owed (host, 2026-12-05). Never fails
+      // the booking: the stay is written, and the credit simply waits.
+      await applyGuestCredit(String(guest)).catch((err) =>
+        console.error("applyGuestCredit after bookDays:", err?.message ?? err),
+      );
+
       return await Day.find({ calendar, date: { $in: dates } })
         .populate("bookings.guest")
         .populate("bookings.room")
@@ -886,6 +894,16 @@ export const dayResolvers = {
           runValidators: true,
         }
       );
+
+      // The fee list was just replaced whole — by the booking window adding a
+      // loyalty discount, say — and a list saved without the "Credit" line
+      // hands that credit back to the balance. Put it on again, so credit the
+      // guest is owed is never lost to an unrelated edit. To really take
+      // credit away the host lowers what was given (guestRoute /credit).
+      if (currentBooking?.guest)
+        await applyGuestCredit(String(currentBooking.guest)).catch((err) =>
+          console.error("applyGuestCredit after updateBookingFees:", err?.message ?? err),
+        );
 
       return await Day.find({ calendar, date: { $gte: startDate, $lte: endDate } })
         .populate("bookings.guest")

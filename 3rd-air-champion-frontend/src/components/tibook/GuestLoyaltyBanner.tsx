@@ -72,9 +72,14 @@ interface GuestLoyaltyBannerProps {
   // How many of totalStays were through AirBnB, said beside the count so a
   // guest who booked here once on TiBook sees why it reads 3.
   airbnbStays?: number;
+  // Credit the house owes her that no stay has used yet, and why, in the
+  // host's words. Told here, where a guest with no hold to pay still meets it:
+  // credit nobody mentions is credit she cannot count on (host, 2026-12-05).
+  creditLeft?: number;
+  creditNote?: string;
 }
 
-const GuestLoyaltyBanner = ({ firstName, totalStays, totalNights, memberSince, loyaltyDiscountPerNight, airbnbStays = 0 }: GuestLoyaltyBannerProps) => {
+const GuestLoyaltyBanner = ({ firstName, totalStays, totalNights, memberSince, loyaltyDiscountPerNight, airbnbStays = 0, creditLeft = 0, creditNote = "" }: GuestLoyaltyBannerProps) => {
   const { theme } = useTiBookTheme();
   const { t } = useTiBookLang();
   const loyaltyTier = getLoyaltyTier(totalStays);
@@ -168,6 +173,20 @@ const GuestLoyaltyBanner = ({ firstName, totalStays, totalNights, memberSince, l
           </p>
           <p className={`text-[11px] ${theme.surfaceMuted} mt-0.5 leading-relaxed`}>
             {t("It is already taken off the totals below. Our way of saying we are glad you keep coming back.")}
+          </p>
+        </div>
+      )}
+
+      {creditLeft > 0 && (
+        <div className={`mt-2 rounded-xl border ${theme.tagBorder} ${theme.tagBg} px-2.5 py-1.5`}>
+          <p className={`text-xs font-bold ${theme.textPrimary}`}>
+            {t("You have a ${amount} credit with us", {
+              amount: Number.isInteger(creditLeft) ? creditLeft : creditLeft.toFixed(2),
+            })}
+          </p>
+          <p className={`text-[11px] ${theme.surfaceMuted} mt-0.5 leading-relaxed`}>
+            {creditNote && <>{creditNote} · </>}
+            {t("It comes off your next booking by itself.")}
           </p>
         </div>
       )}

@@ -175,6 +175,9 @@ const BookingRequestModal = ({
   const [foundGuestName, setFoundGuestName] = useState<string | null>(null);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [guestTotalStays, setGuestTotalStays] = useState(0);
+  // Credit waiting for her, told as she books: the stay she is asking for is
+  // the one it will come off (host, 2026-12-05).
+  const [guestCredit, setGuestCredit] = useState({ left: 0, note: "" });
   const [guestTotalNights, setGuestTotalNights] = useState(0);
   const [guestMemberSince, setGuestMemberSince] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -375,6 +378,7 @@ const BookingRequestModal = ({
       setGuestPricing(null);
       setFoundGuestName(null);
       setGuestTotalStays(0);
+      setGuestCredit({ left: 0, note: "" });
       setGuestTotalNights(0);
       setGuestMemberSince(null);
       return;
@@ -388,6 +392,7 @@ const BookingRequestModal = ({
       ])
         .then(([guest, requests, calBookings]) => {
           setGuestPricing(guest ? guest.pricing : null);
+          setGuestCredit({ left: Number(guest?.creditLeft) || 0, note: guest?.creditNote ?? "" });
           if (guest?.name) { setValue("guestName", guest.name); setFoundGuestName(guest.name); }
           else setFoundGuestName(null);
 
@@ -1033,6 +1038,8 @@ const BookingRequestModal = ({
                   totalStays={guestTotalStays}
                   totalNights={guestTotalNights}
                   memberSince={guestMemberSince}
+                  creditLeft={guestCredit.left}
+                  creditNote={guestCredit.note}
                 />
               )}
 

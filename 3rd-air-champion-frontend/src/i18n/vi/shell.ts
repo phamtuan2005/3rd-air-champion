@@ -38,6 +38,8 @@ export const shell: Record<string, string> = {
   "{n} night": "{n} đêm",
   "{n} nights": "{n} đêm",
   "with us since {date}": "đồng hành cùng chúng tôi từ {date}",
+  "You have a ${amount} credit with us": "Bạn có ${amount} tiền tín dụng ở nhà mình",
+  "It comes off your next booking by itself.": "Số tiền này sẽ tự động được trừ vào lần đặt phòng tới của bạn.",
   "Thank you — you have ${amount} off every night": "Cảm ơn bạn — bạn được giảm ${amount} mỗi đêm",
   "It is already taken off the totals below. Our way of saying we are glad you keep coming back.":
     "Khoản giảm đã được trừ vào tổng tiền bên dưới. Đó là cách chúng tôi cảm ơn bạn đã luôn quay lại.",

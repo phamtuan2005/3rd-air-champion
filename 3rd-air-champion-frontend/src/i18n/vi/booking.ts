@@ -193,6 +193,7 @@ export const booking: Record<string, string> = {
     "Bạn định thanh toán trước {date} — nếu cần thêm chút thời gian cũng không sao, chỉ cần báo {host} là được.",
   "You said you'd send payment by {date} — thank you!": "Bạn đã hẹn thanh toán trước {date} — cảm ơn bạn!",
   "{amount} fees": "Phí {amount}",
+  "{amount} credit applied": "Đã trừ {amount} tiền tín dụng",
   "{amount} loyalty discount applied": "Đã áp dụng giảm giá khách quen {amount}",
   Total: "Tổng",
   "Total to pay": "Tổng cần thanh toán",

@@ -35,6 +35,8 @@ export const shell: Record<string, string> = {
   "{n} night": "{n}晚",
   "{n} nights": "{n}晚",
   "with us since {date}": "自 {date} 起与我们相伴",
+  "You have a ${amount} credit with us": "您在我们这里有 ${amount} 余额",
+  "It comes off your next booking by itself.": "下次预订时会自动抵扣。",
   "Thank you — you have ${amount} off every night": "感谢您！每晚为您减免 ${amount}",
   "It is already taken off the totals below. Our way of saying we are glad you keep coming back.":
     "下方总价已扣除这笔优惠。这是我们对您一次次回来的一点心意。",

@@ -18,6 +18,11 @@ export interface ReservedHold {
   // because this is the screen where she decides to send money, and
   // "+ $-5 fees" reads as a mistake sitting on top of a kindness.
   discount?: number;
+  // Credit the house owed her, taken off this stay (a room move, a refund).
+  // Positive magnitude, and NOT folded into `discount`: "loyalty discount"
+  // would thank her for coming back when what happened is that the house
+  // put something right (host, 2026-12-05).
+  credit?: number;
   // yyyy-MM-dd this guest told the host they would pay. Their own words, said
   // back to them — a date they chose is a firmer thing to act on than a vague
   // "pending payment", and they can see it without having to ask.
@@ -47,7 +52,7 @@ const ReservedHoldsPopup = ({ holds, hostName, hostPhone, onClose }: ReservedHol
   // money needs to know how much; without it the only way to find out was to ask,
   // which is a message and a wait standing between them and paying.
   const costOf = (h: ReservedHold) =>
-    h.nightly == null ? null : h.nightly * h.nights + (h.fees ?? 0) - (h.discount ?? 0);
+    h.nightly == null ? null : h.nightly * h.nights + (h.fees ?? 0) - (h.discount ?? 0) - (h.credit ?? 0);
   // Only totalled when EVERY hold has a price. A total missing one room still
   // reads as the whole amount, and would be quoted back short.
   const priced = holds.map(costOf);
@@ -183,6 +188,11 @@ const ReservedHoldsPopup = ({ holds, hostName, hostPhone, onClose }: ReservedHol
                   {!!h.discount && (
                     <p className={`text-[11px] font-semibold ${theme.textPrimary}`}>
                       &hearts; {t("{amount} loyalty discount applied", { amount: money(h.discount) })}
+                    </p>
+                  )}
+                  {!!h.credit && (
+                    <p className={`text-[11px] font-semibold ${theme.textPrimary}`}>
+                      ✓ {t("{amount} credit applied", { amount: money(h.credit) })}
                     </p>
                   )}
                   {costOf(h) != null && (

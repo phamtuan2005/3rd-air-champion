@@ -194,6 +194,7 @@ export const booking: Record<string, string> = {
     "Planeabas enviar el pago antes del {date}. Si necesitas un poco más de tiempo, no hay problema: solo avísale a {host}.",
   "You said you'd send payment by {date} — thank you!": "Dijiste que enviarías el pago antes del {date}. ¡Gracias!",
   "{amount} fees": "{amount} en tarifas",
+  "{amount} credit applied": "Crédito de {amount} aplicado",
   "{amount} loyalty discount applied": "Descuento por cliente frecuente de {amount} aplicado",
   Total: "Total",
   "Total to pay": "Total a pagar",
