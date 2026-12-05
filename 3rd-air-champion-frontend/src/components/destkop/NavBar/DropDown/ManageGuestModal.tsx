@@ -132,6 +132,10 @@ const ManageGuestModal = ({
   // Closed by default. Eighteen faces is the largest thing on this form, and
   // the form is mostly opened to fix a phone number or a rate, not a picture.
   const [avatarOpen, setAvatarOpen] = useState(false);
+  // Details or Credits. Credits are a tab of their own (host, 2026-12-05):
+  // a list of every credit the guest has had, managed apart from the details
+  // form and its Save.
+  const [tab, setTab] = useState<"details" | "credits">("details");
 
   const selectedGuest =
     selectableGuests.find((g) => g.id === selectedGuestId) ??
@@ -361,8 +365,35 @@ const ManageGuestModal = ({
             </div>
             )}
 
+            {!addMode && selectedGuest && selectedGuest.name !== "AirBnB" && (
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
+                {(["details", "credits"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTab(t)}
+                    className={`rounded-lg py-1.5 text-sm font-semibold ${
+                      tab === t ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"
+                    }`}
+                  >
+                    {t === "details" ? "Details" : "Credits"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Credits — saved on their own, not by the form's Save. Never for
+                the AirBnB placeholder, whose stays are many people's. Keyed by
+                guest so a half-typed amount never follows the host to the next
+                guest picked. */}
+            {!addMode && tab === "credits" && selectedGuest && selectedGuest.name !== "AirBnB" && (
+              <GuestCreditBox key={selectedGuest.id} guestId={selectedGuest.id} />
+            )}
+
+            {/* Hidden, not removed, on the Credits tab: unmounting would drop
+                anything typed here and not yet saved. */}
             <form
-              className="flex flex-col gap-3"
+              className={`flex flex-col gap-3 ${!addMode && tab === "credits" && selectedGuest?.name !== "AirBnB" ? "hidden" : ""}`}
               onSubmit={handleSubmit(onSubmit, (validationErrors) => {
                 const first = Object.values(validationErrors)[0];
                 setErrorMessage(
@@ -505,16 +536,6 @@ const ManageGuestModal = ({
                       : "Blank means this guest pays the room's usual rate. Enter 0 to comp a room. A saved rate can be changed, but not cleared."}
                   </p>
                 </div>
-              )}
-
-              {/* Credit the house owes this guest. Saved on its own, not by
-                  the form's Save below — like the rates, it is about the guest
-                  rather than any one booking (host, 2026-12-05). Never for the
-                  AirBnB placeholder, whose stays are many people's. Keyed by
-                  guest so a half-typed amount never follows the host to the
-                  next guest picked. */}
-              {!addMode && selectedGuest && selectedGuest.name !== "AirBnB" && (
-                <GuestCreditBox key={selectedGuest.id} guestId={selectedGuest.id} />
               )}
 
               {errorMessage && (
