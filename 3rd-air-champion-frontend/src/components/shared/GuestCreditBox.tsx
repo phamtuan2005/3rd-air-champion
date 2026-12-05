@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { getToken } from "../../../../util/authSession";
-import { fetchGuestCredit, setGuestCredit, GuestCredit } from "../../../../util/guestCredit";
-import { DANGER_BUTTON } from "../../../shared/dangerButton";
+import { getToken } from "../../util/authSession";
+import { fetchGuestCredit, setGuestCredit, GuestCredit } from "../../util/guestCredit";
+import { DANGER_BUTTON } from "./dangerButton";
 
 // The guest's credit, in the booking window (host, 2026-12-05 — Alaa, $25 for
 // being moved from King and Queen to Chill).

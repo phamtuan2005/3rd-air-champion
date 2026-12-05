@@ -27,7 +27,6 @@ import Pricing from "./Pricing";
 import { getLoyaltyTier } from "../../../tibook/GuestLoyaltyBanner";
 import { DANGER_BUTTON } from "../../../shared/dangerButton";
 import SpecialRequestTag from "../../../shared/SpecialRequestTag";
-import GuestCreditBox from "./GuestCreditBox";
 
 interface DetailsModalProps {
   booking: bookingType;
@@ -823,10 +822,6 @@ const DetailsModal = ({
               </button>
             )}
           </div>
-
-          {/* Credit the house owes this guest — not for AirBnB, whose stays all
-              share one placeholder guest. */}
-          {!isAirBnB && <GuestCreditBox guestId={booking.guest.id} />}
 
           {/* Phone */}
           {!isAirBnB && booking.guest.phone && (
