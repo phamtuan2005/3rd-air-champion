@@ -1,7 +1,7 @@
 import { addDays, format, parseISO } from "date-fns";
 import { roomType } from "./types/roomType";
 import { parseDateText, ZH_NUM, zhNumber } from "./dateText";
-import { getRoomFacts, houseBathrooms, houseKitchen, houseParking } from "./roomFacts";
+import { getRoomFacts, houseBathrooms, houseKitchen, houseParking, houseWarmAir } from "./roomFacts";
 import { cancellationHeadline, formatCancellationPolicy } from "./cancellationPolicy";
 import { holidayLabelForGuest, usHolidayOn } from "./usHolidays";
 import { PriceRange, priceRangeOf, priceRangeText } from "./priceRange";
@@ -1287,6 +1287,12 @@ const AMENITIES: Amenity[] = [
   { asked: /\b(?:elevator|lift|stairs|wheelchair|accessible|step-free)\b/i, label: "step-free access" },
 ];
 
+// The heating question in any language TT reads, by the same words the
+// amenity answer finds it with, so the two cannot disagree about what counts.
+const HEATING = AMENITIES.find((a) => a.label === "heating")!;
+const askedAboutHeat = (q: string) =>
+  HEATING.asked.test(q) || !!ZH_AMENITY.heating?.test(q) || !!KO_AMENITY.heating?.test(q) || !!ES_AMENITY.heating?.test(q) || !!VI_AMENITY.heating?.test(q);
+
 // ── The questions guests text the host ───────────────────────────────────────
 const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnswer | null => {
   let category: TTCategory = "other";
@@ -1442,7 +1448,11 @@ const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnsw
       // "with", so its lines are built around the bare noun ("Fernseher")
       // rather than slotting "a TV" into the middle of a sentence.
       const thing = t(amenity.label);
-      if (withIt.length > 0 && withIt.length === ctx.rooms.length) return { lines: [t("Every room has {thing} ✓", { thing })], actions: [] };
+      // A guest asking about heat is usually cold now. "Every room has
+      // heating" told them it exists and left them to work out the remote;
+      // the house's own setting is the answer they wanted (see houseWarmAir).
+      const howTo = amenity.label === "heating" ? [t(houseWarmAir)] : [];
+      if (withIt.length > 0 && withIt.length === ctx.rooms.length) return { lines: [t("Every room has {thing} ✓", { thing }), ...howTo], actions: [] };
       if (withIt.length > 0) {
         return {
           // A basic (towels) listed for one room is a listing that happened to
@@ -1450,7 +1460,7 @@ const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnsw
           // left for the host to settle.
           lines: amenity.basic
             ? [t("{rooms}'s listing mentions {thing}. The others don't say — {host} can confirm.", { rooms: names(withIt), thing, host })]
-            : [t("Rooms with {thing}: {rooms}.", { thing, rooms: names(withIt) })],
+            : [t("Rooms with {thing}: {rooms}.", { thing, rooms: names(withIt) }), ...howTo],
           actions: amenity.basic ? [chat(ctx)] : [],
           answered: !amenity.basic,
         };
@@ -1743,7 +1753,11 @@ const answer = (query: string, ctx: AskTTContext, opts: AskOptions): TTAnswer =>
   // Before the room and the price: "King reviews" is not a tour of King, and
   // "rated" begins with "rate", which the price question would take.
   if (askedAboutReviews(q)) return as("reviews", askedForLatest(q) ? answerLatestReview(ctx, room) : answerReviews(ctx, room));
-  if (room && !has(q, "park", "cancel", "refund", "price", "cost", "how much", "rate", ...ZH_ASKED.parking, ...KO_ASKED.parking, ...ES_ASKED.parking, ...VI_ASKED.parking, ...ZH_ASKED.cancel, ...KO_ASKED.cancel, ...ES_ASKED.cancel, ...VI_ASKED.cancel, ...ZH_ASKED.price, ...KO_ASKED.price, ...ES_ASKED.price, ...VI_ASKED.price)) return as("rooms", answerRoom(room, ctx));
+  // "It's cold in my room" names the guest's room, and was answered with a tour
+  // of it — beds, bathroom, a price — to someone who wanted to get warm. A
+  // question about heat goes to the heating answer, which carries the house's
+  // mini split setting (houseWarmAir).
+  if (room && !askedAboutHeat(q) && !has(q, "park", "cancel", "refund", "price", "cost", "how much", "rate", ...ZH_ASKED.parking, ...KO_ASKED.parking, ...ES_ASKED.parking, ...VI_ASKED.parking, ...ZH_ASKED.cancel, ...KO_ASKED.cancel, ...ES_ASKED.cancel, ...VI_ASKED.cancel, ...ZH_ASKED.price, ...KO_ASKED.price, ...ES_ASKED.price, ...VI_ASKED.price)) return as("rooms", answerRoom(room, ctx));
   const topic = answerTopic(q, ctx, party);
   if (topic) return topic;
   // Not understood. Said plainly, and the guest is handed to the host with

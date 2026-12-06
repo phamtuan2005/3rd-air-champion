@@ -314,6 +314,9 @@ describe("askTT — privacy", () => {
     ["late check in", /night BEFORE/],
     ["who's the host", /Your host is Anh-Tuan/],
     ["parking", /street parking/],
+    // The house's cold-season setting, not just "there is heating" (2026-12-06).
+    ["it's cold in my room", /Heat mode at 79–80°F/],
+    ["how do I turn on the heat", /Heat mode at 79–80°F/],
     ["my wish list", /Oct 10/],
   ];
 

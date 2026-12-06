@@ -258,6 +258,7 @@ export const tt: Record<string, string> = {
   "breakfast": "조식",
   "step-free access": "계단 없는 출입로",
   "Every room has {thing} ✓": "모든 객실에 {thing} 완비 ✓",
+  "If your room has a mini split, set it to Heat mode at 79–80°F for warm air.": "객실에 미니 스플릿 에어컨이 있다면, 따뜻한 바람이 나오도록 난방 모드(Heat)에서 79–80°F(약 26–27°C)로 설정해 주세요.",
   "{rooms}'s listing mentions {thing}. The others don't say — {host} can confirm.": "{rooms} 숙소 정보에 {thing} 관련 내용이 있어요. 다른 객실은 언급이 없어요 — {host} 님이 확인해 드릴 수 있어요.",
   "Rooms with {thing}: {rooms}.": "{thing} 구비 객실: {rooms}.",
   "None of the room listings mention {thing} — {host} will know for sure.": "어떤 객실 정보에도 {thing} 관련 언급이 없어요 — {host} 님이 정확히 아실 거예요.",

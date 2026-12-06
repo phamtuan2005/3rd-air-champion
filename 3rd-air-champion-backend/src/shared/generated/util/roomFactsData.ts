@@ -208,6 +208,17 @@ export const houseParking = "Free, safe street parking outside";
 // do not estimate it, and measure again if the icon or the padding changes.
 export const houseBathrooms = "Smart toilet, warm seat, bidet, all bathrooms";
 
+// How to get warm air, the house's instruction for the cold season (2026-12-06).
+// The house rules carry the same line under "Cold season (November–March)";
+// it is here as well so TT answers it when a guest asks about heat or the
+// cold, instead of a bare "every room has heating" that leaves them guessing
+// at the remote.
+//
+// "If your room has one" on purpose: Cozy has no air conditioning, and Cute's
+// is listed as central, so not every room is known to have a mini split.
+// Name the rooms once the house confirms which ones do.
+export const houseWarmAir = "If your room has a mini split, set it to Heat mode at 79–80°F for warm air.";
+
 const housePhotos = [
   // The front of the house, from the street, in daylight — the Cute listing's
   // "Exterior image 9". The shot that stood here (98a07cfc…, King listing) was
