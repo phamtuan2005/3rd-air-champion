@@ -253,6 +253,7 @@ export const tt: Record<string, string> = {
   "breakfast": "Frühstück",
   "step-free access": "Stufenloser Zugang",
   "Every room has {thing} ✓": "{thing}: in jedem Zimmer ✓",
+  "King, Queen and Cute: set the mini split to Heat mode at 79–80°F for warm air. Chill and Cozy have central air.": "King, Queen und Cute: Stell das Mini-Split-Klimagerät für warme Luft auf den Heizmodus (Heat) mit 79–80°F (etwa 26–27°C). Chill und Cozy haben eine Zentralklimaanlage.",
   "{rooms}'s listing mentions {thing}. The others don't say — {host} can confirm.": "Das Inserat von {rooms} nennt: {thing}. Die anderen sagen dazu nichts – {host} kann es dir bestätigen.",
   "Rooms with {thing}: {rooms}.": "{thing} gibt es in: {rooms}.",
   "None of the room listings mention {thing} — {host} will know for sure.": "Dazu steht in keinem Zimmer-Inserat etwas: {thing}. {host} weiß es genau.",

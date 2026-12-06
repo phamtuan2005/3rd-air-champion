@@ -253,6 +253,7 @@ export const tt: Record<string, string> = {
   "breakfast": "早餐",
   "step-free access": "无障碍通道",
   "Every room has {thing} ✓": "每间房都有{thing} ✓",
+  "King, Queen and Cute: set the mini split to Heat mode at 79–80°F for warm air. Chill and Cozy have central air.": "King、Queen 和 Cute：请把分体式空调（mini split）调到制热模式（Heat），温度设为 79–80°F（约 26–27°C），就会吹出暖风。Chill 和 Cozy 是中央空调。",
   "{rooms}'s listing mentions {thing}. The others don't say — {host} can confirm.": "{rooms} 的房源信息提到了{thing}。其他房间没有说明，{host} 可以确认。",
   "Rooms with {thing}: {rooms}.": "有{thing}的房间：{rooms}。",
   "None of the room listings mention {thing} — {host} will know for sure.": "所有房源信息都没有提到{thing}，{host} 会清楚。",
