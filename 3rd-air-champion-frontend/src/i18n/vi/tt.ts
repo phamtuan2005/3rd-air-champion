@@ -280,7 +280,7 @@ export const tt: Record<string, string> = {
   "breakfast": "bữa sáng",
   "step-free access": "lối vào không có bậc thềm",
   "Every room has {thing} ✓": "Phòng nào cũng có {thing} ✓",
-  "If your room has a mini split, set it to Heat mode at 79–80°F for warm air.": "Nếu phòng bạn có máy lạnh mini split, hãy chuyển sang chế độ sưởi (Heat) ở 79–80°F (khoảng 26–27°C) để có gió ấm.",
+  "King, Queen and Cute: set the mini split to Heat mode at 79–80°F for warm air. Chill and Cozy have central air.": "King, Queen và Cute: chuyển máy lạnh mini split sang chế độ sưởi (Heat) ở 79–80°F (khoảng 26–27°C) để có gió ấm. Chill và Cozy dùng máy lạnh trung tâm.",
   "{rooms}'s listing mentions {thing}. The others don't say — {host} can confirm.": "Thông tin phòng {rooms} có ghi {thing}. Các phòng khác không ghi — {host} có thể xác nhận giúp bạn.",
   "Rooms with {thing}: {rooms}.": "Phòng có {thing}: {rooms}.",
   "None of the room listings mention {thing} — {host} will know for sure.": "Chưa phòng nào ghi có {thing} — {host} sẽ biết chắc.",

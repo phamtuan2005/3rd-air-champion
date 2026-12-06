@@ -29,7 +29,9 @@ import { roomType } from "./types/roomType";
 //
 // The rooms are NOT variations on one template, and the differences are the
 // ones a guest cares about most: Chill and Cozy share a bathroom rather than
-// having their own, and Cozy has no air conditioning. Copying one
+// having their own, and the air is not the same everywhere: King, Queen and
+// Cute have a mini split each, Chill and Cozy are on central air (house,
+// 2026-12-06). Copying one
 // room's list onto another would promise things the house cannot deliver,
 // which a guest finds out at 11pm.
 //
@@ -42,8 +44,8 @@ import { roomType } from "./types/roomType";
 // connector that AI assistants book through. roomFacts.ts pulls in TiBook's
 // language context, which the backend cannot load; keeping this file free of
 // it is what lets an assistant and the room card read ONE list of facts. A
-// copy kept by hand would drift, and an assistant promising air conditioning
-// Cozy does not have is the 11pm surprise described above.
+// copy kept by hand would drift, and an assistant telling a Cozy guest to find
+// a mini split remote is the 11pm surprise described above.
 
 // What the bed actually is, kept apart from how it is written, so each bed can
 // carry its own picture. A guest skimming five rooms on a phone reads the
@@ -214,10 +216,12 @@ export const houseBathrooms = "Smart toilet, warm seat, bidet, all bathrooms";
 // cold, instead of a bare "every room has heating" that leaves them guessing
 // at the remote.
 //
-// "If your room has one" on purpose: Cozy has no air conditioning, and Cute's
-// is listed as central, so not every room is known to have a mini split.
-// Name the rooms once the house confirms which ones do.
-export const houseWarmAir = "If your room has a mini split, set it to Heat mode at 79–80°F for warm air.";
+// The rooms are named because the air differs (house, 2026-12-06): King,
+// Queen and Cute have a mini split on one shared outdoor unit, Chill and Cozy
+// are on central air. This first read "if your room has a mini split", because
+// the listings said Cozy had no air conditioning and Cute had central — both
+// listings were wrong, as they have been about the kitchen and the parking.
+export const houseWarmAir = "King, Queen and Cute: set the mini split to Heat mode at 79–80°F for warm air. Chill and Cozy have central air.";
 
 const housePhotos = [
   // The front of the house, from the street, in daylight — the Cute listing's
@@ -317,7 +321,9 @@ const factsByListing: Record<string, roomFacts> = {
     privacy: "Your own room, with a lock on the door",
     highlights: [
       "Wifi",
-      "Central air conditioning",
+      // A mini split on the shared outdoor unit, like King and Queen — not
+      // central, whatever the listing says (house, 2026-12-06).
+      "Air conditioning",
       "Heating",
       "Dedicated workspace",
       "43-inch smart TV",
@@ -347,7 +353,8 @@ const factsByListing: Record<string, roomFacts> = {
     privacy: "Your own room, with a lock on the door",
     highlights: [
       "Wifi",
-      "Air conditioning",
+      // Central air, not a mini split (house, 2026-12-06).
+      "Central air conditioning",
       "Heating",
       "Dedicated workspace",
       "43-inch smart TV",
@@ -370,8 +377,8 @@ const factsByListing: Record<string, roomFacts> = {
     beds: [{ kind: "double", label: "1 double bed" }],
     bathroom: "Shared bathroom, with a bathtub, hot water and a smart toilet\u00a0— warm seat and built-in bidet",
     privacy: "Your own room, with a lock on the door",
-    // No air conditioning on this listing — it is listed as unavailable. Do
-    // not add it back by copying another room's list.
+    // Central air, like Chill (house, 2026-12-06). The listing says air
+    // conditioning is unavailable; it is the listing that is wrong.
     //
     // The TV used to be in the same warning: the listing said none. Cozy has
     // a 43-inch now, the house confirming 2026-10-16. If the AirBnB listing
@@ -382,6 +389,7 @@ const factsByListing: Record<string, roomFacts> = {
     // not copy it in from the other four.
     highlights: [
       "Wifi",
+      "Central air conditioning",
       "Heating",
       "Portable fans",
       "Dedicated workspace",
