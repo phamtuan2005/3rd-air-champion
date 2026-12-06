@@ -245,6 +245,10 @@ const factsByListing: Record<string, roomFacts> = {
       // room, and saying it twice on this one is the repetition just taken out
       // of Chill's and Cozy's bathrooms.
       "Mini fridge",
+      // Every room but Cozy has a microwave (house, 2026-12-06). King and Cute
+      // were transcribed without one, so TiBook's "is there a microwave?"
+      // answer named only Queen and Chill.
+      "Microwave",
       "Free street parking",
       "Self check-in",
     ],
@@ -307,6 +311,8 @@ const factsByListing: Record<string, roomFacts> = {
       "Dedicated workspace",
       "43-inch smart TV",
       "Mini fridge",
+      // Every room but Cozy — see King's entry.
+      "Microwave",
       "Coffee maker",
       "Backyard",
       "Free street parking",
@@ -360,6 +366,9 @@ const factsByListing: Record<string, roomFacts> = {
     // a 43-inch now, the house confirming 2026-10-16. If the AirBnB listing
     // still says "TV unavailable", it is the listing that is stale, as it was
     // about the kitchen and the parking.
+    //
+    // No microwave either — the one room without one (house, 2026-12-06). Do
+    // not copy it in from the other four.
     highlights: [
       "Wifi",
       "Heating",
