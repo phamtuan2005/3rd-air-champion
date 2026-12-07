@@ -33,6 +33,7 @@ Two things about that file:
 |---|---|
 | `src/routes/TiBook.tsx` | The whole screen: state, data loading, the cart |
 | `src/components/tibook/BookingRequestModal.tsx` | The request flow — step 1 dates, step 2 details |
+| `src/components/tibook/StayChangePanel.tsx` | Asking to move or cancel a stay, from Your Bookings |
 | `src/components/tibook/Calendar/` | The guest calendar and its filters — a month grid, or a day-by-day list (`GuestDayList`) the guest switches to beside Today; the choice is remembered per device |
 | `src/util/nightStatus.ts` | Free / partly taken / sold out for one night — the one rule both calendar views print from |
 | `src/components/tibook/RoomCards.tsx` | The room banner, photos, and the guest's own rate |
@@ -272,6 +273,43 @@ unannounced for hours.
   announced.
 
 The chat message is English, like everything else in the host's thread.
+
+### Changing or cancelling a stay
+
+A guest asks from **Your Bookings**. Each confirmed stay that has not begun has
+**Change or cancel**. It opens `StayChangePanel` under the stay.
+
+- **It is a request.** Nothing on the calendar changes. The host moves or
+  cancels the stay in TiMag, refunds as they see fit, and replies in the chat.
+  The panel says this before the guest sends, so nobody rebooks a flight
+  thinking the new dates are already theirs.
+- **Change dates** shows whether the stay's room is free on the new nights,
+  using TiBook's one availability rule (passed in from `TiBook.tsx`). The stay's
+  own nights count as free (rule 4 below). A taken night does not block the
+  request: the guest can still send it, and the host may find another room.
+- **Cancel stay** works out the refund for THIS stay from the host's policy:
+  full, 50% or none, and how many days before check-in
+  (`src/util/stayChange.ts`, tested). The policy alone is a table the guest
+  would have to do sums against.
+- **Where it goes.** `POST /api/stay-change/create` (backend
+  `route/stayChangeRoute.ts`) is public, like `/booking-request`. It checks that
+  the stay is on the calendar under the guest's phone; without that, anyone
+  could ask the host to cancel a stranger's stay. It keeps one open request per
+  stay (a newer one replaces the old), allows 8 per phone a day, and writes the
+  request into the guest's chat thread in English. The host's inbox badge is
+  the notification.
+- **After sending**, the stay shows "Cancellation requested" or "Change
+  requested", with **Withdraw request**. Withdrawing tells the host in the chat
+  as well. A request the host declined shows a line for 14 days, pointing to
+  the chat for the reason.
+- **TiMag** has a **Changes** tab in the Requests screen
+  (`StayChangeRequestsPanel.tsx`). It shows whether the new nights are free, and
+  says so when the old stay is gone from the calendar (probably already
+  handled). Marking a request done or declined changes no booking. It is
+  `/api/stay-change-host`, behind the JWT gate and `requireManager`.
+
+A stay already under way has no button. Leaving early or staying on is a
+conversation, and the chat is there for it.
 
 ### Booking through TT
 

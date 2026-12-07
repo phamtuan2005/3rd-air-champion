@@ -16,6 +16,8 @@ import AirbnbHistoryLine from "./AirbnbHistoryLine";
 import { format, toZonedTime } from "date-fns-tz";
 import { format as formatLocal, addDays } from "date-fns";
 import { DANGER_BUTTON, SWIPE_DELETE } from "../shared/dangerButton";
+import StayChangeRequestsPanel from "./StayChangeRequestsPanel";
+import { HostStayChangeRequest, fetchHostStayChanges } from "../../util/stayChangeOperations";
 
 type RequestOutcome =
   | { type: "booked" }
@@ -690,7 +692,10 @@ const BookingRequestManagerModal = ({
   const [updatingPhone, setUpdatingPhone] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(true);
   const [historySort, setHistorySort] = useState<{ key: "guest" | "date" | "room" | "when"; dir: "asc" | "desc" }>({ key: "when", dir: "desc" });
-  const [activeTab, setActiveTab] = useState<"requests" | "wishlist">("requests");
+  const [activeTab, setActiveTab] = useState<"requests" | "changes" | "wishlist">("requests");
+  // Guests asking to move or cancel a stay they have (TiBook's Your Bookings).
+  const [stayChanges, setStayChanges] = useState<HostStayChangeRequest[]>([]);
+  const [stayChangesLoading, setStayChangesLoading] = useState(true);
   const [selectedHistoryGroup, setSelectedHistoryGroup] = useState<BookingRequest[] | null>(null);
   const [selectedPendingGroup, setSelectedPendingGroup] = useState<BookingRequest[] | null>(null);
   const [wishListEntries, setWishListEntries] = useState<WishListEntry[]>([]);
@@ -710,6 +715,13 @@ const BookingRequestManagerModal = ({
       .then((reqs) => setRequests(reqs ?? []))
       .catch(() => setRequests([]))
       .finally(() => setLoading(false));
+  }, [hostId, token]);
+
+  useEffect(() => {
+    fetchHostStayChanges(token)
+      .then(setStayChanges)
+      .catch(() => setStayChanges([]))
+      .finally(() => setStayChangesLoading(false));
   }, [hostId, token]);
 
   useEffect(() => {
@@ -1099,6 +1111,18 @@ const BookingRequestManagerModal = ({
         </button>
         <button
           type="button"
+          className={`text-sm font-bold pb-0.5 border-b-2 transition-colors flex items-center gap-1.5 ${activeTab === "changes" ? "border-sky-600 text-sky-700" : "border-transparent text-gray-400 hover:text-gray-600"}`}
+          onClick={() => setActiveTab("changes")}
+        >
+          Changes
+          {stayChanges.some((c) => c.status === "pending") && (
+            <span className="text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none bg-sky-500">
+              {stayChanges.filter((c) => c.status === "pending").length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
           className={`text-sm font-bold pb-0.5 border-b-2 transition-colors flex items-center gap-1.5 ${activeTab === "wishlist" ? "border-amber-500 text-amber-600" : "border-transparent text-gray-400 hover:text-gray-600"}`}
           onClick={() => setActiveTab("wishlist")}
         >
@@ -1112,7 +1136,16 @@ const BookingRequestManagerModal = ({
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-3">
-        {activeTab === "wishlist" ? (
+        {activeTab === "changes" ? (
+          <StayChangeRequestsPanel
+            token={token}
+            requests={stayChanges}
+            loading={stayChangesLoading}
+            rooms={rooms}
+            monthMap={monthMap}
+            onChanged={(id, status) => setStayChanges((prev) => prev.map((c) => (c.id === id ? { ...c, status } : c)))}
+          />
+        ) : activeTab === "wishlist" ? (
           <>
             <div className="flex justify-end mb-3">
               <button

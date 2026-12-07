@@ -1745,6 +1745,11 @@ const TiBookInner = () => {
           cancellationFullRefundDays={currentHost.cancellationFullRefundDays}
           cancellationHalfRefundDays={currentHost.cancellationHalfRefundDays}
           houseRules={currentHost.houseRules}
+          // The same rule the calendar paints from: bookings, held requests and
+          // per-room blocks all count as taken, and so does a whole blocked day.
+          roomFreeOn={(night, roomId) =>
+            !monthMap.get(night)?.isBlocked && availableRoomsForDate(parseISO(night), true).some((r) => r.id === roomId)
+          }
         />
       )}
 
