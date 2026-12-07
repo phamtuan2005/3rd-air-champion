@@ -24,6 +24,16 @@ export const refundTier = (
   return { tier, daysBefore };
 };
 
+/**
+ * The refund in dollars, worked out rather than left to the guest (host,
+ * 2026-12-07: "the refund should be calculated explicitly"). Cents, so a 50%
+ * of an odd total is not shown as a long decimal.
+ */
+export const refundAmount = (total: number, tier: RefundTier): number =>
+  Math.round(total * (tier === "full" ? 1 : tier === "half" ? 0.5 : 0) * 100) / 100;
+
+export const refundPercent = (tier: RefundTier): number => (tier === "full" ? 100 : tier === "half" ? 50 : 0);
+
 /** Every night of a stay, yyyy-MM-dd. */
 export const nightsOf = (firstNight: string, nights: number): string[] =>
   Array.from({ length: Math.max(0, nights) }, (_, i) => format(addDays(parseISO(firstNight), i), "yyyy-MM-dd"));

@@ -445,7 +445,22 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
         <StayChangePanel
           hostId={hostId}
           phone={phone.trim()}
-          stay={{ date: dateKey(b), room: b.room, roomName, duration: Number(b.duration) || 1 }}
+          stay={{
+            date: dateKey(b),
+            room: b.room,
+            roomName,
+            duration: Number(b.duration) || 1,
+            // What the stay cost as booked, from the calendar. The guest's
+            // current rate times the nights is the fallback, as on the stay's
+            // own card — and nothing, never $0, when neither is known.
+            total:
+              b.total ??
+              (guestPricing.get(b.room) !== undefined
+                ? guestPricing.get(b.room)! * (Number(b.duration) || 1) +
+                  (b.fees ?? []).reduce((s, f) => s + (Number(f.amount) || 0), 0)
+                : undefined),
+          }}
+          nightRate={guestPricing.get(b.room)}
           today={today}
           roomFreeOn={roomFreeOn}
           cancellationFullRefundDays={cancellationFullRefundDays}

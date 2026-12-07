@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nightsOf, refundTier, takenNights } from "./stayChange";
+import { nightsOf, refundAmount, refundPercent, refundTier, takenNights } from "./stayChange";
 
 // TiBook tells a guest what cancelling would mean for THEIR stay. Getting a
 // tier wrong tells somebody they get money back when they do not, or the
@@ -45,5 +45,16 @@ describe("whether the guest's room is free on the new dates", () => {
   it("names the nights someone else has", () => {
     const calendar = takenOn("2027-03-01", "2027-03-02", "2027-03-05");
     expect(takenNights("2027-03-02", 4, "2027-03-01", 2, calendar)).toEqual(["2027-03-05"]);
+  });
+});
+
+// The guest is shown the sum, not just the tier (host, 2026-12-07).
+describe("refundAmount", () => {
+  it("works out each tier in dollars and cents", () => {
+    expect(refundAmount(300, "full")).toBe(300);
+    expect(refundAmount(305, "half")).toBe(152.5);
+    expect(refundAmount(99.99, "half")).toBe(50);
+    expect(refundAmount(300, "none")).toBe(0);
+    expect(refundPercent("half")).toBe(50);
   });
 });

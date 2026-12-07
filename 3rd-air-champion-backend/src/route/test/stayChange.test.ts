@@ -9,7 +9,7 @@ import Room from "../../model/roomSchema";
 import Guest from "../../model/guestSchema";
 import Day from "../../model/daySchema";
 import { createMockHost } from "../../model/test/util/mockHost";
-import { hostMessageFor, readStayChange } from "../../util/stayChange";
+import { hostMessageFor, readStayChange, refundFor } from "../../util/stayChange";
 
 // A guest asking TiBook to move or cancel a stay. Each case is a way the
 // request could reach the host wrong: about somebody else's stay, as two
@@ -73,6 +73,27 @@ describe("reading a change request", () => {
     expect(text).toContain("Mon Mar 1 – Thu Mar 4, 2027 (3 nights)");
     expect(text).toContain("Wed Mar 10 – Fri Mar 12, 2027 (2 nights)");
     expect(text).toContain("Flight moved");
+  });
+
+  // For the refund a reschedule is a cancellation plus a new booking (host,
+  // 2026-12-07): moving a stay the day before must not keep the full amount.
+  it("refunds a change of dates as if the stay were cancelled", () => {
+    const r = readStayChange(base, "2027-01-01");
+    if (!r.ok) throw new Error(r.error);
+    expect(refundFor("2027-03-01", "2027-02-28", 14, 7)).toEqual({ tier: "none", daysBefore: 1 });
+    expect(refundFor("2027-03-01", "2027-02-20", 14, 7)).toEqual({ tier: "half", daysBefore: 9 });
+    expect(refundFor("2027-03-01", "2027-02-01", 14, 7)).toEqual({ tier: "full", daysBefore: 28 });
+    expect(refundFor("2027-03-01", "2027-02-01", null, 7)).toBeNull();
+    const text = hostMessageFor(r.value, "King", refundFor("2027-03-01", "2027-02-28", 14, 7));
+    expect(text).toContain("counts as cancelling this stay — no refund (1 day before check-in)");
+    expect(hostMessageFor(r.value, "King", refundFor("2027-03-01", "2027-02-20", 14, 7), 305)).toContain(
+      "50% refund (9 days before check-in): 50% of $305 = $152.50"
+    );
+    const cancel = readStayChange({ ...base, kind: "cancel" }, "2027-01-01");
+    if (!cancel.ok) throw new Error(cancel.error);
+    expect(hostMessageFor(cancel.value, "King", refundFor("2027-03-01", "2027-02-20", 14, 7))).toContain(
+      "Policy: 50% refund (9 days before check-in)."
+    );
   });
 });
 

@@ -4,8 +4,9 @@ import { format, parseISO } from "date-fns";
 import StayChangeRequest from "../model/stayChangeRequestSchema";
 import GuestMessage from "../model/guestMessageSchema";
 import Room from "../model/roomSchema";
+import Host from "../model/hostSchema";
 import { dropUsCountryCode, phoneRegex } from "../util/usPhone";
-import { findGuestStay, hostMessageFor, readStayChange } from "../util/stayChange";
+import { findGuestStay, hostMessageFor, readStayChange, refundFor } from "../util/stayChange";
 
 // TiBook: a guest asking to move or cancel a stay they have. PUBLIC, like
 // /booking-request beside it — the guest has no login, and is known by their
@@ -32,6 +33,12 @@ const DECLINED_SHOWN_DAYS = 14;
 // guest moving their stay to tonight would be told tonight had passed. A day
 // of slack lets that through; TiBook's own date box stops anything earlier.
 const todayKey = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+// The house's own day, for the refund: the policy counts days before check-in
+// as the house in California counts them, which is also what the guest's
+// TiBook showed them — not UTC, which from 4pm is already tomorrow and would
+// drop a guest into a lower tier than they were promised.
+const houseToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 
 const shape = (r: any) => ({
   id: String(r._id),
@@ -93,7 +100,9 @@ router.post("/create", async (req: Request, res: any) => {
       status: "pending",
     }).save();
 
-    await tellHost(host, saved.guestName, guestPhone, hostMessageFor(r, await roomNameOf(r.room)));
+    const policy: any = await Host.findById(host, { cancellationFullRefundDays: 1, cancellationHalfRefundDays: 1 }).lean();
+    const refund = refundFor(r.stayDate, houseToday(), policy?.cancellationFullRefundDays, policy?.cancellationHalfRefundDays);
+    await tellHost(host, saved.guestName, guestPhone, hostMessageFor(r, await roomNameOf(r.room), refund, stay.total));
     res.status(200).json(shape(saved));
   } catch (error: any) {
     res.status(500).json({ error: error.message });

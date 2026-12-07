@@ -1,4 +1,4 @@
-import { addDays, format, isValid, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import Calendar from "../model/calendarSchema";
 import { dayResolvers } from "../graphql/resolvers/day";
 
@@ -69,17 +69,63 @@ const span = (firstNight: string, nights: number) => {
 };
 
 /**
+ * The refund on THIS stay under the host's policy, if it were cancelled on
+ * `today` — the same tiers TiBook shows the guest (util/stayChange.ts there):
+ * full from `fullDays` before check-in, half from `halfDays`, none inside.
+ *
+ * A reschedule is refunded the same way: for the refund the house treats it as
+ * cancelling this stay and booking the new nights (host, 2026-12-07). The new
+ * nights are paid as a new booking. null when the host has no policy set.
+ */
+export const refundFor = (
+  stayDate: string,
+  today: string,
+  fullDays: number | null | undefined,
+  halfDays: number | null | undefined
+): { tier: "full" | "half" | "none"; daysBefore: number } | null => {
+  if (fullDays == null || halfDays == null) return null;
+  const daysBefore = differenceInCalendarDays(parseISO(stayDate), parseISO(today));
+  return { tier: daysBefore >= fullDays ? "full" : daysBefore >= halfDays ? "half" : "none", daysBefore };
+};
+
+const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
+// The same sum the guest was shown: this stay's total, the policy's share, the
+// dollars back (host, 2026-12-07 — "calculated explicitly").
+const refundText = (r: NonNullable<ReturnType<typeof refundFor>>, total: number | null) => {
+  const pct = r.tier === "full" ? 100 : r.tier === "half" ? 50 : 0;
+  const days = `${r.daysBefore} day${r.daysBefore === 1 ? "" : "s"} before check-in`;
+  const label = r.tier === "full" ? "full refund" : r.tier === "half" ? "50% refund" : "no refund";
+  if (total == null) return `${label} (${days})`;
+  const back = Math.round(total * pct) / 100;
+  return `${label} (${days}): ${pct}% of ${usd(total)} = ${usd(back)}`;
+};
+
+/**
  * What lands in the host's TiBook inbox. English whatever language the guest
  * reads TiBook in: the host reads it (TIBOOK.md, "Only what the guest reads is
  * translated"). Written as the guest speaking, because it sits in their thread.
  */
-export const hostMessageFor = (r: StayChangeInput, roomName: string): string => {
+export const hostMessageFor = (
+  r: StayChangeInput,
+  roomName: string,
+  refund: ReturnType<typeof refundFor> = null,
+  total: number | null = null
+): string => {
   const where = roomName || "my room";
   const head =
     r.kind === "cancel"
       ? `Cancellation request: please cancel my stay in ${where}, ${span(r.stayDate, r.duration)}.`
       : `Change request: I'd like to move my stay in ${where} from ${span(r.stayDate, r.duration)} to ${span(r.newDate, r.newDuration)}.`;
-  return r.note ? `${head}\n\n${r.note}` : head;
+  // Said in the message so the host settles the money from what the guest was
+  // shown, without working the policy out again. For a change it is spelled
+  // out as cancel + rebook, the way the house counts it.
+  const money = refund
+    ? r.kind === "cancel"
+      ? `Policy: ${refundText(refund, total)}.`
+      : `Policy: counts as cancelling this stay — ${refundText(refund, total)} — and booking the new nights.`
+    : "";
+  return [head, money, r.note].filter(Boolean).join("\n\n");
 };
 
 /**
@@ -94,7 +140,7 @@ export const findGuestStay = async (
   phone: string,
   stayDate: string,
   room: string
-): Promise<{ guestName: string; duration: number } | null> => {
+): Promise<{ guestName: string; duration: number; total: number | null } | null> => {
   const calendar = await Calendar.findOne({ host });
   if (!calendar) return null;
   const stays: any[] = await (dayResolvers.Query.calendarBookingsByGuest as any)(null, {
@@ -102,5 +148,11 @@ export const findGuestStay = async (
     phone,
   });
   const stay = stays.find((s) => String(s.date).slice(0, 10) === stayDate && String(s.room) === room);
-  return stay ? { guestName: String(stay.guestName ?? ""), duration: Number(stay.duration) || 0 } : null;
+  return stay
+    ? {
+        guestName: String(stay.guestName ?? ""),
+        duration: Number(stay.duration) || 0,
+        total: Number.isFinite(Number(stay.total)) ? Number(stay.total) : null,
+      }
+    : null;
 };

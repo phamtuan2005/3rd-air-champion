@@ -2,7 +2,7 @@ import { useState } from "react";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { useTiBookTheme } from "../../contexts/TiBookThemeContext";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
-import { NEW_NIGHTS_MAX, refundTier, takenNights } from "../../util/stayChange";
+import { NEW_NIGHTS_MAX, refundAmount, refundPercent, refundTier, takenNights } from "../../util/stayChange";
 import { sendStayChange, StayChangeKind, StayChangeRequest } from "../../util/stayChangeOperations";
 
 // "Change or cancel" on one of the guest's stays in Your Bookings. It sends a
@@ -16,7 +16,12 @@ import { sendStayChange, StayChangeKind, StayChangeRequest } from "../../util/st
 interface Props {
   hostId: string;
   phone: string;
-  stay: { date: string; room: string; roomName: string; duration: number };
+  // total: what this stay cost as booked (each night's own price, fees once).
+  // Absent when TiBook does not know it — then no sum is shown, never a $0.
+  stay: { date: string; room: string; roomName: string; duration: number; total?: number };
+  // The guest's agreed rate for this room, to price the new nights. Absent for
+  // a guest with no rate of their own.
+  nightRate?: number;
   today: string;
   // Is the stay's room free on this night, by TiBook's one availability rule
   // (TiBook.tsx). Absent → no availability line, never a guess.
@@ -27,7 +32,9 @@ interface Props {
   onClose: () => void;
 }
 
-const StayChangePanel = ({ hostId, phone, stay, today, roomFreeOn, cancellationFullRefundDays, cancellationHalfRefundDays, onSent, onClose }: Props) => {
+const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
+const StayChangePanel = ({ hostId, phone, stay, nightRate, today, roomFreeOn, cancellationFullRefundDays, cancellationHalfRefundDays, onSent, onClose }: Props) => {
   const { theme } = useTiBookTheme();
   const { t, fmtDate } = useTiBookLang();
   const [kind, setKind] = useState<StayChangeKind>("reschedule");
@@ -46,6 +53,51 @@ const StayChangePanel = ({ hostId, phone, stay, today, roomFreeOn, cancellationF
 
   const policyKnown = cancellationFullRefundDays != null && cancellationHalfRefundDays != null;
   const refund = policyKnown ? refundTier(stay.date, today, cancellationFullRefundDays!, cancellationHalfRefundDays!) : null;
+
+  // What cancelling this stay now is worth under the house policy. Shown for a
+  // change of dates as well as a cancellation: the house treats a reschedule,
+  // for the refund, as cancelling this stay and booking the new nights (host,
+  // 2026-12-07). Moving a stay must not be a way round the policy — a guest a
+  // day out from check-in cannot move it a month and keep the full amount —
+  // so the guest is told that before sending, not after.
+  //
+  // The sum is worked out on screen — this stay's total, the policy's share of
+  // it, the dollars back — so the guest knows the exact amount before sending
+  // (host, 2026-12-07). The house is flexible about dates; the cancellation
+  // policy is what it asks guests to respect, so it is stated, not softened.
+  const hasTotal = stay.total != null && Number.isFinite(stay.total);
+  const refundLine = refund && (
+    <div className={`flex flex-col gap-1 rounded-xl border px-2.5 py-2 text-sm ${refund.tier === "none" ? `${theme.alertFill} ${theme.alertBorder} ${theme.alertText}` : `${theme.tagBg} ${theme.tagBorder} ${theme.surfaceText}`}`}>
+      <p>
+        {refund.tier === "full"
+          ? t("Cancelling now, {n} days before check-in, gets you a full refund.", { n: refund.daysBefore })
+          : refund.tier === "half"
+          ? t("Cancelling now, {n} days before check-in, gets you a 50% refund.", { n: refund.daysBefore })
+          : t("Cancelling now, this close to check-in, has no refund under the house policy. If your plans changed for a reason, tell us below.")}
+      </p>
+      {hasTotal && (
+        <>
+          <p>{t("This stay: ${amount}", { amount: money(stay.total!) })}</p>
+          <p>{t("Refund: {pct}% of ${total} = ${amount}", { pct: refundPercent(refund.tier), total: money(stay.total!), amount: money(refundAmount(stay.total!, refund.tier)) })}</p>
+          {/* What the guest gives up, said outright before they send: the
+              question a guest asks first (host, 2026-12-07). */}
+          <p className="font-bold">
+            {refund.tier === "full"
+              ? t("You lose nothing.")
+              : t("You lose: ${amount}", { amount: money(Math.round((stay.total! - refundAmount(stay.total!, refund.tier)) * 100) / 100) })}
+          </p>
+        </>
+      )}
+    </div>
+  );
+
+  // The new nights, priced as the new booking they are.
+  const newNightsLine =
+    kind === "reschedule" && datesOk && nightRate != null ? (
+      <p className={`text-sm ${theme.surfaceText}`}>
+        {t("New nights: {n} × ${rate} = ${amount}, as a new booking", { n: nights, rate: money(nightRate), amount: money(nightRate * nights) })}
+      </p>
+    ) : null;
 
   const send = async () => {
     setSending(true);
@@ -116,6 +168,11 @@ const StayChangePanel = ({ hostId, phone, stay, today, roomFreeOn, cancellationF
 
       {kind === "reschedule" ? (
         <div className="flex flex-col gap-2">
+          {/* First, before any date is picked: the guest should know what a
+              change of dates does to their money before they start choosing
+              new nights (host, 2026-12-07). */}
+          <p className={`text-sm font-semibold ${theme.textPrimary}`}>{t("We're happy to move your dates. For the refund, a change counts as cancelling this stay and booking the new nights.")}</p>
+          {refundLine}
           <div className="flex gap-2">
             {dateInput(checkIn, (v) => {
               // Keep the stay's length when the guest moves the first night,
@@ -142,6 +199,7 @@ const StayChangePanel = ({ hostId, phone, stay, today, roomFreeOn, cancellationF
                   })}
                 </p>
               ))}
+              {newNightsLine}
             </>
           ) : (
             <p className={`text-xs ${theme.surfaceMuted2}`}>
@@ -154,15 +212,7 @@ const StayChangePanel = ({ hostId, phone, stay, today, roomFreeOn, cancellationF
           )}
         </div>
       ) : (
-        refund && (
-          <p className={`rounded-xl border px-2.5 py-2 text-sm ${refund.tier === "none" ? `${theme.alertFill} ${theme.alertBorder} ${theme.alertText}` : `${theme.tagBg} ${theme.tagBorder} ${theme.surfaceText}`}`}>
-            {refund.tier === "full"
-              ? t("Cancelling now, {n} days before check-in, gets you a full refund.", { n: refund.daysBefore })
-              : refund.tier === "half"
-              ? t("Cancelling now, {n} days before check-in, gets you a 50% refund.", { n: refund.daysBefore })
-              : t("Cancelling now, this close to check-in, has no refund under the house policy. If your plans changed for a reason, tell us below.")}
-          </p>
-        )
+        refundLine
       )}
 
       <textarea
