@@ -13,6 +13,8 @@ import RoomBadge from "../shared/RoomBadge";
 import GuestLoyaltyBanner from "./GuestLoyaltyBanner";
 import AirbnbWelcome, { AirbnbWelcomeFound, fetchAirbnbWelcome } from "./AirbnbWelcome";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
+import StayChangePanel from "./StayChangePanel";
+import { fetchGuestStayChanges, withdrawStayChange, StayChangeRequest } from "../../util/stayChangeOperations";
 
 export interface GuestBooking {
   id: string;
@@ -47,6 +49,9 @@ interface MyBookingsSheetProps {
   cancellationFullRefundDays?: number;
   cancellationHalfRefundDays?: number;
   houseRules?: string;
+  // TiBook's availability rule for one room on one night, for "Change dates"
+  // to say whether the new nights are free before the guest asks.
+  roomFreeOn?: (night: string, roomId: string) => boolean;
   onClose: () => void;
   // The NAME travels with the number. Saving the phone alone leaves the guest
   // recognised but not greeted — the header pill is blank — which reads as the
@@ -143,7 +148,7 @@ const statusLabel: Record<string, { label: string; color: string }> = {
   reserved:  { label: "Reserved",  color: "text-amber-700 bg-amber-100 border-amber-300" },
 };
 
-const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialPhone, initialName, focusKey, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, onClose, onPhoneConfirmed, onClear, onOpenStats }: MyBookingsSheetProps) => {
+const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialPhone, initialName, focusKey, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, roomFreeOn, onClose, onPhoneConfirmed, onClear, onOpenStats }: MyBookingsSheetProps) => {
   const { theme } = useTiBookTheme();
   const { t, fmtDate } = useTiBookLang();
   const roomChip = useRoomChip();
@@ -167,6 +172,14 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
   // A guest the host let read TiBook's visitor numbers — see StatsViewerGate.
   const [hasStatsAccess, setHasStatsAccess] = useState(false);
   const sortedWishDates = wishListDates ? [...wishListDates].sort() : [];
+  // The guest's change and cancel requests, open or lately declined, so each
+  // stay can say what was asked and the guest is not left wondering whether
+  // it went through.
+  const [stayChanges, setStayChanges] = useState<StayChangeRequest[]>([]);
+  const [changeOpenFor, setChangeOpenFor] = useState<string | null>(null);
+  const [withdrawAsk, setWithdrawAsk] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState("");
 
   useEffect(() => {
     if (resolvedName || !phone || !hostId) return;
@@ -214,6 +227,8 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
     setGuestDiscount(0);
     setError("");
     setHasStatsAccess(false);
+    setStayChanges([]);
+    setChangeOpenFor(null);
     // Clears the number, the name AND the stored answer — what the disclaimer
     // says this button does. They are asked again next time they identify
     // themselves, so the choice is genuinely theirs to remake.
@@ -232,6 +247,10 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
     // must not hold up the guest's own stays.
     setHasStatsAccess(false);
     if (onOpenStats) fetchHasStatsAccess(hostId, p).then(setHasStatsAccess);
+    // Beside the bookings too: without it the stays still show, just without
+    // their request marked.
+    setStayChanges([]);
+    fetchGuestStayChanges(hostId, p).then(setStayChanges).catch(() => {});
     try {
       const [calendarBookings, guest] = await Promise.all([
         fetchCalendarBookingsByGuest(calendarId, p),
@@ -358,6 +377,121 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
   ].sort()[0];
   const memberSince = firstKey ? fmtDate(parseISO(firstKey), "MMMM yyyy") : null;
 
+
+  // Change or cancel, for a stay not yet begun. A stay under way is a
+  // conversation (leaving early, staying on), and the chat is the place for it.
+  const renderStayChange = (b: GuestBooking, checkIn: Date, isStayingNow: boolean) => {
+    const key = dateKey(b) + b.room;
+    const asked = stayChanges.find((c) => c.stayDate === dateKey(b) && c.room === b.room);
+    const roomName = roomMap.get(b.room)?.name ?? t("Room");
+
+    if (asked?.status === "pending") {
+      const what =
+        asked.kind === "cancel"
+          ? t("Cancellation requested")
+          : t("Change requested: {dates}", {
+              dates: `${fmtDate(parseISO(asked.newDate), "MMM d")} – ${fmtDate(addDays(parseISO(asked.newDate), asked.newDuration), "MMM d")}`,
+            });
+      return (
+        <div className={`flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 ${theme.cardWarm} ${theme.warmBorder}`}>
+          <span className={`text-sm font-semibold ${theme.warmText}`}>{what}</span>
+          <span className={`text-xs ${theme.surfaceMuted}`}>
+            {t("We'll reply in your chat. Until then, your stay is unchanged.")}
+          </span>
+          {withdrawAsk === asked.id ? (
+            <div className="flex items-center gap-3 pt-0.5">
+              <button
+                type="button"
+                disabled={withdrawing}
+                onClick={async () => {
+                  setWithdrawing(true);
+                  setWithdrawError("");
+                  try {
+                    await withdrawStayChange(hostId, phone.trim(), asked.id);
+                    setStayChanges((prev) => prev.filter((c) => c.id !== asked.id));
+                    setWithdrawAsk(null);
+                  } catch {
+                    setWithdrawError(t("Something went wrong. Please try again."));
+                  } finally {
+                    setWithdrawing(false);
+                  }
+                }}
+                className={`text-xs font-semibold ${theme.alertText} ${theme.alertHover} disabled:opacity-50`}
+              >
+                {withdrawing ? "…" : t("Yes, withdraw it")}
+              </button>
+              <button type="button" onClick={() => { setWithdrawAsk(null); setWithdrawError(""); }} className={`text-xs ${theme.surfaceMuted2} ${theme.mutedHover}`}>
+                {t("Back")}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setWithdrawAsk(asked.id)}
+              className={`self-start text-xs font-semibold ${theme.textPrimary} hover:underline`}
+            >
+              {t("Withdraw request")}
+            </button>
+          )}
+          {withdrawError && withdrawAsk === asked.id && <p className={`text-xs ${theme.alertText2}`}>{withdrawError}</p>}
+        </div>
+      );
+    }
+
+    if (isStayingNow || b.status !== "confirmed") return null;
+
+    if (changeOpenFor === key) {
+      return (
+        <StayChangePanel
+          hostId={hostId}
+          phone={phone.trim()}
+          stay={{
+            date: dateKey(b),
+            room: b.room,
+            roomName,
+            duration: Number(b.duration) || 1,
+            // What the stay cost as booked, from the calendar. The guest's
+            // current rate times the nights is the fallback, as on the stay's
+            // own card — and nothing, never $0, when neither is known.
+            total:
+              b.total ??
+              (guestPricing.get(b.room) !== undefined
+                ? guestPricing.get(b.room)! * (Number(b.duration) || 1) +
+                  (b.fees ?? []).reduce((s, f) => s + (Number(f.amount) || 0), 0)
+                : undefined),
+          }}
+          nightRate={guestPricing.get(b.room)}
+          today={today}
+          roomFreeOn={roomFreeOn}
+          cancellationFullRefundDays={cancellationFullRefundDays}
+          cancellationHalfRefundDays={cancellationHalfRefundDays}
+          onSent={(r) => {
+            setStayChanges((prev) => [r, ...prev.filter((c) => !(c.stayDate === r.stayDate && c.room === r.room))]);
+            setChangeOpenFor(null);
+          }}
+          onClose={() => setChangeOpenFor(null)}
+        />
+      );
+    }
+
+    return (
+      <div className="flex flex-col gap-1">
+        {asked?.status === "declined" && (
+          <span className={`text-xs ${theme.surfaceMuted}`}>
+            {t("We couldn't make your last change to this stay — the reason is in your chat.")}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setChangeOpenFor(key)}
+          aria-label={t("Change or cancel your stay from {date}", { date: fmtDate(checkIn, "MMMM d") })}
+          className={`self-start rounded-full border px-3 py-1.5 text-xs font-semibold ${theme.tagBorder} ${theme.tagBg} ${theme.textPrimary}`}
+        >
+          {t("Change or cancel")}
+        </button>
+      </div>
+    );
+  };
 
   const renderRow = (b: GuestBooking, isNext = false) => {
     const checkIn  = parseISO(dateKey(b));
@@ -500,6 +634,7 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
             </div>
           </div>
         )}
+        {renderStayChange(b, checkIn, isStayingNow)}
       </div>
     );
   };

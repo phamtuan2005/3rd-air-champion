@@ -36,6 +36,8 @@ import tibookStatsViewerRoute from "./route/tibookStatsViewerRoute";
 import ttGuestRoute from "./route/ttGuestRoute";
 import ttHostRoute from "./route/ttHostRoute";
 import assistantRoute from "./route/assistantRoute";
+import stayChangeRoute from "./route/stayChangeRoute";
+import stayChangeHostRoute from "./route/stayChangeHostRoute";
 import { authenticateToken } from "./middleware/authenticateJWT";
 import cors from "cors";
 
@@ -145,6 +147,10 @@ const startServer = async () => {
     // /booking-request — the guest has no login. It only ever sends a REQUEST;
     // see route/assistantRoute for what it can and cannot say.
     apiRouter.use("/assistant", assistantRoute);
+    // TiBook: a guest asking to move or cancel a stay they have. Public for the
+    // same reason as /booking-request; the stay must be on the calendar under
+    // the guest's phone. Answering it is /stay-change-host, below the gate.
+    apiRouter.use("/stay-change", stayChangeRoute);
 
     // Authenticate all paths from now on
     apiRouter.use(authenticateToken as any);
@@ -165,6 +171,7 @@ const startServer = async () => {
     apiRouter.use("/tibook-stats", tibookStatsRoute);
     apiRouter.use("/tibook-stats-access", tibookStatsAccessRoute);
     apiRouter.use("/tt-host", ttHostRoute);
+    apiRouter.use("/stay-change-host", stayChangeHostRoute);
 
     app.use("/api", apiRouter);
 
