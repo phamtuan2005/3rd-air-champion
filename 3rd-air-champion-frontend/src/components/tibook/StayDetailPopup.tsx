@@ -17,6 +17,9 @@ interface StayDetailPopupProps {
   hostName?: string;
   onViewDetails: () => void;
   onBookAnother?: () => void; // self-serve: request another room for the same dates
+  // Opens Your Bookings on this stay with "Change or cancel" already open.
+  // Absent for a stay that cannot be changed there (a hold, one under way).
+  onChangeOrCancel?: () => void;
   onClose: () => void;
 }
 
@@ -37,6 +40,7 @@ const StayDetailPopup = ({
   hostName,
   onViewDetails,
   onBookAnother,
+  onChangeOrCancel,
   onClose,
 }: StayDetailPopupProps) => {
   const { theme } = useTiBookTheme();
@@ -196,6 +200,21 @@ const StayDetailPopup = ({
               className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border ${theme.tagBorder} py-2 text-sm font-semibold ${theme.textPrimary} ${theme.chromeHover}`}
             >
               ➕ {t("Book another room for these dates")}
+            </button>
+          )}
+
+          {/* Change or cancel, from the stay the guest tapped (host,
+              2026-12-07). It lived only in Your Bookings, two taps and a
+              scroll away from the stay a guest is looking at when their plans
+              change. Same panel, same refund sum: this opens it there. Not
+              once the stay has begun — Your Bookings offers it only before. */}
+          {onChangeOrCancel && !isPast && !isStaying && (
+            <button
+              type="button"
+              onClick={onChangeOrCancel}
+              className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border ${theme.tagBorder} py-2 text-sm font-semibold ${theme.textPrimary} ${theme.chromeHover}`}
+            >
+              🗓️ {t("Change or cancel this stay")}
             </button>
           )}
 

@@ -302,11 +302,14 @@ const TiBookInner = () => {
   // The host came to see this guest's stays, so they open on them.
   const [myBookingsOpen, setMyBookingsOpen] = useState(() => !!hostView);
   const [bookingsFocusKey, setBookingsFocusKey] = useState<string | null>(null);
+  const [bookingsOpenChange, setBookingsOpenChange] = useState(false);
   const [stayPopupId, setStayPopupId] = useState<string | null>(null);
   // A stay id is `${checkIn}|${roomId}`; Your bookings focuses on the same
   // pair without the bar. Same landing as the stay card's "View details".
-  const openStayDetails = (stayId: string) => {
+  // changeIt: open that stay's "Change or cancel" panel too (StayDetailPopup).
+  const openStayDetails = (stayId: string, changeIt = false) => {
     setBookingsFocusKey(stayId.replace("|", ""));
+    setBookingsOpenChange(changeIt);
     setStayPopupId(null);
     setMyBookingsOpen(true);
   };
@@ -1732,10 +1735,11 @@ const TiBookInner = () => {
           initialPhone={guestPhone}
           initialName={guestName}
           focusKey={bookingsFocusKey ?? undefined}
+          openChangeForFocus={bookingsOpenChange}
           rooms={rooms}
           wishListDates={wishListDates}
           onToggleWishDate={(date) => setWishListDates((prev) => { const next = new Set(prev); if (next.has(date)) next.delete(date); else next.add(date); return next; })}
-          onClose={() => { setMyBookingsOpen(false); setBookingsFocusKey(null); }}
+          onClose={() => { setMyBookingsOpen(false); setBookingsFocusKey(null); setBookingsOpenChange(false); }}
           onPhoneConfirmed={handlePhoneConfirmed}
           // "Not you?" in host view ends the host view. The rest of this would
           // revoke THIS browser's consent and unlink its visit — the host's,
@@ -1833,6 +1837,9 @@ const TiBookInner = () => {
             hostPhone={currentHost.phone}
             hostName={currentHost.name}
             onViewDetails={() => openStayDetails(stayPopupId)}
+            // Only a confirmed stay: a hold is changed by paying or letting it
+            // go, and Your Bookings has no Change or cancel for one.
+            onChangeOrCancel={b.status === "confirmed" ? () => openStayDetails(stayPopupId, true) : undefined}
             onBookAnother={() => {
               setStayPopupId(null);
               setBookAnother({ checkIn, nights: b.duration });
