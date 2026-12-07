@@ -43,6 +43,9 @@ interface MyBookingsSheetProps {
   initialPhone: string;
   initialName?: string;
   focusKey?: string; // `${checkInDate}${roomId}` of a booking to scroll to + highlight
+  // Also open that booking's "Change or cancel" panel — the guest asked for it
+  // from the stay's card on the calendar.
+  openChangeForFocus?: boolean;
   rooms: roomType[];
   wishListDates?: Set<string>;
   onToggleWishDate?: (date: string) => void;
@@ -148,7 +151,7 @@ const statusLabel: Record<string, { label: string; color: string }> = {
   reserved:  { label: "Reserved",  color: "text-amber-700 bg-amber-100 border-amber-300" },
 };
 
-const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialPhone, initialName, focusKey, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, roomFreeOn, onClose, onPhoneConfirmed, onClear, onOpenStats }: MyBookingsSheetProps) => {
+const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialPhone, initialName, focusKey, openChangeForFocus, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, roomFreeOn, onClose, onPhoneConfirmed, onClear, onOpenStats }: MyBookingsSheetProps) => {
   const { theme } = useTiBookTheme();
   const { t, fmtDate } = useTiBookLang();
   const roomChip = useRoomChip();
@@ -300,6 +303,13 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
     }, 200);
     return () => clearTimeout(timer);
   }, [bookings, focusKey]);
+
+  // Arrived from the calendar's "Change or cancel this stay": open the panel on
+  // that stay once the bookings are in. A stay with a request already open shows
+  // the request instead, as it would here, so a second one is not started.
+  useEffect(() => {
+    if (openChangeForFocus && focusKey && bookings) setChangeOpenFor(focusKey);
+  }, [openChangeForFocus, focusKey, bookings]);
 
   const _now = new Date();
   const today = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, "0")}-${String(_now.getDate()).padStart(2, "0")}`;
