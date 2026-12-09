@@ -1,3 +1,4 @@
+import { fetchHostStayChanges } from "../../../util/stayChangeOperations";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import CalendarNavigator from "./CalendarView/CalendarNavigatorDesktop";
 import CustomCalendar from "./CalendarView/CustomCalendarDesktop";
@@ -101,6 +102,7 @@ interface MainViewProps {
   setIsGuestInboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setGuestMessageUnreadCount: React.Dispatch<React.SetStateAction<number>>;
   setBookingRequestPendingCount: React.Dispatch<React.SetStateAction<number>>;
+  setStayChangePendingCount: React.Dispatch<React.SetStateAction<number>>;
   setWishListAvailableCount: React.Dispatch<React.SetStateAction<number>>;
   setMiscCount: React.Dispatch<React.SetStateAction<number>>;
   setStaffPendingCount: React.Dispatch<React.SetStateAction<number>>;
@@ -140,6 +142,7 @@ const MainView = ({
   setIsGuestInboxOpen,
   setGuestMessageUnreadCount,
   setBookingRequestPendingCount,
+  setStayChangePendingCount,
   setWishListAvailableCount,
   setMiscCount,
   setStaffPendingCount,
@@ -941,7 +944,7 @@ const MainView = ({
   };
   useEffect(() => {
     if (!token) return;
-    const fetchCount = () =>
+    const fetchCount = () => {
       fetchBookingRequestsByHost(hostId, token)
         .then((reqs: { status: string }[]) => {
           const count = (reqs ?? []).filter((r) => r.status === "pending").length;
@@ -952,6 +955,15 @@ const MainView = ({
           setBookingRequestPendingCount(count);
         })
         .catch(() => setBookingRequestPendingCount(0));
+      // Guests asking to move or cancel a stay. They reach the inbox as a
+      // message too, but a message reads as a question, and these are jobs
+      // with money in them (the refund) that stay open until the host marks
+      // them done or declined on the Changes tab (host, 2026-12-09). A staff
+      // login is refused by that route — no count, never an error.
+      fetchHostStayChanges(token)
+        .then((rows) => setStayChangePendingCount(rows.filter((r) => r.status === "pending").length))
+        .catch(() => setStayChangePendingCount(0));
+    };
     fetchCount();
     // The same tick drives every other badge, so one timer keeps them all
     // honest rather than each growing its own poll.
@@ -960,7 +972,7 @@ const MainView = ({
       setBadgeTick((t) => t + 1);
     }, 30_000);
     return () => clearInterval(interval);
-  }, [hostId, token, isRequestManagerOpen, acceptCompletedTick, setBookingRequestPendingCount]);
+  }, [hostId, token, isRequestManagerOpen, acceptCompletedTick, setBookingRequestPendingCount, setStayChangePendingCount]);
 
   // How many house expenses are logged for the month in view — a COUNT of
   // items, not their total: a badge showing dollars would read as money owed,
