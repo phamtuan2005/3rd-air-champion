@@ -203,6 +203,7 @@ export const shell: Record<string, string> = {
   "{n} night open": "{n} noche libre",
   "{n} nights open": "{n} noches libres",
   " or ": " o ",
+  "{n} rooms selected": "{n} habitaciones elegidas",
   "About {name} and its hosts": "Sobre {name} y sus anfitriones",
   "About {name}": "Sobre {name}",
   "{n} rooms picked · swipe to see each": "{n} habitaciones elegidas · desliza para ver cada una",

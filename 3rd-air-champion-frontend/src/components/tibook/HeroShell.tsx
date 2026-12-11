@@ -8,6 +8,7 @@ import { useTiBookTheme, useRoomChip, useCalendarView } from "../../contexts/TiB
 import { AppearanceMenu } from "./NavBarDesktop";
 import { AskTTButton } from "./AskTT";
 import GuestCreditRibbon from "./GuestCreditRibbon";
+import FitsOr from "./FitsOr";
 import type { TTNudge } from "./AskTT";
 import GuestCalendar, { MyStay } from "./Calendar/GuestCalendar";
 import TodayButton from "./Calendar/TodayButton";
@@ -587,6 +588,17 @@ const HeroShell = ({
       : pickedRooms.length > 1
         ? t(one ? "{rooms} · {n} night open" : "{rooms} · {n} nights open", { rooms: pickedRooms.map((r) => r.name).join(t(" or ")), n: freeNights })
         : t(one ? "{n} night open" : "{n} nights open", { n: freeNights });
+  // The same line with the picked rooms COUNTED, for when their names would run
+  // off the screen (FitsOr, host 2026-12-11: "4 rooms selected"). Only several
+  // picked rooms have a shorter form; anything else is already as short as it
+  // gets and stays as it is.
+  const monthSummaryShort =
+    pickedRooms.length > 1
+      ? t(one ? "{rooms} · {n} night open" : "{rooms} · {n} nights open", {
+          rooms: t("{n} rooms selected", { n: pickedRooms.length }),
+          n: freeNights,
+        })
+      : monthSummary;
   // Beside the month name while the holiday line under the calendar has
   // holidays to name; in the line's strip when it has none left.
   const summaryInHeader = upcomingHolidaysInMonth(currentMonth).length > 0;
@@ -962,7 +974,7 @@ const HeroShell = ({
               sit empty, and gets its whole width there instead of being cut
               off at the toggle (host, 2026-10-20). See monthSummary below. */}
           <span className={`min-w-0 flex-1 ${SLIDES} text-[15px] ${theme.surfaceMuted}`}>
-            {summaryInHeader && `· ${monthSummary}`}
+            {summaryInHeader && <FitsOr full={`· ${monthSummary}`} short={`· ${monthSummaryShort}`} />}
           </span>
           {/* The same way back to now the stacked layout has always had, and
               the same component, so it disables itself on the current month
@@ -999,7 +1011,7 @@ const HeroShell = ({
             todayOnTop
             // Above the sticky bottom bar (h-[4.6rem]).
             holidayBottom="4.6rem"
-            holidayFallback={summaryInHeader ? undefined : monthSummary}
+            holidayFallback={summaryInHeader ? undefined : <FitsOr full={monthSummary} short={monthSummaryShort} />}
             currentMonth={currentMonth}
             monthMap={monthMap}
             rooms={rooms}

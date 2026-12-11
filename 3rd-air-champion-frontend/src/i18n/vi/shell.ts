@@ -207,6 +207,7 @@ export const shell: Record<string, string> = {
   "{n} night open": "Còn trống {n} đêm",
   "{n} nights open": "Còn trống {n} đêm",
   " or ": " hoặc ",
+  "{n} rooms selected": "Đã chọn {n} phòng",
   "About {name} and its hosts": "Về {name} và các chủ nhà",
   "About {name}": "Về {name}",
   "{n} rooms picked · swipe to see each": "Đã chọn {n} phòng · vuốt để xem từng phòng",
