@@ -13,6 +13,7 @@ import EarlyCheckinTag from "../../shared/EarlyCheckinTag";
 import SpecialRequestTag from "../../shared/SpecialRequestTag";
 import { cleanerSignoff } from "../../../util/cleanerMessage";
 import { fetchSentReminders, markReminderSent, unmarkReminderSent } from "../../../util/reminderOperations";
+import { getTodaySummary } from "../../../util/todaySummary";
 
 interface ToDoListProps {
   monthMap: Map<string, dayType>;
@@ -338,22 +339,33 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
     roomId: string,
   ) => `${startDate}-${endDate}-${guestId}-${roomId}`;
 
+  // Counted from the shared record, so the badge agrees with the ticks —
+  // countPendingReminders takes the completed-task shape, so adapt.
+  const pendingReminders = countPendingReminders(
+    monthMap,
+    tomorrowKey,
+    Object.fromEntries(
+      Object.keys(sentReminders).map((id) => [id, { completed: true, date: null }]),
+    ),
+  );
+
+  // The day in a few lines, above the tabs (host, 2026-12-11). Built from the
+  // same lists the tabs show, so the summary and the badges cannot disagree.
+  const summary = getTodaySummary({
+    monthMap,
+    todayKey: format(startOfToday(), "yyyy-MM-dd"),
+    yesterdayKey: format(addDays(startOfToday(), -1), "yyyy-MM-dd"),
+    cleaningItems,
+    unassignedRooms: cleaningItems.filter((it) => !it.isCompleted && !cleanerFor(it)).length,
+    extrasLeft,
+    pendingReminders,
+    overduePayments: overdueHolds.length,
+  });
+
   const tabs: { key: TabKey; label: string; count: number }[] = [
     // Reminders STILL TO SEND, not everyone arriving — matching the Cleaning tab
     // beside it, which has always counted only what's outstanding.
-    {
-      key: "reminders",
-      label: "Reminders",
-      // Counted from the shared record, so the badge agrees with the ticks —
-      // countPendingReminders takes the completed-task shape, so adapt.
-      count: countPendingReminders(
-        monthMap,
-        tomorrowKey,
-        Object.fromEntries(
-          Object.keys(sentReminders).map((id) => [id, { completed: true, date: null }]),
-        ),
-      ),
-    },
+    { key: "reminders", label: "Reminders", count: pendingReminders },
     { key: "cleaning", label: "Cleaning", count: cleaningCounts.max + extrasLeft },
     // Money promised and not arrived. Its own tab because it is chased at a
     // different moment from a reminder or a clean — and because a hold nobody
@@ -383,6 +395,35 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
       <div className="pb-2 pt-3 text-center">
         <h1 className="text-lg font-bold tracking-tight text-gray-900">To Do</h1>
         <p className="text-sm text-gray-400">{format(startOfToday(), "EEEE, MMMM d, yyyy")}</p>
+      </div>
+
+      {/* What the day holds, before any tab is opened. A line about one tab
+          opens it; a line about nothing to do (all done, comings and goings
+          only) is plain text. */}
+      <div className="mb-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center">
+        {summary.map((line, i) => {
+          const tone = line.headline
+            ? line.tone === "urgent"
+              ? "text-base font-bold text-red-600"
+              : "text-base font-bold text-gray-900"
+            : line.tone === "warn"
+              ? "text-sm font-semibold text-amber-600"
+              : "text-sm text-gray-600";
+          return line.tab ? (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setActiveTab(line.tab!)}
+              className={`block w-full py-0.5 text-center ${tone}`}
+            >
+              {line.text}
+            </button>
+          ) : (
+            <p key={i} className={`py-0.5 ${tone}`}>
+              {line.text}
+            </p>
+          );
+        })}
       </div>
 
       <div
@@ -563,11 +604,6 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
       {shownTab === "cleaning" &&
         (cleaningItems.length > 0 || extras.length > 0 ? (
           <>
-            {cleaningCounts.min !== cleaningCounts.max && (
-              <p className="mb-1.5 text-center text-sm text-gray-400">
-                min {cleaningCounts.min} before today&apos;s check-ins · max {cleaningCounts.max} total
-              </p>
-            )}
             {cleaningItems.map((item, index) => {
               const { booking, nextCheckIn, nextCheckInDate } = item;
               const taskId = cleaningTaskId(booking.endDate, booking.room?.id ?? "");
