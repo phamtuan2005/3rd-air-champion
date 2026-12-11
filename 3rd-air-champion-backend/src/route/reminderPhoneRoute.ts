@@ -12,6 +12,7 @@ import {
   looksLikePhoneKey,
   newPhoneKey,
   reminderMessage,
+  textablePhone,
 } from "../util/reminderPhone";
 
 // The host's Android phone texting tomorrow's guests their reminder by itself
@@ -119,7 +120,7 @@ phoneRouter.post("/next", async (req: Request, res: any) => {
       }
       return res.status(200).json({
         due: true,
-        phone: String(r.booking.guest.phone).trim(),
+        phone: textablePhone(r.booking.guest.phone),
         message: reminderMessage(host, r.booking, monthMap, clock.tomorrow),
         left: due.length - 1 - due.indexOf(r),
       });

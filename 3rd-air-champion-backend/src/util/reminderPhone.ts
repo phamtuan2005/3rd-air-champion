@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { format } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
+import parsePhoneNumber from "libphonenumber-js";
 import Day from "../model/daySchema";
 import { getReminderBookings, reminderTaskId } from "../shared/generated/util/cleaningTasks";
 import { buildStayChain, resolveTemplate, DEFAULT_TEMPLATE } from "../shared/generated/util/reminderMessage";
@@ -34,6 +35,22 @@ export const SEND_UNTIL_HOUR = 21;
 
 /** Who the phone signs as in the shared sent record. */
 export const PHONE_SENDER = "Phone";
+
+// The number in the one form every texting app takes: "+14085550101".
+// TiMag stores US numbers in their national look, "(408) 555-0101", which an
+// automation app may hand to Android as is; brackets and spaces are where a
+// send quietly goes nowhere. A stored number already passed the guest
+// schema's check, so a parse failure here is a record written some other way:
+// pass it through untouched rather than drop the guest's reminder.
+export const textablePhone = (stored: string): string => {
+  const raw = String(stored ?? "").trim();
+  try {
+    const parsed = parsePhoneNumber(raw, raw.startsWith("+") ? undefined : "US");
+    return parsed?.number ? String(parsed.number) : raw;
+  } catch {
+    return raw;
+  }
+};
 
 // ── The key ─────────────────────────────────────────────────────────────────
 

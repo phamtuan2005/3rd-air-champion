@@ -6,6 +6,7 @@ import {
   looksLikePhoneKey,
   newPhoneKey,
   reminderMessage,
+  textablePhone,
 } from "../reminderPhone";
 
 // What the host's phone texts, to whom, and when. The rules are TiMag's own
@@ -134,5 +135,20 @@ describe("the phone's key", () => {
     expect(looksLikePhoneKey("")).toBe(false);
     expect(looksLikePhoneKey("ttr_short")).toBe(false);
     expect(looksLikePhoneKey(`${newPhoneKey()} `)).toBe(false);
+  });
+});
+
+describe("the number the phone texts", () => {
+  it("turns TiMag's US look into the form every texting app takes", () => {
+    expect(textablePhone("(408) 555-0101")).toBe("+14085550101");
+    expect(textablePhone("408-555-0101")).toBe("+14085550101");
+  });
+
+  it("keeps a foreign number's own country", () => {
+    expect(textablePhone("+49 151 12345678")).toBe("+4915112345678");
+  });
+
+  it("passes an unreadable number through rather than drop the reminder", () => {
+    expect(textablePhone("ask at desk")).toBe("ask at desk");
   });
 });

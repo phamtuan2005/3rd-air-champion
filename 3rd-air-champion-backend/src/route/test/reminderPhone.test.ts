@@ -100,7 +100,7 @@ describe("the phone asking for the next reminder", () => {
     const { host, key, mai, king } = await house();
     const first = await next(key);
     expect(first.status).toBe(200);
-    expect(first.body).toMatchObject({ due: true, phone: "408-555-0101", left: 0 });
+    expect(first.body).toMatchObject({ due: true, phone: "+14085550101", left: 0 });
     expect(first.body.message).toContain("door code is 4321");
 
     const tick: any = await SentReminder.findOne({ host }).lean();
