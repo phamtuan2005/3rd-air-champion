@@ -217,6 +217,31 @@ body {
 }
 
 /*
+ * The sheen across TiBook's credit ribbon (GuestCreditRibbon). It sweeps once
+ * and then rests for most of the cycle: a shine that never stops reads as a
+ * loading bar, and the guest is not waiting for anything.
+ */
+@keyframes tibook-credit-shine {
+  0%   { transform: translateX(-120%) skewX(-20deg); }
+  25%  { transform: translateX(360%) skewX(-20deg); }
+  100% { transform: translateX(360%) skewX(-20deg); }
+}
+
+.tibook-credit-shine {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  animation: tibook-credit-shine 5s ease-in-out 1s infinite;
+}
+
+/* Gold still says it without the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .tibook-credit-shine {
+    animation: none;
+    display: none;
+  }
+}
+
+/*
  * The calendar grid draws its outer top and left borders as INLINE styles, and
  * an inline style is not something a Tailwind class can reach. So the line
  * colour is a variable: the token gridLine dresses the per-cell borders, and

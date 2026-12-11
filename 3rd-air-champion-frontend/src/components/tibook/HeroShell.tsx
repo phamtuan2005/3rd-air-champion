@@ -7,6 +7,7 @@ import { discountedNightly } from "../../util/loyaltyDiscount";
 import { useTiBookTheme, useRoomChip, useCalendarView } from "../../contexts/TiBookThemeContext";
 import { AppearanceMenu } from "./NavBarDesktop";
 import { AskTTButton } from "./AskTT";
+import GuestCreditRibbon from "./GuestCreditRibbon";
 import type { TTNudge } from "./AskTT";
 import GuestCalendar, { MyStay } from "./Calendar/GuestCalendar";
 import TodayButton from "./Calendar/TodayButton";
@@ -106,6 +107,10 @@ interface HeroShellProps {
   // The usual-stay proposal's header button, when TT has stays lined up.
   usualCount?: number;
   onOpenUsual?: () => void;
+  // Credit the house owes this guest, and the host's reason: the gold ribbon
+  // under the nav (GuestCreditRibbon). 0 shows nothing.
+  credit?: number;
+  creditNote?: string;
   // Who the hosts are and the house's promise — the classic layout's host
   // banner, handed in from TiBook.tsx so both layouts show the same one. Given
   // the sheet's close, so the banner's own header can shut it.
@@ -171,7 +176,7 @@ const HeroShell = ({
   reservedStays, reservedMap, currentMonth, onMonthChange, onDateClick,
   onWishListClick, onMyStayClick, onMyStayDetails, onReservedClick, scrollToTodayTrigger,
   scrollToMonthTrigger, onOpenPhotos, onScrollToToday, todayInList, onTodayInViewChange, onMyBookings, onAskTT, ttNudge, ttUnread, onRequest, guestName,
-  actionLabel, hasSelection, usualCount, onOpenUsual, hostIntro, introduceHost,
+  actionLabel, hasSelection, usualCount, onOpenUsual, hostIntro, introduceHost, credit = 0, creditNote = "",
 }: HeroShellProps) => {
   const { theme } = useTiBookTheme();
   const { t, localeTag } = useTiBookLang();
@@ -631,7 +636,12 @@ const HeroShell = ({
           nav is its own stacking context, so the Look menu's z-50 only counts
           inside it: at z-30 a guest who opened the hosts and then Look got a
           menu drawn UNDER the banner. Everywhere else Hero keeps z-30. */}
-      <nav ref={navRef} className={`sticky top-0 ${hostOpen ? "z-[45]" : "z-30"} flex shrink-0 items-center gap-2 px-3 py-2 ${theme.chrome}`}>
+      {/* A column: the bar itself, then the guest's credit ribbon under it.
+          The ribbon lives INSIDE the nav so it is sticky with it and navH —
+          which sizes the month and places the host banner and the gallery —
+          counts it without a second measurement. */}
+      <nav ref={navRef} className={`sticky top-0 ${hostOpen ? "z-[45]" : "z-30"} flex shrink-0 flex-col ${theme.chrome}`}>
+        <div className="flex items-center gap-2 px-3 py-2">
         {/* TiBook's own icon, not TiMag's logo: this is the guest's app, and
             the one place in Hero where it can say so — the stacked layout says
             it in a nav bar Hero does not have. */}
@@ -693,6 +703,8 @@ const HeroShell = ({
           align="right"
         />
         <AppearanceMenu holdHint={introducing} languageFirst />
+        </div>
+        <GuestCreditRibbon amount={credit} note={creditNote} />
       </nav>
 
       {/* Drops from under the nav, not over it, so the name that opened it

@@ -32,6 +32,7 @@ import { mergeOverlappingStays } from "../util/overlappingStays";
 import { fetchGuestByPhone } from "../util/guestOperations";
 import RememberMeDisclaimer from "../components/tibook/RememberMeDisclaimer";
 import HeroShell from "../components/tibook/HeroShell";
+import GuestCreditRibbon from "../components/tibook/GuestCreditRibbon";
 import LanguageOffer from "../components/tibook/LanguageOffer";
 import RoomGalleryModal from "../components/tibook/RoomGalleryModal";
 import { getConsent, readRememberedGuest, rememberGuest, setConsent, revokeConsent } from "../util/guestConsent";
@@ -582,12 +583,20 @@ const TiBookInner = () => {
   // rates so the room cards can strike her rate through and print what she
   // actually pays — she was only ever told about it inside My Bookings.
   const [myLoyaltyPerNight, setMyLoyaltyPerNight] = useState(0);
-  // Credit the house owes this guest — taken off the total in the holds popup.
+  // Credit the house owes this guest — taken off the total in the holds popup,
+  // and shown in gold under the nav on every screen (GuestCreditRibbon), with
+  // the host's reason for it.
   const [myCredit, setMyCredit] = useState(0);
+  const [myCreditNote, setMyCreditNote] = useState("");
   useEffect(() => {
     if (!guestPhone || !currentHost) {
       setMyRates(new Map());
       setMyLoyaltyPerNight(0);
+      // Cleared with the rest: the ribbon is on screen at all times now, so a
+      // guest who taps "not me" must not leave the last guest's credit
+      // showing to whoever picks up the phone next.
+      setMyCredit(0);
+      setMyCreditNote("");
       setMyGuestId(undefined);
       return;
     }
@@ -600,11 +609,12 @@ const TiBookInner = () => {
         setMyRates(next);
         setMyLoyaltyPerNight(Number(guest?.loyaltyDiscountPerNight) || 0);
         setMyCredit(Number(guest?.creditLeft) || 0);
+        setMyCreditNote(guest?.creditNote ?? "");
         setMyGuestId(guest?.id);
       })
       // A rate we cannot fetch is simply not shown. The room's own price is
       // still there, and a wrong price is far worse than a missing one.
-      .catch(() => { setMyRates(new Map()); setMyLoyaltyPerNight(0); setMyCredit(0); setMyGuestId(undefined); });
+      .catch(() => { setMyRates(new Map()); setMyLoyaltyPerNight(0); setMyCredit(0); setMyCreditNote(""); setMyGuestId(undefined); });
   }, [guestPhone, currentHost]);
 
   const reservedStays = useMemo(
@@ -1470,6 +1480,8 @@ const TiBookInner = () => {
           hasSelection={hasSelection}
           usualCount={usualCount}
           onOpenUsual={() => setUsualOpen(true)}
+          credit={myCredit}
+          creditNote={myCreditNote}
           // The classic layout's banner and house facts, the same components
           // fed the same host, so the two layouts cannot introduce the hosts
           // differently. Always open: the guest tapped to read it.
@@ -1507,6 +1519,10 @@ const TiBookInner = () => {
         usualCount={isSelecting ? undefined : usualCount}
         onOpenUsual={() => setUsualOpen(true)}
       />
+      {/* Inside the sticky wrapper, so it stays on screen as the page scrolls
+          and navH (measured off this wrapper) counts it: the header and the
+          calendar below already make room for whatever height this is. */}
+      <GuestCreditRibbon amount={myCredit} note={myCreditNote} />
       </div>
       {/* The page itself scrolls; nothing in here does. This column was once
           overflow-hidden at a fixed viewport height, which on a short phone

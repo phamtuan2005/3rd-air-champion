@@ -37,6 +37,7 @@ Two things about that file:
 | `src/components/tibook/Calendar/` | The guest calendar and its filters — a month grid, or a day-by-day list (`GuestDayList`) the guest switches to beside Today; the choice is remembered per device |
 | `src/util/nightStatus.ts` | Free / partly taken / sold out for one night — the one rule both calendar views print from |
 | `src/components/tibook/RoomCards.tsx` | The room banner, photos, and the guest's own rate |
+| `src/components/tibook/GuestCreditRibbon.tsx` | The gold credit ribbon under the nav, in both layouts — shown only while the guest has unused credit (`src/util/guestCreditDisplay.ts`) |
 | `src/util/dateText.ts` | Reads dates out of what a guest types |
 | `src/util/cartGrouping.ts` | Turns chosen dates into stays |
 | `src/contexts/TiBookThemeContext.tsx` | Colour tokens, the two skins and the two layouts — use `theme.*`, never a hardcoded colour |
