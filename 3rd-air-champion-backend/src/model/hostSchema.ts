@@ -62,6 +62,19 @@ const hostSchema = new mongoose.Schema(
     // Cindy's, which still showed 9 — the assignments were saved, the window
     // to see them was not. Default matches CLEANING_FORECAST_DAYS in the app.
     cleaningPlanDays: { type: Number, default: 8 },
+    // The guest reminder template, kept on the account so the phone that texts
+    // reminders by itself (route/reminderPhoneRoute) sends the host's wording.
+    // TiMag still keeps a copy in each browser's localStorage; saving the
+    // template there saves it here too. "" = the default template.
+    reminderTemplate: { type: String, default: "" },
+    // Whether that template was saved by someone who could see {{houseRules}}
+    // — see resolveTemplate in util/reminderMessage for what it decides.
+    reminderTemplateKnowsRules: { type: Boolean, default: false },
+    // The phone's key, as a SHA-256 hash only. The key itself hands out guests'
+    // phone numbers and the door code, so it is shown once when made and never
+    // stored. "" = no phone is set up, and the phone routes answer nothing.
+    reminderPhoneKeyHash: { type: String, default: "" },
+    reminderPhoneKeyCreatedAt: { type: Date },
     phone: { type: String, default: "" },
     contactEmail: { type: String, default: "" },
     licenseNumber: { type: String, default: "" },

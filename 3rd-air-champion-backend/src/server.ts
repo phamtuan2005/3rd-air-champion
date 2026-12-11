@@ -38,6 +38,7 @@ import ttHostRoute from "./route/ttHostRoute";
 import assistantRoute from "./route/assistantRoute";
 import stayChangeRoute from "./route/stayChangeRoute";
 import stayChangeHostRoute from "./route/stayChangeHostRoute";
+import { phoneRouter as reminderPhoneRoute, hostRouter as reminderPhoneHostRoute } from "./route/reminderPhoneRoute";
 import { authenticateToken } from "./middleware/authenticateJWT";
 import cors from "cors";
 
@@ -151,6 +152,10 @@ const startServer = async () => {
     // same reason as /booking-request; the stay must be on the calendar under
     // the guest's phone. Answering it is /stay-change-host, below the gate.
     apiRouter.use("/stay-change", stayChangeRoute);
+    // The host's own phone texting tomorrow's guests their reminder. Public
+    // because an automation app has no login; its key is the proof — see
+    // route/reminderPhoneRoute. Turning it on is /reminder-phone-host, below.
+    apiRouter.use("/reminder-phone", reminderPhoneRoute);
 
     // Authenticate all paths from now on
     apiRouter.use(authenticateToken as any);
@@ -172,6 +177,7 @@ const startServer = async () => {
     apiRouter.use("/tibook-stats-access", tibookStatsAccessRoute);
     apiRouter.use("/tt-host", ttHostRoute);
     apiRouter.use("/stay-change-host", stayChangeHostRoute);
+    apiRouter.use("/reminder-phone-host", reminderPhoneHostRoute);
 
     app.use("/api", apiRouter);
 

@@ -1,0 +1,33 @@
+import axios from "axios";
+
+const BACKEND_ENDPOINT = import.meta.env.VITE_BACKEND_ENDPOINT || "";
+
+const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
+
+// The host's own Android phone texting tomorrow's guests their reminder by
+// itself (backend route/reminderPhoneRoute). TiMag only turns it on and off
+// and keeps the template on the account; the phone talks to the backend
+// directly with its key.
+
+/** Where the phone's automation asks for the next reminder. */
+export const phoneNextUrl = () => new URL(`${BACKEND_ENDPOINT}/reminder-phone/next`, window.location.origin).toString();
+
+export const fetchPhoneStatus = async (token: string): Promise<{ on: boolean; since: string | null }> =>
+  (await axios.get(`${BACKEND_ENDPOINT}/reminder-phone-host/status`, auth(token))).data;
+
+/** A new key, returned this once; any earlier key stops working. */
+export const makePhoneKey = async (
+  token: string,
+  template: string,
+  knowsRules: boolean,
+): Promise<string> =>
+  (await axios.post(`${BACKEND_ENDPOINT}/reminder-phone-host/key`, { confirm: true, template, knowsRules }, auth(token))).data.key;
+
+export const turnPhoneOff = async (token: string) => {
+  await axios.post(`${BACKEND_ENDPOINT}/reminder-phone-host/off`, {}, auth(token));
+};
+
+/** Keeps the account's copy of the template in step with this browser's. */
+export const saveTemplateToAccount = async (token: string, template: string, knowsRules: boolean) => {
+  await axios.put(`${BACKEND_ENDPOINT}/reminder-phone-host/template`, { template, knowsRules }, auth(token));
+};
