@@ -1,3 +1,4 @@
+import { addDays, format, parseISO } from "date-fns";
 import { dayType } from "./types/dayType";
 import { bookingType } from "./types/bookingType";
 import { CleaningItem } from "./cleaningTasks";
@@ -20,12 +21,28 @@ export interface SummaryLine {
   tab: SummaryTab | null;
   headline?: boolean;
   tone?: "urgent" | "warn" | "plain";
+  // On a line about empty rooms: which night and which rooms, so a selling
+  // action (a last-minute price, an extra night offered to a guest leaving)
+  // can sit beside each room without the component working it out again.
+  vacancy?: NightVacancy[];
+}
+
+export interface SummaryRoom {
+  id: string;
+  name: string;
+}
+
+export interface NightVacancy {
+  nightKey: string; // yyyy-MM-dd
+  rooms: SummaryRoom[];
 }
 
 export interface TodaySummaryInput {
   monthMap: Map<string, dayType>;
+  // Every room of the house. Without it nothing can be called empty, so the
+  // summary leaves vacancy out rather than guess.
+  rooms?: { id: string; name: string; active: boolean }[];
   todayKey: string; // yyyy-MM-dd
-  yesterdayKey: string; // yyyy-MM-dd — the last night of a stay leaving this morning
   cleaningItems: CleaningItem[];
   // Pending items that have no cleaner. The assignments live in the component,
   // so it counts them and passes the number in.
@@ -60,10 +77,60 @@ export const countCheckIns = (monthMap: Map<string, dayType>, todayKey: string) 
 export const countCheckOuts = (monthMap: Map<string, dayType>, yesterdayKey: string) =>
   roomsWhere(monthMap.get(yesterdayKey), (b) => nightKey(b.endDate) === yesterdayKey);
 
+// How many nights the summary looks at: tonight, tomorrow and the night after.
+// Past that a room is not last-minute any more, and the line would stop being
+// one a phone can show whole.
+export const VACANCY_NIGHTS = 3;
+
+// The rooms nobody is in on a night (host, 2026-12-11: "Most important is the
+// room still not booked"). An empty night is money lost for good the morning
+// after, which is why it leads the To Do over the cleaning.
+//
+// Counted as booked: any stay on the night, held (reserved) ones included,
+// because a hold is an unpaid stay and not a free room (CLAUDE.md), and Airbnb
+// stays, which TiMag shows as bookings too. Left out as not for sale: a room the
+// host closed for the night, an inactive room, and a night the whole house is
+// closed. A night with no record has nobody booked on it, so every open room
+// is empty then.
+export const emptyRoomsOn = (
+  monthMap: Map<string, dayType>,
+  rooms: { id: string; name: string; active: boolean }[],
+  nightKey: string,
+): SummaryRoom[] => {
+  const day = monthMap.get(nightKey);
+  if (day?.isBlocked) return [];
+  const closed = new Set((day?.blockedRooms ?? []).map((r) => r.id));
+  const taken = new Set((day?.bookings ?? []).map((b) => b.room?.id).filter(Boolean));
+  return rooms
+    .filter((r) => r.active && !closed.has(r.id) && !taken.has(r.id))
+    .map((r) => ({ id: r.id, name: r.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+};
+
+// "King", "King and Queen", "King, Queen and Twin". Names, not a count: the host
+// prices and lists a room, not a number of rooms. Past four the line would wrap
+// on a phone, so it becomes a count.
+const roomNames = (rooms: SummaryRoom[]) => {
+  if (rooms.length > 4) return `${rooms.length} rooms`;
+  const names = rooms.map((r) => r.name);
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+};
+
+const nightLabel = (todayKey: string, offset: number) =>
+  offset === 0 ? "Tonight" : offset === 1 ? "Tomorrow" : format(addDays(parseISO(todayKey), offset), "EEEE");
+
+// The To Do opens on what to DO, in order of what it costs to leave undone
+// (host, 2026-12-11: "What is the actions for today"). An empty room tonight
+// first: by tomorrow its night cannot be sold at any price. Then the nights
+// after, then whatever lets today's guests walk into a clean room, then the
+// texts and the money.
+//
+// Each line starts with what to do ("Sell", "Get", "Find", "Send", "Chase"), so
+// the list reads as the day's jobs rather than as figures to work out.
 export const getTodaySummary = ({
   monthMap,
+  rooms: houseRooms = [],
   todayKey,
-  yesterdayKey,
   cleaningItems,
   unassignedRooms,
   extrasLeft,
@@ -75,46 +142,91 @@ export const getTodaySummary = ({
   const rooms = pending.length;
   const early = pending.filter((it) => it.mustCleanToday && it.nextCheckIn?.earlyCheckin).length;
   const late = pending.filter((it) => it.vacatedToday && it.booking.lateCheckout).length;
-  const checkIns = countCheckIns(monthMap, todayKey);
-  const checkOuts = countCheckOuts(monthMap, yesterdayKey);
+
+  // Only once the calendar has loaded: an empty map would call every room empty.
+  const vacancy: NightVacancy[] =
+    houseRooms.length > 0 && monthMap.size > 0
+      ? Array.from({ length: VACANCY_NIGHTS }, (_, d) => {
+          const nightKey = format(addDays(parseISO(todayKey), d), "yyyy-MM-dd");
+          return { nightKey, rooms: emptyRoomsOn(monthMap, houseRooms, nightKey) };
+        })
+      : [];
+  const [tonight, ...ahead] = vacancy;
+  const anyEmpty = vacancy.some((v) => v.rooms.length > 0);
 
   const lines: SummaryLine[] = [];
-  const nothingLeft = rooms === 0 && extrasLeft === 0 && pendingReminders === 0 && overduePayments === 0;
 
-  // The headline is the one thing that cannot slip: a room someone arrives into.
-  if (nothingLeft) {
-    lines.push({ text: "All done for today", tab: null, headline: true, tone: "plain" });
-  } else if (due > 0) {
-    lines.push({ text: `Today: ${plural(due, "room")} due before check-in`, tab: "cleaning", headline: true, tone: "urgent" });
-  } else if (rooms > 0) {
-    lines.push({ text: `Today: ${plural(rooms, "room")} to clean, none due before check-in`, tab: "cleaning", headline: true, tone: "plain" });
-  } else {
-    lines.push({ text: "Today: all rooms clean", tab: null, headline: true, tone: "plain" });
+  if (!anyEmpty && rooms === 0 && extrasLeft === 0 && pendingReminders === 0 && overduePayments === 0) {
+    lines.push({
+      text: vacancy.length ? "Every room is booked and nothing is left to do" : "All done for today",
+      tab: null,
+      headline: true,
+      tone: "plain",
+    });
+    return lines;
   }
 
-  // The rest of the cleaning, then who comes and goes. Said only where the
-  // headline has not said it already.
-  const work: string[] = [];
-  if (due > 0 && rooms > due) work.push(`${plural(rooms, "room")} to clean in all`);
-  if (extrasLeft > 0) work.push(`${work.length ? "plus " : ""}${plural(extrasLeft, "extra job")}`);
-  const movement: string[] = [];
-  if (checkIns > 0) movement.push(plural(checkIns, "check-in"));
-  if (checkOuts > 0) movement.push(plural(checkOuts, "check-out"));
-  const second = [work.join(", "), movement.join(", ")].filter(Boolean).join(" · ");
-  if (second) lines.push({ text: second, tab: work.length ? "cleaning" : null, tone: "plain" });
+  // 1. Tonight.
+  if (tonight)
+    lines.push(
+      tonight.rooms.length > 0
+        ? {
+            text: `Sell tonight: ${roomNames(tonight.rooms)} not booked yet`,
+            tab: null,
+            headline: true,
+            tone: "urgent",
+            vacancy: [tonight],
+          }
+        : { text: "Tonight: every room is booked", tab: null, headline: true, tone: "plain" },
+    );
 
-  // What changes how the day is worked.
+  // 2. The next two nights, each answered even when the answer is "all booked":
+  // the host asked whether any room is still free then, and a missing night
+  // would leave that unanswered.
+  if (ahead.length > 0) {
+    const open = ahead.filter((v) => v.rooms.length > 0);
+    lines.push({
+      text: ahead
+        .map((v, i) => `${nightLabel(todayKey, i + 1)}: ${v.rooms.length ? `${roomNames(v.rooms)} not booked` : "all booked"}`)
+        .join(" · "),
+      tab: null,
+      tone: open.length ? "warn" : "plain",
+      ...(open.length ? { vacancy: open } : {}),
+    });
+  }
+
+  // 3. Cleaning, in plain words. "Due before check-in" read as a deadline
+  // nobody could place; "ready for today's arrivals" says why it matters.
+  const cleaning: string[] = [];
+  if (due > 0) cleaning.push(`Get ${plural(due, "room")} ready for today's arrivals`);
+  if (rooms > due) cleaning.push(due > 0 ? `${rooms} to clean in all` : `Clean ${plural(rooms, "room")}, nobody arrives into ${rooms === 1 ? "it" : "them"} today`);
+  let cleaningText = cleaning.join(", ");
+  if (extrasLeft > 0)
+    cleaningText = cleaningText ? `${cleaningText}, plus ${plural(extrasLeft, "extra job")}` : `Do ${plural(extrasLeft, "extra cleaning job")}`;
+  if (cleaningText) {
+    // Still the top line while the rooms list is loading, as it was before.
+    const headline = lines.length === 0;
+    lines.push({
+      text: cleaningText,
+      tab: "cleaning",
+      ...(headline ? { headline: true } : {}),
+      tone: due > 0 ? (headline ? "urgent" : "warn") : "plain",
+    });
+  }
+
+  // 4. What changes how the cleaning is done.
+  if (unassignedRooms > 0)
+    lines.push({ text: `Find a cleaner for ${plural(unassignedRooms, "room")}`, tab: "cleaning", tone: "warn" });
   const order: string[] = [];
-  if (unassignedRooms > 0) order.push(`${plural(unassignedRooms, "room has", "rooms have")} no cleaner`);
-  if (early > 0) order.push(`${plural(early, "early check-in")}, clean first`);
-  if (late > 0) order.push(`${plural(late, "late checkout")}, cleaned last`);
-  if (order.length) lines.push({ text: order.join(" · "), tab: "cleaning", tone: unassignedRooms > 0 ? "warn" : "plain" });
+  if (early > 0) order.push(`${plural(early, "early check-in")}: clean ${early === 1 ? "that room" : "those rooms"} first`);
+  if (late > 0) order.push(`${plural(late, "late checkout")}: clean ${late === 1 ? "that room" : "those rooms"} last`);
+  if (order.length) lines.push({ text: order.join(" · "), tab: "cleaning", tone: "plain" });
 
+  // 5. Texts and money.
   if (pendingReminders > 0)
-    lines.push({ text: `${plural(pendingReminders, "reminder")} to send for tomorrow`, tab: "reminders", tone: "plain" });
-
+    lines.push({ text: `Send ${plural(pendingReminders, "reminder")} for tomorrow`, tab: "reminders", tone: "plain" });
   if (overduePayments > 0)
-    lines.push({ text: `${plural(overduePayments, "payment")} overdue`, tab: "payments", tone: "warn" });
+    lines.push({ text: `Chase ${plural(overduePayments, "overdue payment")}`, tab: "payments", tone: "warn" });
 
   return lines;
 };
