@@ -72,6 +72,7 @@ interface NavBarDesktopProps {
   setIsGuestInboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   guestMessageUnreadCount: number;
   bookingRequestPendingCount: number;
+  stayChangePendingCount: number;
   wishListAvailableCount: number;
   miscCount: number;
 }
@@ -119,6 +120,7 @@ const NavBarDesktop = ({
   setIsGuestInboxOpen,
   guestMessageUnreadCount,
   bookingRequestPendingCount,
+  stayChangePendingCount,
   wishListAvailableCount,
   miscCount,
 }: NavBarDesktopProps) => {
@@ -179,6 +181,9 @@ const NavBarDesktop = ({
   // say "something is waiting" without saying which panel is waiting, which is
   // the only thing the number is for.
   const INDIGO = "bg-indigo-500 text-white";
+  // A guest's change or cancellation: the sky of the Requests screen's Changes
+  // tab, so the badge and the tab it leads to are the same colour.
+  const SKY = "bg-sky-500 text-white";
 
   const GROUPS: Record<
     "calendar" | "tasks" | "money",
@@ -208,6 +213,7 @@ const NavBarDesktop = ({
       // waiting". Corner tells them apart where the colour doesn't.
       badges: [
         { n: bookingRequestPendingCount, cls: YELLOW, pos: "mid" }, // money coming
+        { n: stayChangePendingCount, cls: SKY, pos: "mid" }, // a stay to move or cancel
         { n: wishListAvailableCount, cls: GREEN, pos: "left" }, // wishes waiting
         { n: airbnbPendingCount, cls: ROSE, pos: "right" }, // blocks to push
         { n: guestMessageUnreadCount, cls: INDIGO, pos: "mid" }, // guests waiting on a reply
@@ -222,11 +228,12 @@ const NavBarDesktop = ({
         },
         {
           label: "Requests",
-          desc: "Incoming booking requests and guest wish-lists.",
+          desc: "Booking requests, guests' changes and cancellations, and wish-lists.",
           emoji: "📩",
           hover: "hover:border-violet-300 hover:text-violet-600",
           badges: [
             { n: bookingRequestPendingCount, cls: YELLOW },
+            { n: stayChangePendingCount, cls: SKY },
             { n: wishListAvailableCount, cls: GREEN },
           ],
           run: () => {
@@ -499,16 +506,25 @@ const NavBarDesktop = ({
                 {/* One badge per thing waiting, in a fixed corner each — a group
                     can carry three (Calendar: requests, wishes, blocks), and a
                     corner is what tells them apart when two share a colour. */}
-                {g.badges.map((b, i) =>
-                  b?.n > 0 ? (
-                    <span
-                      key={i}
-                      className={`absolute ${BADGE_POS[b.pos ?? "right"]} min-w-[22px] h-[22px] px-1 rounded-full text-[12px] font-bold flex items-center justify-center leading-none ${b.cls}`}
-                    >
-                      {b.n}
+                {/* Badges that share a corner sit side by side. They used to be
+                    drawn on the same spot, so with requests AND unread messages
+                    waiting one hid the other — and a third (Changes, 2026-12-09)
+                    would have hidden two. */}
+                {(["left", "mid", "right"] as const).map((pos) => {
+                  const here = g.badges.filter((b) => b?.n > 0 && (b.pos ?? "right") === pos);
+                  return here.length > 0 ? (
+                    <span key={pos} className={`absolute ${BADGE_POS[pos]} flex gap-0.5`}>
+                      {here.map((b, i) => (
+                        <span
+                          key={i}
+                          className={`min-w-[22px] h-[22px] px-1 rounded-full text-[12px] font-bold flex items-center justify-center leading-none ${b.cls}`}
+                        >
+                          {b.n}
+                        </span>
+                      ))}
                     </span>
-                  ) : null,
-                )}
+                  ) : null;
+                })}
               </button>
             );
           })}

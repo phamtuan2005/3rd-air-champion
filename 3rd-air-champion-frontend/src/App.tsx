@@ -111,6 +111,9 @@ function App() {
   const [guestMessageUnreadCount, setGuestMessageUnreadCount] = useState(0);
   const [bookingRequestPendingCount, setBookingRequestPendingCount] =
     useState(0);
+  // Guests asking to move or cancel a stay (TiBook "Change or cancel"),
+  // waiting on the Requests screen's Changes tab.
+  const [stayChangePendingCount, setStayChangePendingCount] = useState(0);
   const [wishListAvailableCount, setWishListAvailableCount] = useState(0);
 
   const [airBnBInfo, setAirBnBInfo] = useState({
@@ -322,6 +325,7 @@ function App() {
                   setIsGuestInboxOpen={setIsGuestInboxOpen}
                   guestMessageUnreadCount={guestMessageUnreadCount}
                   bookingRequestPendingCount={bookingRequestPendingCount}
+                  stayChangePendingCount={stayChangePendingCount}
                   wishListAvailableCount={wishListAvailableCount}
                 />
 
@@ -368,6 +372,7 @@ function App() {
                     setBookingRequestPendingCount={
                       setBookingRequestPendingCount
                     }
+                    setStayChangePendingCount={setStayChangePendingCount}
                     setWishListAvailableCount={setWishListAvailableCount}
                     cancellationFullRefundDays={airBnBInfo.cancellationFullRefundDays === "" ? undefined : airBnBInfo.cancellationFullRefundDays}
                     cancellationHalfRefundDays={airBnBInfo.cancellationHalfRefundDays === "" ? undefined : airBnBInfo.cancellationHalfRefundDays}
