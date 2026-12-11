@@ -7,7 +7,7 @@ import { bookingType, feesTotal } from "../../../util/types/bookingType";
 import { addDays, differenceInCalendarDays, startOfToday, format } from "date-fns";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { buildStayChain, loadTemplate, resolveTemplate } from "../../../util/reminderTemplate";
-import { CLEANING_LOOKBACK_DAYS, cleaningTaskId, getCleaningCounts, getCleaningItems, countPendingReminders, CleaningItem } from "../../../util/cleaningTasks";
+import { CLEANING_LOOKBACK_DAYS, cleaningTaskId, getCleaningCounts, getCleaningItems, countPendingReminders, othersInRoomOn, CleaningItem } from "../../../util/cleaningTasks";
 import { fetchAssignments, fetchCleaningExtras, CleaningAssignmentType, CleaningExtraType, CleanerType } from "../../../util/cleanerOperations";
 import CleanerAvatar from "../../shared/CleanerAvatar";
 import EarlyCheckinTag from "../../shared/EarlyCheckinTag";
@@ -482,6 +482,21 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
                     >
                       {booking.room.name}
                     </span>
+                    {/* Another stay in this room tomorrow: hidden on the
+                        calendar, and the phone will not text either guest
+                        (othersInRoomOn). Said here so the host knows why
+                        and checks before sending the door code by hand. */}
+                    {!isCompleted &&
+                      (() => {
+                        const others = othersInRoomOn(monthMap, tomorrowKey, booking);
+                        return others.length > 0 ? (
+                          <p className="mt-0.5 text-sm font-semibold text-amber-700">
+                            {booking.room.name} also has{" "}
+                            {others.map((o) => firstName(o.guest?.alias || o.alias || o.guest?.name || "")).join(", ")} booked
+                            that night. Check before sending; the phone won't send this one.
+                          </p>
+                        ) : null;
+                      })()}
                     {isCompleted && (
                       <p className="mt-0.5 text-sm text-gray-400">
                         Sent{sent?.sentBy ? ` by ${sent.sentBy}` : ""}

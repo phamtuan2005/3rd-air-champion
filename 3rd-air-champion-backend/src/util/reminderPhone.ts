@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import parsePhoneNumber from "libphonenumber-js";
 import Day from "../model/daySchema";
-import { getReminderBookings, reminderTaskId } from "../shared/generated/util/cleaningTasks";
+import { getReminderBookings, othersInRoomOn, reminderTaskId } from "../shared/generated/util/cleaningTasks";
 import { buildStayChain, resolveTemplate, DEFAULT_TEMPLATE } from "../shared/generated/util/reminderMessage";
 import { HOUSE_TIME_ZONE, addNights, keyOf } from "./houseNights";
 
@@ -85,10 +85,15 @@ export const isSendingHour = (hour: number) => hour >= SEND_FROM_HOUR && hour < 
  *  - a stay with an AirBnB link in its description: the To Do sends those
  *    guests to the AirBnB thread rather than a text, so the phone does too.
  *  - a guest with no phone number: nothing to text.
+ *  - a guest whose room has another stay booked on the same night
+ *    (othersInRoomOn): one of the two is probably left over — a cancelled
+ *    stay or a test booking — and the door code must not go to it. The host
+ *    sorts it out and sends by hand; the To Do says why it was skipped.
  */
 export const dueReminders = (monthMap: Map<string, any>, tomorrow: string, sentIds: Set<string>) =>
   getReminderBookings(monthMap, tomorrow)
     .filter((b: any) => !b.reserved && !b.description && String(b.guest?.phone ?? "").trim())
+    .filter((b: any) => othersInRoomOn(monthMap, tomorrow, b).length === 0)
     .map((b: any) => ({ id: reminderTaskId(b.startDate, b.endDate, b.guest.id, b.room.id), booking: b }))
     .filter((r) => !sentIds.has(r.id))
     .sort((a, z) => (a.booking.room.name < z.booking.room.name ? -1 : a.booking.room.name > z.booking.room.name ? 1 : 0));
