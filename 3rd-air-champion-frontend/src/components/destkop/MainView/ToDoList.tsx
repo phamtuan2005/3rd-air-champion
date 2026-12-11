@@ -5,7 +5,7 @@ import { dayType } from "../../../util/types/dayType";
 import { bookingType, feesTotal } from "../../../util/types/bookingType";
 import { addDays, differenceInCalendarDays, startOfToday, format } from "date-fns";
 import { getRoomColor } from "../../../util/getRoomColor";
-import { loadTemplate, resolveTemplate } from "../../../util/reminderTemplate";
+import { buildStayChain, loadTemplate, resolveTemplate } from "../../../util/reminderTemplate";
 import { CLEANING_LOOKBACK_DAYS, cleaningTaskId, getCleaningCounts, getCleaningItems, countPendingReminders, CleaningItem } from "../../../util/cleaningTasks";
 import { fetchAssignments, fetchCleaningExtras, CleaningAssignmentType, CleaningExtraType, CleanerType } from "../../../util/cleanerOperations";
 import CleanerAvatar from "../../shared/CleanerAvatar";
@@ -14,6 +14,7 @@ import SpecialRequestTag from "../../shared/SpecialRequestTag";
 import { cleanerSignoff } from "../../../util/cleanerMessage";
 import { fetchSentReminders, markReminderSent, unmarkReminderSent } from "../../../util/reminderOperations";
 import { getTodaySummary } from "../../../util/todaySummary";
+import PhoneRemindersModal from "./PhoneRemindersModal";
 
 interface ToDoListProps {
   monthMap: Map<string, dayType>;
@@ -31,6 +32,7 @@ type TabKey = "reminders" | "cleaning" | "payments";
 const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName }: ToDoListProps) => {
   // Reminders / Cleaning = today's actionable tasks.
   const [activeTab, setActiveTab] = useState<TabKey>("reminders");
+  const [isPhoneOpen, setIsPhoneOpen] = useState(false);
 
 
 
@@ -116,33 +118,6 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
         booking.startDate === tomorrowKey,
     );
   }, [monthMap, tomorrowKey]);
-
-  // Roll a stay forward across rooms: a guest thinks of consecutive nights in
-  // different rooms as ONE booking, so the reminder should cover this night plus
-  // every following night the same guest continues (into another room). Sending
-  // from the arriving booking covers the whole remaining stay; miss it and the
-  // next night's reminder still covers what's left.
-  const buildStayChain = (first: bookingType): bookingType[] => {
-    const chain: bookingType[] = [first];
-    let current = first;
-    for (let i = 0; i < 30; i++) {
-      const lastNight = current.endDate.split("T")[0];
-      const nextKey = format(addDays(new Date(lastNight + "T00:00:00"), 1), "yyyy-MM-dd");
-      const next = monthMap
-        .get(nextKey)
-        ?.bookings.find(
-          (b) =>
-            b.room != null &&
-            !b.reserved &&
-            b.guest?.id === current.guest.id &&
-            b.startDate.split("T")[0] === nextKey,
-        );
-      if (!next) break;
-      chain.push(next);
-      current = next;
-    }
-    return chain;
-  };
 
   // All rooms needing cleaning: today's checkouts + rooms vacated earlier that were
   // never marked cleaned (the old logic assumed an empty room was never occupied).
@@ -517,7 +492,7 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
                         const phone = booking.guest.phone;
                         const startDate = format(addDays(startOfToday(), 1), "MMMM do");
                         const { template: currentTemplate, knowsRules } = loadTemplate();
-                        const message = resolveTemplate(currentTemplate, buildStayChain(booking), startDate, doorCode, airbnbName, airbnbAddress, houseRules, knowsRules);
+                        const message = resolveTemplate(currentTemplate, buildStayChain(booking, monthMap), startDate, doorCode, airbnbName, airbnbAddress, houseRules, knowsRules);
                         window.location.href = `sms:${phone}?&body=${encodeURIComponent(message)}`;
                         setReminderSent(taskId, true);
                       }}
@@ -550,6 +525,19 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
         ) : (
           emptyState("No check-ins tomorrow")
         ))}
+
+      {/* Where the host's phone is set up to text these by itself, at 7 AM the
+          day before (2026-12-11). Under the list it would replace. */}
+      {shownTab === "reminders" && token && (
+        <button
+          type="button"
+          onClick={() => setIsPhoneOpen(true)}
+          className="mx-auto mt-1 text-sm font-semibold text-gray-500 underline underline-offset-2"
+        >
+          Text reminders from my phone
+        </button>
+      )}
+      {isPhoneOpen && token && <PhoneRemindersModal token={token} onClose={() => setIsPhoneOpen(false)} />}
 
       {shownTab === "payments" &&
         (overdueHolds.length > 0 ? (

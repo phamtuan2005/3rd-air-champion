@@ -1,5 +1,17 @@
 import TemplateEditorModal, { TemplatePlaceholder } from "../../../shared/TemplateEditorModal";
 import { DEFAULT_TEMPLATE, loadTemplate, saveTemplate } from "../../../../util/reminderTemplate";
+import { saveTemplateToAccount } from "../../../../util/reminderPhoneOperations";
+
+// Saved in this browser, as before, and on the account, which is where the
+// phone that texts reminders by itself reads it. Without the second, an edit
+// here would change the To Do's text and leave the phone sending the old one.
+// The account copy is best effort: a failure costs the phone the latest edit,
+// never this browser the template.
+const save = (template: string) => {
+  saveTemplate(template);
+  const token = localStorage.getItem("token");
+  if (token) saveTemplateToAccount(token, template, true).catch(() => {});
+};
 
 interface ReminderTemplateModalProps {
   onClose: () => void;
@@ -31,7 +43,7 @@ const ReminderTemplateModal = ({ onClose }: ReminderTemplateModalProps) => (
     defaultTemplate={DEFAULT_TEMPLATE}
     // Saved as a template that knows of {{houseRules}}: leaving the token out
     // here is a choice, and the reminder honours it (see resolveTemplate).
-    onSave={saveTemplate}
+    onSave={save}
     onClose={onClose}
   />
 );

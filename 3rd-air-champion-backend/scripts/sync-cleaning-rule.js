@@ -51,6 +51,9 @@ const ENTRIES = [
   // And TT's scrub, so the house rules and review summaries the connector
   // hands out are cleaned exactly as TT cleans them.
   "util/guestScrub.ts",
+  // The guest reminder's wording, so the phone that texts reminders by itself
+  // (route/reminderPhoneRoute) sends what TiMag's Send Reminder button sends.
+  "util/reminderMessage.ts",
 ];
 
 const header = (relPath) =>
