@@ -1,5 +1,6 @@
 import BookingRequest from "../model/bookingRequestSchema";
 import { dropUsCountryCode } from "./usPhone";
+import { dealForRequest, dealNote } from "./lastMinuteDeal";
 
 export interface NewBookingRequest {
   host: string;
@@ -37,6 +38,12 @@ export const createBookingRequest = async (r: NewBookingRequest, source = "") =>
   });
   if (existing) return existing;
 
+  // A request for a room's last-minute night says so, so whoever confirms it
+  // charges the price that was offered. Looked up here, never taken from the
+  // caller, so a guest cannot write themselves a deal.
+  const deal = await dealForRequest(r.host, r.room, String(r.date).slice(0, 10)).catch(() => null);
+  const notes = [r.notes ?? "", deal ? dealNote(deal.price, deal.night) : ""].filter(Boolean).join("\n");
+
   return await new BookingRequest({
     host: r.host,
     guestName: r.guestName,
@@ -46,7 +53,7 @@ export const createBookingRequest = async (r: NewBookingRequest, source = "") =>
     duration: r.duration,
     numberOfGuests: r.numberOfGuests,
     status: "pending",
-    notes: r.notes ?? "",
+    notes,
     source,
   }).save();
 };

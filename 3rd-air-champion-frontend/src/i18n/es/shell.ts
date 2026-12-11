@@ -90,6 +90,10 @@ export const shell: Record<string, string> = {
   // Room cards
   "Family — no charge": "Familia: sin costo",
   "/night": "/noche",
+  // A last-minute price the host put on an empty room (util/lastMinuteDeal).
+  "Tonight's deal: {price}": "Oferta de esta noche: {price}",
+  "Tomorrow's deal: {price}": "Oferta de mañana: {price}",
+  "{date} deal: {price}": "Oferta del {date}: {price}",
   "View {room} on AirBnB": "Ver {room} en AirBnB",
   "the host": "el anfitrión",
   "All": "Todas",
