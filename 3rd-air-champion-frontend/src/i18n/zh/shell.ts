@@ -84,6 +84,10 @@ export const shell: Record<string, string> = {
   // Room cards
   "Family — no charge": "家人，免费",
   "/night": "/晚",
+  // A last-minute price the host put on an empty room (util/lastMinuteDeal).
+  "Tonight's deal: {price}": "今晚特价：{price}",
+  "Tomorrow's deal: {price}": "明晚特价：{price}",
+  "{date} deal: {price}": "{date} 特价：{price}",
   "View {room} on AirBnB": "在 AirBnB 上查看 {room}",
   "the host": "房东",
   "All": "全部",

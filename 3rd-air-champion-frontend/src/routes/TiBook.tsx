@@ -1,3 +1,5 @@
+import { Deal } from "../util/lastMinuteDeal";
+import { fetchDeals } from "../util/lastMinuteDealOperations";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { addDays, format, parseISO, startOfToday } from "date-fns";
 import CalendarNavigator from "../components/tibook/Calendar/CalendarNavigatorDesktop";
@@ -401,6 +403,9 @@ const TiBookInner = () => {
         setReservedMap(heldNightsOf(requests));
       })
       .finally(() => setIsLoading(false));
+    // Last-minute prices on the room cards. Apart from the load above: a deal
+    // that fails to arrive costs the guest a tag, never the page.
+    fetchDeals(hostId, token).then(setDeals).catch(() => {});
   }, [token]);
 
   // The calendar again — bookings and holds — without the loading screen.
@@ -579,6 +584,7 @@ const TiBookInner = () => {
   // booking request, so the room cards quoted them a price that was not theirs.
   // Asking "what's my rate?" should not require starting a booking.
   const [myRates, setMyRates] = useState<Map<string, number>>(new Map());
+  const [deals, setDeals] = useState<Deal[]>([]);
   // Dollars off every night for a guest who has earned it. Fetched with the
   // rates so the room cards can strike her rate through and print what she
   // actually pays — she was only ever told about it inside My Bookings.
@@ -1575,6 +1581,7 @@ const TiBookInner = () => {
               roomRatings={publishedReviews.roomRatings}
               onRoomReviews={openRoomReviews}
               loyaltyPerNight={myLoyaltyPerNight}
+              deals={deals}
               hostPhone={currentHost?.phone}
               hostName={currentHost?.name}
               onOpenChat={() => setChatOpen(true)}

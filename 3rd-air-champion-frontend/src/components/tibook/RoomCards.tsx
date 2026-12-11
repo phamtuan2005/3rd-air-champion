@@ -9,6 +9,9 @@ import { discountedNightly } from "../../util/loyaltyDiscount";
 import { priceRangeOf, priceRangeText } from "../../util/priceRange";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 
+import { format } from "date-fns";
+import { Deal, dealTagFor } from "../../util/lastMinuteDeal";
+
 const BACKEND = import.meta.env.VITE_BACKEND_ENDPOINT || "";
 const resolveUrl = (url: string) => url.startsWith("/") ? `${BACKEND}${url}` : url;
 
@@ -43,6 +46,8 @@ interface RoomCardsProps {
   // North American plan. Only TiBook.tsx owns the chat sheet, so the cards
   // carry the opener rather than knowing anything about it.
   onOpenChat?: () => void;
+  // Last-minute prices the host put on rooms still empty in the next nights.
+  deals?: Deal[];
 }
 
 const RoomCard = ({
@@ -53,6 +58,7 @@ const RoomCard = ({
   onViewPhotos,
   myRate,
   loyaltyPerNight,
+  deals = [],
 }: {
   room: roomType;
   allRooms: roomType[];
@@ -61,11 +67,15 @@ const RoomCard = ({
   onViewPhotos: () => void;
   myRate?: number;
   loyaltyPerNight?: number;
+  deals?: Deal[];
 }) => {
   const { theme } = useTiBookTheme();
   const { t } = useTiBookLang();
   const loyalRate = discountedNightly(myRate, loyaltyPerNight);
   const range = priceRangeOf(room.price);
+  // Measured against what this guest would pay anyway, so a deal is only
+  // called one where it is lower.
+  const deal = dealTagFor(deals, room.id, format(new Date(), "yyyy-MM-dd"), loyalRate ?? myRate ?? null);
   const roomChip = useRoomChip();
   // Same list the gallery pages through, so the count badge below cannot
   // promise more pictures than the gallery actually has.
@@ -151,6 +161,17 @@ const RoomCard = ({
       {/* No agreed rate: the room's range (util/priceRange), so a new guest
           can tell a $55 room from a $95 one before asking. Plain, not bold
           like an agreed rate, because it is not yet theirs. */}
+      {/* The host's last-minute price: the one line on the card in red,
+          because it is the one that will not be there tomorrow. */}
+      {deal && (
+        <div className={`px-2 pt-0.5 text-[10px] font-bold leading-tight sm:text-[11px] ${theme.alertText}`}>
+          {deal.when === "tonight"
+            ? t("Tonight's deal: {price}", { price: `$${deal.price}` })
+            : deal.when === "tomorrow"
+              ? t("Tomorrow's deal: {price}", { price: `$${deal.price}` })
+              : t("{date} deal: {price}", { date: deal.date, price: `$${deal.price}` })}
+        </div>
+      )}
       {myRate == null && range && (
         <div className="px-2 pt-1 text-[10px] leading-tight sm:text-[11px]">
           <span className={`font-semibold ${theme.surfaceText}`}>{priceRangeText(range)}</span>
@@ -181,7 +202,7 @@ const RoomCard = ({
   );
 };
 
-const RoomCards = ({ rooms, selectedRoomIds, onToggleRoom, onSelectAll, compact = false, onToggleCompact, myRates, roomRatings, onRoomReviews, loyaltyPerNight, hostPhone, hostName, onOpenChat }: RoomCardsProps) => {
+const RoomCards = ({ rooms, selectedRoomIds, onToggleRoom, onSelectAll, compact = false, onToggleCompact, myRates, roomRatings, onRoomReviews, loyaltyPerNight, hostPhone, hostName, onOpenChat, deals }: RoomCardsProps) => {
   const { theme } = useTiBookTheme();
   const { t } = useTiBookLang();
   const roomChip = useRoomChip();
@@ -318,6 +339,7 @@ const RoomCards = ({ rooms, selectedRoomIds, onToggleRoom, onSelectAll, compact 
               onViewPhotos={() => setGalleryRoom(room)}
               myRate={myRates?.get(room.id)}
               loyaltyPerNight={loyaltyPerNight}
+              deals={deals}
             />
           ))}
         </div>

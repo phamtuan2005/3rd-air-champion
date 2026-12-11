@@ -16,6 +16,9 @@ import { cleanerSignoff } from "../../../util/cleanerMessage";
 import { fetchSentReminders, markReminderSent, unmarkReminderSent } from "../../../util/reminderOperations";
 import { getTodaySummary } from "../../../util/todaySummary";
 import PhoneRemindersModal from "./PhoneRemindersModal";
+import LastMinuteDealRow from "./LastMinuteDealRow";
+import { Deal, dealKey } from "../../../util/lastMinuteDeal";
+import { fetchDeals } from "../../../util/lastMinuteDealOperations";
 
 interface ToDoListProps {
   monthMap: Map<string, dayType>;
@@ -36,6 +39,25 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
   // Reminders / Cleaning = today's actionable tasks.
   const [activeTab, setActiveTab] = useState<TabKey>("reminders");
   const [isPhoneOpen, setIsPhoneOpen] = useState(false);
+
+  // Last-minute prices on empty rooms, keyed room|night. Read when the To Do
+  // opens and when the app comes back, like the ticks below: a price Cindy set
+  // should be on Anh-Tuan's screen too.
+  const [deals, setDeals] = useState<Map<string, Deal>>(new Map());
+  useEffect(() => {
+    if (!hostId || !token) return;
+    let live = true;
+    const load = () =>
+      fetchDeals(hostId, token)
+        .then((rows) => { if (live) setDeals(new Map(rows.map((d) => [dealKey(d.room, d.night), d]))); })
+        .catch(() => {});
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", load);
+    };
+  }, [hostId, token]);
 
 
 
@@ -329,10 +351,11 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
 
   // The day in a few lines, above the tabs (host, 2026-12-11). Built from the
   // same lists the tabs show, so the summary and the badges cannot disagree.
+  const todayKey = format(startOfToday(), "yyyy-MM-dd");
   const summary = getTodaySummary({
     monthMap,
     rooms,
-    todayKey: format(startOfToday(), "yyyy-MM-dd"),
+    todayKey,
     cleaningItems,
     unassignedRooms: cleaningItems.filter((it) => !it.isCompleted && !cleanerFor(it)).length,
     extrasLeft,
@@ -388,7 +411,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
             : line.tone === "warn"
               ? "text-sm font-semibold text-amber-600"
               : "text-sm text-gray-600";
-          return line.tab ? (
+          const text = line.tab ? (
             <button
               key={i}
               type="button"
@@ -401,6 +424,29 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
             <p key={i} className={`py-0.5 ${tone}`}>
               {line.text}
             </p>
+          );
+          // An empty-room line carries its rooms: a last-minute price beside each.
+          return line.vacancy ? (
+            <div key={i}>
+              {text}
+              <LastMinuteDealRow
+                vacancy={line.vacancy}
+                todayKey={todayKey}
+                rooms={rooms}
+                deals={deals}
+                token={token}
+                onChange={(night, roomId, deal) =>
+                  setDeals((prev) => {
+                    const next = new Map(prev);
+                    if (deal) next.set(dealKey(roomId, night), deal);
+                    else next.delete(dealKey(roomId, night));
+                    return next;
+                  })
+                }
+              />
+            </div>
+          ) : (
+            text
           );
         })}
       </div>
