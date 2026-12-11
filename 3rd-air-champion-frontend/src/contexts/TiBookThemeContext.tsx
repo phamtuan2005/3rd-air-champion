@@ -268,12 +268,22 @@ export interface TiBookTheme {
    * and the keyframes bow out under prefers-reduced-motion.
    */
   btnMotion: string;
+
+  /*
+   * The guest's credit ribbon (GuestCreditRibbon), pinned under the nav. GOLD in
+   * every palette on purpose: it is money the house owes the guest, and it has
+   * to read as that at a glance whichever colour they chose — in the accent it
+   * looked like one more button. Text is dark on both skins because the gold
+   * is light on both.
+   */
+  creditRibbon: string;
 }
 
 /* Classic chrome is the white bar TiBook has always had, lifted out so the five
    palettes do not each restate it. */
 const CLASSIC_CHROME = {
   vibe: "classic" as const,
+  creditRibbon: "bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-amber-950 border-b border-amber-400",
   chrome: "bg-white",
   chromeText: "text-gray-800",
   chromeMuted: "text-gray-500",
@@ -338,6 +348,9 @@ const CLASSIC_CHROME = {
    as a muddy colour rather than as dark. */
 const VIVID_CHROME = {
   vibe: "vivid" as const,
+  // A glow under it, like the vivid button's: on the dark chrome a flat gold
+  // strip read as a warning bar rather than good news.
+  creditRibbon: "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 shadow-[0_6px_20px_-6px_rgba(251,191,36,0.65)]",
   chrome: "bg-slate-950",
   chromeText: "text-white",
   chromeMuted: "text-slate-400",
