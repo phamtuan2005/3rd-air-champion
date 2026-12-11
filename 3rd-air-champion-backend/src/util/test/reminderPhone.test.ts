@@ -84,6 +84,17 @@ describe("who gets a reminder from the phone", () => {
     expect(dueReminders(nights([[TOMORROW, [viaLink, airbnbGuest]]]), TOMORROW, new Set())).toEqual([]);
   });
 
+  // A room with two stays on one night usually holds a leftover — a cancelled
+  // booking or a test one — and the reminder carries the door code. Neither
+  // guest is texted; the host checks and sends by hand (2026-12-11).
+  it("leaves both guests to the host when their room is booked twice that night", () => {
+    const mos = booking({ id: "b-mos", guest: { id: "g-mos", name: "Mos", alias: "", phone: "1575 8193192" } });
+    const mai = booking();
+    const other = booking({ id: "b-q", room: { id: "r-queen", name: "Queen", roomCode: "Q1" }, guest: { id: "g-lee", name: "Lee", alias: "", phone: "408-555-0102" } });
+    const due = dueReminders(nights([[TOMORROW, [mos, mai, other]]]), TOMORROW, new Set());
+    expect(due.map((r) => r.booking.guest.name)).toEqual(["Lee"]);
+  });
+
   it("skips a guest with no phone number", () => {
     const map = nights([[TOMORROW, [booking({ guest: { id: "g", name: "Sam", alias: "", phone: " " } })]]]);
     expect(dueReminders(map, TOMORROW, new Set())).toEqual([]);

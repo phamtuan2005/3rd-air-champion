@@ -46,6 +46,24 @@ export const getReminderBookings = (monthMap: Map<string, dayType>, tomorrowKey:
   );
 };
 
+// The other stays booked into this booking's room on the same night.
+//
+// Normally none. More than one means the room is double-booked or, more often,
+// that a stay was left behind on the calendar: a cancelled booking kept beside
+// its replacement, or a test booking (the intern's "Mos", Dec 11 2026, sat in
+// Cute under an AirBnB stay for months). The calendar draws one bar per room
+// per night, so the second is hidden there. The reminder carries the door code,
+// so the phone that texts reminders by itself skips any guest who shares the
+// room that night, and the To Do says why (host, 2026-12-11).
+export const othersInRoomOn = (
+  monthMap: Map<string, dayType>,
+  nightKey: string,
+  booking: bookingType,
+): bookingType[] =>
+  (monthMap.get(nightKey)?.bookings ?? []).filter(
+    (o) => o !== booking && o.room?.id != null && o.room.id === booking.room?.id && !(o.id && o.id === booking.id),
+  );
+
 // Of those, the ones still to send — what a badge should actually show.
 export const countPendingReminders = (
   monthMap: Map<string, dayType>,
