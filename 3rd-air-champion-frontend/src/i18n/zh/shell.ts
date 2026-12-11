@@ -189,6 +189,7 @@ export const shell: Record<string, string> = {
   "{n} night open": "{n}晚有空房",
   "{n} nights open": "{n}晚有空房",
   " or ": " 或 ",
+  "{n} rooms selected": "已选{n}间房",
   "About {name} and its hosts": "关于 {name} 及其房东",
   "About {name}": "关于 {name}",
   "{n} rooms picked · swipe to see each": "已选{n}间房 · 滑动逐一查看",

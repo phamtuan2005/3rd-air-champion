@@ -187,6 +187,7 @@ export const shell: Record<string, string> = {
   "{n} night open": "{n}박 예약 가능",
   "{n} nights open": "{n}박 예약 가능",
   " or ": " 또는 ",
+  "{n} rooms selected": "객실 {n}개 선택됨",
   "About {name} and its hosts": "{name} 및 호스트 소개",
   "About {name}": "{name} 소개",
   "{n} rooms picked · swipe to see each": "객실 {n}개 선택됨 · 밀어서 하나씩 보기",
