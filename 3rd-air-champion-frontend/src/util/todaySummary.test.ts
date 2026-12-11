@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countCheckIns, countCheckOuts, getTodaySummary, TodaySummaryInput } from "./todaySummary";
+import { countCheckIns, countCheckOuts, emptyRoomsOn, getTodaySummary, TodaySummaryInput } from "./todaySummary";
 import { CleaningItem } from "./cleaningTasks";
 import { dayType } from "./types/dayType";
 import { bookingType } from "./types/bookingType";
@@ -50,7 +50,6 @@ const item = (over: Partial<CleaningItem> = {}): CleaningItem => ({
 const input = (over: Partial<TodaySummaryInput> = {}): TodaySummaryInput => ({
   monthMap: new Map(),
   todayKey: TODAY,
-  yesterdayKey: YESTERDAY,
   cleaningItems: [],
   unassignedRooms: 0,
   extrasLeft: 0,
@@ -100,33 +99,94 @@ describe("countCheckIns / countCheckOuts", () => {
   });
 });
 
+const ROOMS = ["Chill", "Cozy", "Cute", "King", "Queen"].map((name) => ({ id: name, name, active: true }));
+const TOMORROW = "2026-12-12";
+const SUNDAY = "2026-12-13";
+
+// Every room booked on the three nights the summary looks at, except those named.
+const houseWith = (empty: Record<string, string[]> = {}) =>
+  new Map(
+    [TODAY, TOMORROW, SUNDAY].map((key) =>
+      day(
+        key,
+        ROOMS.filter((r) => !(empty[key] ?? []).includes(r.id)).map((r) =>
+          booking({ roomId: r.id, startDate: key, endDate: key }),
+        ),
+      ),
+    ),
+  );
+
+describe("emptyRoomsOn", () => {
+  it("names the active rooms nobody is booked into", () => {
+    expect(emptyRoomsOn(houseWith({ [TODAY]: ["King", "Cute"] }), ROOMS, TODAY).map((r) => r.name)).toEqual(["Cute", "King"]);
+  });
+
+  it("counts a held stay as booked: a hold is not a vacancy", () => {
+    const map = new Map([day(TODAY, ROOMS.map((r) => booking({ roomId: r.id, reserved: true })))]);
+    expect(emptyRoomsOn(map, ROOMS, TODAY)).toEqual([]);
+  });
+
+  it("leaves out a room closed for the night, an inactive room and a closed night", () => {
+    const [, d] = day(TODAY, []);
+    const map = new Map([[TODAY, { ...d, blockedRooms: [{ id: "Chill" } as never] }]]);
+    const rooms = ROOMS.map((r) => (r.id === "Cozy" ? { ...r, active: false } : r));
+    expect(emptyRoomsOn(map, rooms, TODAY).map((r) => r.name)).toEqual(["Cute", "King", "Queen"]);
+    expect(emptyRoomsOn(new Map([[TODAY, { ...d, isBlocked: true }]]), ROOMS, TODAY)).toEqual([]);
+  });
+
+  it("calls every room empty on a night nobody has booked yet", () => {
+    expect(emptyRoomsOn(houseWith(), ROOMS, "2026-12-20")).toHaveLength(5);
+  });
+});
+
 describe("getTodaySummary", () => {
   it("says all done when nothing is left", () => {
     expect(texts(input())).toEqual(["All done for today"]);
+    expect(texts(input({ rooms: ROOMS, monthMap: houseWith() }))).toEqual(["Every room is booked and nothing is left to do"]);
   });
 
-  it("leads with the rooms due before check-in, then the rest of the day", () => {
+  it("leads with tonight's empty rooms, then the next two nights, then the day's jobs", () => {
     const due = item({ mustCleanToday: true, nextCheckInDate: TODAY });
     const lines = texts(
       input({
+        rooms: ROOMS,
+        monthMap: houseWith({ [TODAY]: ["King", "Cute"], [TOMORROW]: ["Queen"] }),
         cleaningItems: [due, due, due, item()],
         extrasLeft: 1,
         unassignedRooms: 1,
         pendingReminders: 2,
-        monthMap: new Map([
-          day(TODAY, [booking({ roomId: "King" }), booking({ roomId: "Queen" }), booking({ roomId: "Cute" })]),
-          day(YESTERDAY, [
-            booking({ roomId: "Chill", startDate: YESTERDAY, endDate: YESTERDAY }),
-            booking({ roomId: "Cozy", startDate: YESTERDAY, endDate: YESTERDAY }),
-          ]),
-        ]),
+        overduePayments: 1,
       }),
     );
     expect(lines).toEqual([
-      "Today: 3 rooms due before check-in",
-      "4 rooms to clean in all, plus 1 extra job · 3 check-ins, 2 check-outs",
-      "1 room has no cleaner",
-      "2 reminders to send for tomorrow",
+      "Sell tonight: Cute and King not booked yet",
+      "Tomorrow: Queen not booked · Sunday: all booked",
+      "Get 3 rooms ready for today's arrivals, 4 to clean in all, plus 1 extra job",
+      "Find a cleaner for 1 room",
+      "Send 2 reminders for tomorrow",
+      "Chase 1 overdue payment",
+    ]);
+  });
+
+  it("answers the next two nights even when tonight is full", () => {
+    const lines = getTodaySummary(input({ rooms: ROOMS, monthMap: houseWith({ [SUNDAY]: ["Chill", "Cozy", "Cute"] }) }));
+    expect(lines.map((l) => l.text)).toEqual(["Tonight: every room is booked", "Tomorrow: all booked · Sunday: Chill, Cozy and Cute not booked"]);
+    expect(lines[1].vacancy).toEqual([{ nightKey: SUNDAY, rooms: ["Chill", "Cozy", "Cute"].map((n) => ({ id: n, name: n })) }]);
+  });
+
+  it("hands each empty room to the line, for a selling action beside it", () => {
+    const [top] = getTodaySummary(input({ rooms: ROOMS, monthMap: houseWith({ [TODAY]: ["King"] }) }));
+    expect(top).toMatchObject({ headline: true, tone: "urgent", vacancy: [{ nightKey: TODAY, rooms: [{ id: "King", name: "King" }] }] });
+  });
+
+  it("counts rooms past four instead of naming them all", () => {
+    const [top] = texts(input({ rooms: ROOMS, monthMap: houseWith({ [TODAY]: ROOMS.map((r) => r.id) }) }));
+    expect(top).toBe("Sell tonight: 5 rooms not booked yet");
+  });
+
+  it("calls nothing empty while the calendar is still loading", () => {
+    expect(texts(input({ rooms: ROOMS, cleaningItems: [item({ mustCleanToday: true })] }))).toEqual([
+      "Get 1 room ready for today's arrivals",
     ]);
   });
 
@@ -137,15 +197,15 @@ describe("getTodaySummary", () => {
 
   it("does not repeat the room count when every room is due", () => {
     const lines = texts(input({ cleaningItems: [item({ mustCleanToday: true }), item({ mustCleanToday: true })] }));
-    expect(lines).toEqual(["Today: 2 rooms due before check-in"]);
+    expect(lines).toEqual(["Get 2 rooms ready for today's arrivals"]);
   });
 
-  it("names the rooms to clean when none is due today", () => {
-    expect(texts(input({ cleaningItems: [item()] }))).toEqual(["Today: 1 room to clean, none due before check-in"]);
+  it("says when nobody arrives into the rooms to clean", () => {
+    expect(texts(input({ cleaningItems: [item()] }))).toEqual(["Clean 1 room, nobody arrives into it today"]);
   });
 
-  it("says rooms are clean but other work is left", () => {
-    expect(texts(input({ extrasLeft: 2 }))).toEqual(["Today: all rooms clean", "2 extra jobs"]);
+  it("names extra jobs on their own when every room is clean", () => {
+    expect(texts(input({ extrasLeft: 2 }))).toEqual(["Do 2 extra cleaning jobs"]);
   });
 
   it("flags an early check-in and a late checkout, which change the order", () => {
@@ -157,7 +217,7 @@ describe("getTodaySummary", () => {
       booking: booking({ roomId: "Cozy", startDate: YESTERDAY, endDate: YESTERDAY, lateCheckout: true }),
     });
     expect(texts(input({ cleaningItems: [early, late] }))).toContain(
-      "1 early check-in, clean first · 1 late checkout, cleaned last",
+      "1 early check-in: clean that room first · 1 late checkout: clean that room last",
     );
   });
 
@@ -170,7 +230,7 @@ describe("getTodaySummary", () => {
   });
 
   it("shows overdue payments only when there are some", () => {
-    expect(texts(input({ overduePayments: 1 }))).toContain("1 payment overdue");
+    expect(texts(input({ overduePayments: 1 }))).toContain("Chase 1 overdue payment");
     expect(texts(input()).join(" ")).not.toMatch(/payment/);
   });
 

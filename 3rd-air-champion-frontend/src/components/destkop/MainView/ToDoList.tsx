@@ -2,6 +2,7 @@ import { firstName } from "../../../util/firstName";
 import { lateCheckoutTime } from "../../../util/lateCheckout";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayType } from "../../../util/types/dayType";
+import { roomType } from "../../../util/types/roomType";
 import { bookingType, feesTotal } from "../../../util/types/bookingType";
 import { addDays, differenceInCalendarDays, startOfToday, format } from "date-fns";
 import { getRoomColor } from "../../../util/getRoomColor";
@@ -18,6 +19,8 @@ import PhoneRemindersModal from "./PhoneRemindersModal";
 
 interface ToDoListProps {
   monthMap: Map<string, dayType>;
+  // The house's rooms, so the To Do can say which are still empty.
+  rooms?: roomType[];
   doorCode: string;
   airbnbName: string;
   airbnbAddress: string;
@@ -29,7 +32,7 @@ interface ToDoListProps {
 
 type TabKey = "reminders" | "cleaning" | "payments";
 
-const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName }: ToDoListProps) => {
+const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName }: ToDoListProps) => {
   // Reminders / Cleaning = today's actionable tasks.
   const [activeTab, setActiveTab] = useState<TabKey>("reminders");
   const [isPhoneOpen, setIsPhoneOpen] = useState(false);
@@ -328,8 +331,8 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
   // same lists the tabs show, so the summary and the badges cannot disagree.
   const summary = getTodaySummary({
     monthMap,
+    rooms,
     todayKey: format(startOfToday(), "yyyy-MM-dd"),
-    yesterdayKey: format(addDays(startOfToday(), -1), "yyyy-MM-dd"),
     cleaningItems,
     unassignedRooms: cleaningItems.filter((it) => !it.isCompleted && !cleanerFor(it)).length,
     extrasLeft,
@@ -376,6 +379,7 @@ const ToDoList = ({ monthMap, doorCode, airbnbName, airbnbAddress, houseRules = 
           opens it; a line about nothing to do (all done, comings and goings
           only) is plain text. */}
       <div className="mb-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-center">
+        <p className="pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">Today's actions</p>
         {summary.map((line, i) => {
           const tone = line.headline
             ? line.tone === "urgent"

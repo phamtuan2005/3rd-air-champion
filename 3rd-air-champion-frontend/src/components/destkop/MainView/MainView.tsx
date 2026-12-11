@@ -1852,6 +1852,7 @@ const MainView = ({
         ) : isTodoModalOpen ? (
           <ToDoList
             monthMap={monthMap}
+            rooms={rooms}
             doorCode={doorCode}
             airbnbName={airbnbName}
             airbnbAddress={airbnbAddress}
@@ -1999,6 +2000,7 @@ const MainView = ({
       <MobilePanel isOpen={isTodoModalOpen} onClose={() => setIsTodoModalOpen(false)}>
         <ToDoList
           monthMap={monthMap}
+          rooms={rooms}
           doorCode={doorCode}
           airbnbName={airbnbName}
           airbnbAddress={airbnbAddress}
