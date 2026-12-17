@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node dist/server.js",
     "dev": "nodemon",
-    "build": "node scripts/sync-cleaning-rule.js && tsc",
+    "build": "node scripts/sync-cleaning-rule.js && node --max-old-space-size=1024 node_modules/typescript/bin/tsc",
     "test": "jest",
     "test:coverage": "jest --coverage",
     "test:watch": "jest --watch"
