@@ -1,5 +1,5 @@
 import { SUBJECT_IDS, hasSubject, subjectText, type Material, type NoteFolder, type SubjectId } from "@tilearn/shared";
-import { FilePlus } from "lucide-react";
+import { FilePlus, Highlighter, Sigma, StickyNote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
@@ -36,10 +36,7 @@ export function Home() {
 
   return (
     <div className="home">
-      <section className="hero">
-        <h1>{t.home.title}</h1>
-        <p className="lede">{t.home.lede}</p>
-      </section>
+      <Hero />
 
       {error && <p className="notice notice-error">{error}</p>}
       {next && <ContinueCard next={next} />}
@@ -129,6 +126,57 @@ function HowItWorks() {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+/**
+ * What TiLearn is, then what it does. Set apart on a panel of its own, with
+ * the subjects and writing tools as chips, because as two lines of plain text
+ * over the cards the claim read like something pasted on top of the page.
+ */
+function Hero() {
+  const { language, t } = useLanguage();
+  const h = t.home;
+  return (
+    <section className="hero">
+      <h1>{h.title}</h1>
+      <p className="hero-intro">
+        {h.intro.before}
+        <mark className="hero-mark">{h.intro.marked}</mark>
+        {h.intro.after}
+      </p>
+      <div className="hero-chips">
+        <span className="hero-chip-label">{h.learnLabel}</span>
+        <ul>
+          {SUBJECT_IDS.map((id) => (
+            <li key={id}>
+              <Link to={`/${id}`} className={`hero-chip subject-${id}`}>
+                <SubjectIcon subject={id} size={14} />
+                {subjectText(id, language).name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <span className="hero-chip-label">{h.writeLabel}</span>
+        <ul>
+          {(
+            [
+              ["pen", Highlighter],
+              ["notes", StickyNote],
+              ["formulas", Sigma],
+            ] as const
+          ).map(([key, Icon]) => (
+            <li key={key}>
+              <span className="hero-chip tool">
+                <Icon size={14} strokeWidth={ICON_STROKE} aria-hidden />
+                {h.writeTools[key]}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="lede">{h.lede}</p>
     </section>
   );
 }

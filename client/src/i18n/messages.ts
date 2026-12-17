@@ -42,6 +42,11 @@ const en = {
 
   home: {
     title: "Your notes, turned into revision",
+    // In three parts so the middle can be drawn as if run over with the highlighter.
+    intro: { before: "TiLearn's the ", marked: "ideal STEM learning tool and note taker", after: ". Everything for school and first-year uni in one place." },
+    learnLabel: "Learn",
+    writeLabel: "Write",
+    writeTools: { pen: "Pen & highlighter", notes: "Sticky notes", formulas: "Formulas & units" },
     lede: "Upload a worksheet, lecture slides or a photo of the board, and TiLearn turns it into a summary, a topic overview, a quiz and a mock exam with a mark scheme.",
     continueLabel: "Pick up where you left off",
     newestLabel: "Your latest material",
@@ -81,6 +86,7 @@ const en = {
     texts: (n: number) => (n === 1 ? "1 text box" : `${n} text boxes`),
     pageTables: (n: number) => (n === 1 ? "1 table on the page" : `${n} tables on the page`),
     pageGraphs: (n: number) => (n === 1 ? "1 graph" : `${n} graphs`),
+    molecules: (n: number) => (n === 1 ? "1 molecule" : `${n} molecules`),
     boards: {
       mindmap: (n: number) => (n === 1 ? "1 mind map" : `${n} mind maps`),
       flow: (n: number) => (n === 1 ? "1 flow diagram" : `${n} flow diagrams`),
@@ -449,6 +455,30 @@ const en = {
       text: "Text and maths",
       table: "Table",
       graph: "Graph: type a function and it draws it",
+      molecule: "Molecule: type its name and it's drawn",
+    },
+    molecule: {
+      label: "Molecule name",
+      placeholder: "e.g. propan-2-ol",
+      draw: "Draw",
+      lookingUp: "Looking it up…",
+      help: "Type its IUPAC name, in English or German. The structure comes from a chemistry name parser, not from AI, and the formula under it lets you check.",
+      readAs: (name: string) => `Read as ${name}.`,
+      commonName: (name: string) => `That's a common name. Its IUPAC name is ${name}.`,
+      positionsGuessed:
+        "There are no position numbers in this name, so the groups went where they usually go. Check the drawing, or add numbers (like ethane-1,2-diol) to be sure.",
+      loadFailed: "The drawing didn't load. Check your connection and give it another go.",
+      empty: "Type a name and press Draw",
+      delete: "Delete molecule",
+      move: "Move molecule",
+      resize: "Drag to make it bigger or smaller",
+      styleLabel: "How it's drawn",
+      styles: { skeletal: "Skeletal", lewis: "Lewis", condensed: "Simplified Lewis" },
+      styleHints: {
+        skeletal: "Skeletal formula: lines for the carbon chain, the way chemists usually draw it",
+        lewis: "Lewis structure: every atom, every bond and the lone pairs",
+        condensed: "Simplified Lewis: groups like CH₃ and OH with the bonds between them",
+      },
     },
     graph: {
       placeholder: "y = x^2 - 2x + 1",
@@ -510,6 +540,7 @@ const en = {
     editNotes: "Edit",
     editedCopy: "This is your edited copy. Your summary and quiz were made from the original.",
     backToOriginal: "Go back to the original",
+    marksStayPut: "Your pen marks and notes stay where they are on the page. If you move text around a lot, they might not line up with it anymore.",
     confirmOriginal: "Throw away your edits and go back to the original?",
     addToBoard: "Add to board",
     asTable: "As a table",
@@ -691,6 +722,10 @@ const de: Messages = {
 
   home: {
     title: "Deine Notizen, fertig zum Lernen",
+    intro: { before: "TiLearn ist ", marked: "das ideale Tool zum MINT-Lernen und Mitschreiben", after: ". Alles für die Schule und das erste Semester an einem Ort." },
+    learnLabel: "Lernen",
+    writeLabel: "Schreiben",
+    writeTools: { pen: "Stift & Textmarker", notes: "Notizzettel", formulas: "Formeln & Einheiten" },
     lede: "Lad ein Arbeitsblatt, Folien oder ein Foto von der Tafel hoch – TiLearn macht daraus eine Zusammenfassung, einen Überblick, ein Quiz und eine Probeklausur mit Erwartungshorizont.",
     continueLabel: "Mach da weiter, wo du aufgehört hast",
     newestLabel: "Dein neuestes Material",
@@ -734,6 +769,7 @@ const de: Messages = {
     texts: (n) => (n === 1 ? "1 Textfeld" : `${n} Textfelder`),
     pageTables: (n) => (n === 1 ? "1 Tabelle auf der Seite" : `${n} Tabellen auf der Seite`),
     pageGraphs: (n) => (n === 1 ? "1 Graph" : `${n} Graphen`),
+    molecules: (n) => (n === 1 ? "1 Molekül" : `${n} Moleküle`),
     boards: {
       mindmap: (n) => (n === 1 ? "1 Mindmap" : `${n} Mindmaps`),
       flow: (n) => (n === 1 ? "1 Ablaufdiagramm" : `${n} Ablaufdiagramme`),
@@ -1092,6 +1128,30 @@ const de: Messages = {
       text: "Text und Formeln",
       table: "Tabelle",
       graph: "Graph: Funktion eintippen, er wird gezeichnet",
+      molecule: "Molekül: Namen eintippen, es wird gezeichnet",
+    },
+    molecule: {
+      label: "Name des Moleküls",
+      placeholder: "z. B. Propan-2-ol",
+      draw: "Zeichnen",
+      lookingUp: "Wird nachgeschlagen…",
+      help: "Tipp den IUPAC-Namen ein, auf Deutsch oder Englisch. Die Struktur kommt von einem Chemie-Namensleser, nicht von einer KI, und mit der Summenformel darunter kannst du sie checken.",
+      readAs: (name) => `Gelesen als ${name}.`,
+      commonName: (name) => `Das ist ein Trivialname. Der IUPAC-Name ist ${name}.`,
+      positionsGuessed:
+        "In dem Namen stehen keine Positionsnummern, also sind die Gruppen da gelandet, wo sie meistens hinkommen. Check die Zeichnung, oder schreib die Nummern dazu (wie Ethan-1,2-diol), dann ist es sicher.",
+      loadFailed: "Die Zeichnung hat nicht geladen. Check deine Verbindung und probier's nochmal.",
+      empty: "Namen eintippen und auf Zeichnen drücken",
+      delete: "Molekül löschen",
+      move: "Molekül verschieben",
+      resize: "Ziehen, um es größer oder kleiner zu machen",
+      styleLabel: "Wie es gezeichnet wird",
+      styles: { skeletal: "Skelettformel", lewis: "Lewis", condensed: "Vereinfachte Lewis" },
+      styleHints: {
+        skeletal: "Skelettformel: Striche für die Kohlenstoffkette, so wie Chemiker meistens zeichnen",
+        lewis: "Lewis-Formel (Valenzstrichformel): alle Atome, alle Bindungen und die freien Elektronenpaare",
+        condensed: "Vereinfachte Lewis-Formel: Gruppen wie CH₃ und OH mit den Bindungen dazwischen",
+      },
     },
     graph: {
       placeholder: "y = x^2 - 2x + 1",
@@ -1153,6 +1213,7 @@ const de: Messages = {
     editNotes: "Bearbeiten",
     editedCopy: "Das ist deine bearbeitete Version. Zusammenfassung und Quiz sind aus dem Original gemacht.",
     backToOriginal: "Zurück zum Original",
+    marksStayPut: "Deine Stiftstriche und Notizen bleiben, wo sie auf der Seite sind. Wenn du viel Text verschiebst, passen sie vielleicht nicht mehr dazu.",
     confirmOriginal: "Deine Änderungen verwerfen und zurück zum Original?",
     addToBoard: "Aufs Board",
     asTable: "Als Tabelle",

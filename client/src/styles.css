@@ -155,7 +155,87 @@ h1, h2, h3, h4, .formula-name, .topic-table td, .material-title, .option, .quest
 .crumbs { font-size: 0.875rem; color: var(--muted); margin-bottom: 12px; }
 .crumbs a { color: var(--muted); }
 
-.hero { margin-bottom: 28px; }
+/* The home page's opening (Hero in pages/Home.tsx): a panel of its own, so
+   what TiLearn is stands apart from the cards under it. As plain text on the
+   page background it looked pasted on. The faint squared paper in the corner
+   is the same ruling as a paper board, and fades out before the text. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(22px, 4vw, 40px) clamp(20px, 4vw, 44px);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 6px);
+  background:
+    radial-gradient(circle at 100% 0%, var(--accent-soft), transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow);
+  animation: hero-in 0.5s ease-out both;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 45%;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000, transparent 70%);
+  mask-image: radial-gradient(circle at 100% 0%, #000, transparent 70%);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.hero > * { position: relative; }
+.hero h1 { margin-bottom: 0.4em; }
+.hero .lede { margin: 0; font-size: 1rem; }
+/* What TiLearn is, ahead of the lede's what it does: in the body colour and
+   bigger, so it reads first. */
+.hero-intro { font-size: clamp(1.1rem, 2vw, 1.3rem); font-weight: 500; line-height: 1.45; max-width: 46ch; margin: 0 0 18px; }
+/* The claim, as if run over with TiLearn's own highlighter: a band the full
+   height of the words, softly rounded. It was a tilted band behind only the
+   lower half, a common web trick, but it read as a half-finished stroke
+   rather than a highlighter, so it covers the whole line now. clone gives
+   each wrapped line its own rounded ends. */
+.hero-mark {
+  color: inherit;
+  font-weight: 700;
+  padding: 0.05em 0.25em;
+  margin: 0 0.05em;
+  border-radius: 0.3em;
+  background: linear-gradient(rgb(255 221 51 / 0.55), rgb(255 221 51 / 0.55)) no-repeat 0 0 / 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  animation: hero-highlight 0.7s 0.25s ease-out both;
+}
+@media (prefers-color-scheme: dark) {
+  /* Dark text on yellow, as on paper: light text on a pale band would vanish. */
+  .hero-mark { background-image: linear-gradient(rgb(255 214 0 / 0.85), rgb(255 214 0 / 0.85)); color: #1d1d1b; }
+}
+.hero-chips { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; margin-bottom: 20px; }
+.hero-chips ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hero-chip-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+a.hero-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.hero-chip .title-icon { width: 22px; height: 22px; border-radius: 999px; }
+.hero-chip.tool { padding-left: 10px; color: var(--muted); background: var(--surface-2); }
+@media (max-width: 520px) {
+  .hero-chips { grid-template-columns: 1fr; }
+}
+@keyframes hero-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes hero-highlight { from { background-size: 0% 100%; } }
+@media (prefers-reduced-motion: reduce) { .hero, .hero-mark { animation: none; } }
 .home { display: flex; flex-direction: column; gap: 28px; }
 .home > * { margin: 0; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -1013,6 +1093,11 @@ body.colour-sampling, body.colour-sampling * { cursor: crosshair !important; }
 
 .doc-text { padding: 20px 24px; min-height: 100%; background: var(--surface); }
 .doc-text .notice { margin: 0 0 12px; }
+/* A text document as a page: laid out at A4 width and scaled, so ink stays on
+   its words at every zoom (see DocumentPane.tsx). */
+.doc-text-sheet { position: absolute; top: 0; left: 0; transform-origin: 0 0; box-sizing: border-box; padding: 64px 72px; font-size: 16px; color: #1a1a1a; }
+.doc-text-sheet > :first-child { margin-top: 0; }
+.doc-text-notice .notice { margin: 0; }
 .doc-text-editor { min-height: 60vh; height: calc(100% - 20px); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.9em; line-height: 1.6; }
 
 /* pdf.js's text layer: invisible words laid exactly over the drawn ones, so
@@ -1478,6 +1563,65 @@ a.notes-tile:hover { border-color: var(--accent); background: var(--surface); }
 .graph-range > span:first-child { width: 1em; font-style: italic; font-weight: 600; }
 .graph-number { width: 70px; padding: 4px 8px; font-size: 0.85rem; }
 .graph-check { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; cursor: pointer; }
+/* A molecule on the page (MoleculeView.tsx), handled like a graph: the pen
+   goes through it when closed. The caption is sized in cqw, a share of the
+   molecule's own width, so it grows and shrinks with the page at every zoom
+   like everything else on it. */
+.ink-layer[data-tool="molecule"] > svg { cursor: copy; }
+.page-molecule.grabbable { pointer-events: auto; cursor: grab; touch-action: none; }
+.page-molecule.grabbable:active { cursor: grabbing; }
+.page-molecule { position: absolute; z-index: 3; pointer-events: none; container-type: inline-size; }
+.page-molecule.can-open { pointer-events: auto; }
+.page-molecule.can-open .page-molecule-body { cursor: pointer; }
+.ink-layer:is([data-tool="pen"], [data-tool="highlighter"], [data-tool="eraser"], [data-tool="lasso"]) .page-molecule:not(.open) { pointer-events: none; }
+.page-molecule.open { pointer-events: auto; z-index: 5; }
+.page-molecule.can-open:hover .page-molecule-body,
+.page-molecule.open .page-molecule-body,
+.page-molecule.grabbable:hover .page-molecule-body { outline: 1px dashed #2f5bd3; outline-offset: 3px; }
+.page-molecule.picked .page-molecule-body { outline: 2px dashed #2f5bd3; outline-offset: 3px; }
+.page-molecule-figure { margin: 0; }
+.page-molecule-figure img { display: block; width: 100%; height: auto; user-select: none; }
+.page-molecule-figure figcaption { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 6cqw; line-height: 1.3; }
+.page-molecule-name { font-weight: 600; overflow-wrap: anywhere; }
+.page-molecule-formula { opacity: 0.8; font-variant-numeric: tabular-nums; }
+.page-molecule-formula sub { font-size: 0.7em; }
+/* A placeholder while there's nothing to draw yet: dashed, like the outline
+   of where the molecule will go. */
+.page-molecule-empty { margin: 0; padding: 14cqw 6cqw; border: 1px dashed #9aa3b5; border-radius: 6px; color: #6b6a64; font-size: 6.5cqw; text-align: center; background: rgb(255 255 255 / 0.8); }
+.page-molecule-editor { width: min(420px, 90vw); font-size: 1rem; }
+.molecule-styles { align-self: flex-start; }
+/* Over the molecule rather than the page, so a drag that starts on it moves
+   it instead of scrolling the page (dragOnPage). */
+.page-molecule.grabbable .page-molecule-body { touch-action: none; }
+/* The corner to resize by (resizeFromCorner in MoleculeView.tsx). A fixed
+   screen size, not the page's, so it can be hit at any zoom. Shown on hover
+   and while open; a touch screen has no hover, so there it always shows. */
+.page-molecule-body { position: relative; }
+.page-molecule-resize {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  background: #2f5bd3;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.page-molecule:hover .page-molecule-resize, .page-molecule.open .page-molecule-resize { opacity: 1; }
+@media (hover: none) { .page-molecule-resize { opacity: 1; } }
+.molecule-name-row { display: flex; gap: 6px; }
+.molecule-name { flex: 1; min-width: 0; padding: 6px 10px; font-size: 0.95rem; }
+.molecule-name[aria-invalid="true"] { border-color: #c62828; }
+.molecule-problem { margin: 0; font-size: 0.8rem; color: #c62828; }
+.molecule-note { margin: 0; font-size: 0.8rem; }
+/* Asking the student to check the drawing: plain and noticeable, as anything
+   about correctness is. */
+.molecule-check { padding: 6px 8px; border-radius: 6px; background: #fff4d6; color: #5c4500; }
 .page-table { position: absolute; z-index: 3; pointer-events: none; line-height: 1.3; }
 .page-table.can-open { pointer-events: auto; }
 .page-table.can-open table { cursor: pointer; }
@@ -1584,10 +1728,13 @@ a.notes-tile:hover { border-color: var(--accent); background: var(--surface); }
   mask-image: linear-gradient(to left, #000 75%, transparent);
 }
 /* A regular grid of shapes, tilted 20 degrees, and far bigger than the
-   gutter so its tilted edges never show. It used to slide down the page
-   without stopping. Even faint, movement at the edge of sight pulls the eye
-   off whatever a student is reading, so it holds still now, and sits fainter. */
-.backdrop-side { --cell: 110px; }
+   gutter so its tilted edges never show. It slides down in a seamless loop:
+   exactly --cell-rows rows per loop (PERIOD_ROWS in Backdrop.tsx), where every
+   column's pattern repeats, so the restart never jumps.
+   History: it slid at 32s a loop, then was held still because movement at the
+   edge of sight pulled the eye off the page; the still sides read as dead, so
+   it moves again, at half that speed and as faint as the still version. */
+.backdrop-side { --cell: 110px; --cell-rows: 5; }
 .drift-field {
   position: absolute;
   left: 50%;
@@ -1597,7 +1744,13 @@ a.notes-tile:hover { border-color: var(--accent); background: var(--surface); }
   opacity: 0.14;
 }
 @media (prefers-color-scheme: dark) { .drift-field { opacity: 0.18; } }
-.drift-lattice { display: flex; }
+.drift-lattice { display: flex; animation: drift 64s linear infinite; will-change: transform; }
+@keyframes drift {
+  from { transform: translateY(calc(var(--cell) * var(--cell-rows) * -1)); }
+  to { transform: translateY(0); }
+}
+/* Held still rather than removed, so the sides still aren't bare. */
+@media (prefers-reduced-motion: reduce) { .drift-lattice { animation: none; } }
 .drift-column { display: flex; flex-direction: column; }
 /* Every other column sits half a cell lower, so the shapes form a staggered
    pattern instead of plain rows. */

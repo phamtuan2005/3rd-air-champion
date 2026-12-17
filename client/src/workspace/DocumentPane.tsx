@@ -23,6 +23,15 @@ export function documentKind(material: Material): DocumentKind {
 const NO_ANNOTATIONS: Annotation[] = [];
 // PDF sizes are in points, 72 to the inch.
 const CM_PER_POINT = 2.54 / 72;
+// A text document is laid out once on a sheet of A4 width (21cm at the CSS
+// 96 to the inch) and then scaled to the pane, like a PDF page, rather than
+// reflowing. It used to reflow, with the zoom setting the font size, and so it
+// could take no ink at all: a mark stored against the page would have landed
+// on different words at every zoom and pane width. Students could only type on
+// pasted notes while every other document took the pen and sticky notes.
+const A4_WIDTH_CM = 21;
+const A4_ASPECT = 29.7 / 21;
+const SHEET_WIDTH = Math.round((A4_WIDTH_CM / 2.54) * 96);
 
 interface Props {
   material: Material;
@@ -64,15 +73,29 @@ export function DocumentPane({ material, doc, onAddToBoard, onMakeTable }: Props
       annotations={doc.value.annotations}
       setAnnotations={setAnnotations}
       history={doc}
-      canDraw={kind !== "text"}
-      pageWidthCm={sizes[0] && sizes[0].width * CM_PER_POINT}
+      // While editing, the notes are a plain text box with nowhere to put ink.
+      // The marks wait on the page and come back on Read.
+      canDraw={kind !== "text" || !editingText}
+      pageWidthCm={kind === "text" ? A4_WIDTH_CM : sizes[0] && sizes[0].width * CM_PER_POINT}
       pageCount={sizes.length}
       toolbarExtra={kind === "text" && <TextModeSwitch editing={editingText} onChange={setEditingText} />}
       onAddToBoard={onAddToBoard}
       onMakeTable={makeTable}
     >
       {({ width, zoom, ink, byPage }) => {
-        if (kind === "text") return <TextDocument materialId={material.id} doc={doc} zoom={zoom} editing={editingText} source={source} />;
+        if (kind === "text")
+          return (
+            <TextDocument
+              materialId={material.id}
+              doc={doc}
+              zoom={zoom}
+              width={width}
+              editing={editingText}
+              source={source}
+              annotations={byPage.get(0) ?? NO_ANNOTATIONS}
+              ink={ink}
+            />
+          );
         if (kind === "image") return <ImageDocument url={api.fileUrl(material.id)} alt={material.title} width={width} annotations={byPage.get(0) ?? NO_ANNOTATIONS} ink={ink} />;
         if (failed) return <p className="notice notice-error doc-empty">{t.workspace.documentFailed}</p>;
         if (!pdf) return <p className="muted doc-empty">{t.workspace.openingDocument}</p>;
@@ -130,19 +153,37 @@ function TextDocument({
   materialId,
   doc,
   zoom,
+  width,
   editing,
   source,
+  annotations,
+  ink,
 }: {
   materialId: string;
   doc: Undoable<DocumentState>;
   zoom: number;
+  width: number;
   editing: boolean;
   source: { current: string | null };
+  annotations: Annotation[];
+  ink: InkProps;
 }) {
   const { t } = useLanguage();
   const [original, setOriginal] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const lastTyped = useRef({ at: 0, key: "" });
+  // The sheet's height at its own width, so the page is as long as the notes
+  // (never shorter than A4) and the ink layer knows its shape.
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const observer = useRef<ResizeObserver | null>(null);
+  const sheet = useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el) return;
+    // offsetHeight ignores the scaling transform: it is the height at SHEET_WIDTH.
+    observer.current = new ResizeObserver(() => setSheetHeight(el.offsetHeight));
+    observer.current.observe(el);
+  }, []);
 
   useEffect(() => {
     api.materialText(materialId).then(setOriginal, () => setFailed(true));
@@ -162,29 +203,47 @@ function TextDocument({
     doc.set((d) => ({ ...d, editedText: value === original ? null : value }), lastTyped.current.key);
   }
 
-  return (
-    <div className="doc-text" style={{ fontSize: `${zoom}rem` }}>
-      {doc.value.editedText !== null && (
-        <p className="notice small">
-          {t.workspace.editedCopy}{" "}
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => {
-              if (confirm(t.workspace.confirmOriginal)) doc.set((d) => ({ ...d, editedText: null }));
-            }}
-          >
-            {t.workspace.backToOriginal}
-          </button>
-        </p>
-      )}
-      {editing ? (
+  const edited = doc.value.editedText !== null && (
+    <p className="notice small">
+      {t.workspace.editedCopy}{" "}
+      <button
+        type="button"
+        className="link-button"
+        onClick={() => {
+          if (confirm(t.workspace.confirmOriginal)) doc.set((d) => ({ ...d, editedText: null }));
+        }}
+      >
+        {t.workspace.backToOriginal}
+      </button>
+    </p>
+  );
+
+  if (editing) {
+    return (
+      <div className="doc-text" style={{ fontSize: `${zoom}rem` }}>
+        {edited}
+        {/* Ink is kept against where words sat on the page, not against the
+            words themselves, so an edit can leave a mark beside the wrong line. */}
+        {annotations.length > 0 && <p className="notice small">{t.workspace.marksStayPut}</p>}
         <textarea className="doc-text-editor" value={text} onChange={(e) => type(e.target.value)} spellCheck aria-label={t.workspace.editNotes} />
-      ) : (
-        <div className="prose">
-          <Rich>{text}</Rich>
+      </div>
+    );
+  }
+
+  const aspect = Math.max(A4_ASPECT, sheetHeight / SHEET_WIDTH);
+  return (
+    <div className="doc-pages">
+      {edited && (
+        <div className="doc-text-notice" style={{ width }}>
+          {edited}
         </div>
       )}
+      <div className="doc-page doc-text-page" data-page={0} style={{ width, height: width * aspect }}>
+        <div ref={sheet} className="doc-text-sheet prose" style={{ width: SHEET_WIDTH, transform: `scale(${width / SHEET_WIDTH})` }}>
+          <Rich>{text}</Rich>
+        </div>
+        {sheetHeight > 0 && <InkLayer page={0} aspect={aspect} annotations={annotations} {...ink} />}
+      </div>
     </div>
   );
 }

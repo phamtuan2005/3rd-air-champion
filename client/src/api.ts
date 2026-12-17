@@ -1,4 +1,4 @@
-import { LANGUAGE_HEADER, type FormulaExplanationItem, type Material, type NoteFolder, type SavedWorkspace, type Workspace, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
+import { LANGUAGE_HEADER, type FormulaExplanationItem, type Material, type MoleculeLookup, type NoteFolder, type SavedWorkspace, type Workspace, type StudyItem, type StudyKind, type StudyOptions, type SubjectId } from "@tilearn/shared";
 import { MESSAGES, currentLanguage } from "./i18n";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -111,6 +111,9 @@ export const api = {
 
   explainFormula: (subject: SubjectId, topicId: string, englishName: string) =>
     call<{ item: FormulaExplanationItem }>(formulaPath(subject, topicId, englishName), { method: "POST" }).then((r) => r.item),
+
+  // A molecule's structure from its name. Free: a name parser, not Claude.
+  molecule: (name: string) => call<{ molecule: MoleculeLookup }>("/molecules", json({ name })).then((r) => r.molecule),
 };
 
 const formulaPath = (subject: SubjectId, topicId: string, englishName: string) =>

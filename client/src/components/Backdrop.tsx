@@ -33,16 +33,16 @@ const SHAPES: Shape[] = [
   Zap, Radical, TestTubes, "F=ma", "dy/dx",
 ];
 
-// How often a column repeats. It mattered more when the lattice slid down in
-// a loop (a shift of exactly this many rows restarted without a jump); it now
-// holds still, and this just keeps the pattern regular.
+// Must match --cell-rows in styles.css: the lattice slides down exactly this
+// many rows per loop, and a column repeats every PERIOD_ROWS rows, so the
+// loop restarts without a jump.
 const PERIOD_ROWS = 5;
 const COLUMNS = 14;
 const ROWS = 28;
 const SIZE = 26;
 
 // Row steps 5 and column steps 2 through the 25 shapes: the row step makes a
-// column repeat every PERIOD_ROWS rows, and the
+// column repeat every PERIOD_ROWS rows (so the loop is seamless), and the
 // column step, sharing no factor with 25, keeps side-by-side columns different.
 function shapeAt(column: number, row: number) {
   return SHAPES[(row * PERIOD_ROWS + column * 2) % SHAPES.length];
@@ -75,11 +75,13 @@ function Lattice({ offset }: { offset: number }) {
 }
 
 /**
- * Science and maths shapes in the empty sides of a wide screen, faint grey on
- * a regular tilted grid. The first version had each shape falling and spinning
- * on its own in the subject colours, which read as chaotic; the second slid the
- * whole grid down without stopping, which was calmer but still pulled the eye
- * off the page. So it holds still: the order and the stillness are the point.
+ * Science and maths shapes gliding down the empty sides of a wide screen,
+ * faint grey on a regular tilted grid that moves as one. The first version had
+ * each shape falling and spinning on its own in the subject colours, which
+ * read as chaotic. The second slid the grid down at 32s a loop, which pulled
+ * the eye off the page, so it was held still; still, the sides looked dead.
+ * Now it slides again at half that speed (styles.css), and holds still for
+ * anyone whose system asks for reduced motion.
  *
  * Pure decoration: hidden from screen readers, never takes a click, and only
  * shown where the page leaves a real gutter (see .backdrop in styles.css).

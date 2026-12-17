@@ -288,7 +288,8 @@ export function boundsOf(annotations: Annotation[]): Bounds | null {
       // font size is a fair guess for where to draw the lasso's box.
       // A table's width is its own; each row is about two lines of its text
       // tall with the cell padding, which is close enough for the same box.
-      // A graph knows its own size exactly.
+      // A graph knows its own size exactly. A molecule's height depends on its
+      // shape; three quarters of its width, plus the caption, is a fair guess.
       const size =
         a.kind === "text"
           ? { width: Math.min(0.5, a.text.length * a.size * 0.5), height: a.size * 1.5 }
@@ -296,7 +297,9 @@ export function boundsOf(annotations: Annotation[]): Bounds | null {
             ? { width: a.width, height: a.rows.length * a.size * 2.2 }
             : a.kind === "graph"
               ? { width: a.width, height: a.height }
-              : NOTE_SIZE;
+              : a.kind === "molecule"
+                ? { width: a.width, height: a.width * 0.75 + 0.04 }
+                : NOTE_SIZE;
       b.left = Math.min(b.left, a.x);
       b.top = Math.min(b.top, a.y);
       b.right = Math.max(b.right, a.x + size.width);

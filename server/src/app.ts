@@ -16,10 +16,11 @@ import { findFormula } from "@tilearn/shared/formulas";
 import { config } from "./config.js";
 import { GenerationError, type Generator } from "./generate.js";
 import { languageOf, messagesFor } from "./messages.js";
+import { LookupUnavailable, MAX_MOLECULE_NAME, UnknownMolecule, type MoleculeNames } from "./molecules.js";
 import type { MaterialStore } from "./store.js";
 import { checkUpload } from "./uploads.js";
 
-export function createApp({ store, generator }: { store: MaterialStore; generator: Generator }) {
+export function createApp({ store, generator, molecules }: { store: MaterialStore; generator: Generator; molecules: MoleculeNames }) {
   const app = express();
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -102,6 +103,24 @@ export function createApp({ store, generator }: { store: MaterialStore; generato
   // Sized for pasted notes at their character limit (see config), the biggest
   // JSON body anything but the workspace sends.
   app.use(express.json({ limit: config.maxPastedBytes }));
+
+  // A molecule's structure from its name, for the molecule tool on a page.
+  // Free (no Claude), and saved per name; see molecules.ts.
+  app.post("/api/molecules", async (req, res) => {
+    const messages = messagesFor(req);
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    if (!name || name.length > MAX_MOLECULE_NAME) {
+      res.status(400).json({ error: messages.moleculeName(MAX_MOLECULE_NAME) });
+      return;
+    }
+    try {
+      res.json({ molecule: await molecules.lookup(name) });
+    } catch (error) {
+      if (error instanceof UnknownMolecule) res.status(404).json({ error: messages.unknownMolecule(name) });
+      else if (error instanceof LookupUnavailable) res.status(503).json({ error: messages.moleculeLookupDown });
+      else throw error;
+    }
+  });
 
   app.get("/api/subjects", (_req, res) => {
     res.json({ subjects: Object.values(SUBJECTS), acceptedExtensions: ACCEPTED_EXTENSIONS });

@@ -60,11 +60,28 @@ Text boxes take maths, chemistry and units: a palette of buttons (fractions,
 roots, Greek letters, reaction arrows, state symbols, scientific notation,
 units) writes the LaTeX for students who do not know it, with a preview of how
 it will look, and every button's output is checked to render in
-[client/src/workspace/mathInput.test.ts](client/src/workspace/mathInput.test.ts). The lasso
+[client/src/workspace/mathInput.test.ts](client/src/workspace/mathInput.test.ts).
+The molecule tool draws a structure from its name: a student types an IUPAC
+name ("propan-2-ol", or the German "Ethansäure") and gets the skeletal
+formula with its molecular formula underneath. The structure comes from
+OPSIN, a rule-based name parser (its public web service at the EBI), never
+from Claude, and a name it cannot read is refused rather than guessed. A
+German name is tried again in English, and a common name ("aspirin") is
+looked up on PubChem; either way the student is shown the name it was read
+as. A name with no position numbers where they matter ("ethanediol") draws
+with a note to check it. Only the name is sent to those services, and each
+name is looked up once and saved in `data/molecules/`. A molecule can be
+drawn three ways: skeletal, as a Lewis structure (every atom and the lone
+pairs, as dots in English and as bars in German, the way each country's
+schools draw them), or as a simplified Lewis structure (groups like CH₃ and
+OH with the bonds between them). It is dragged with the select tool and opens
+on a tap. The lasso
 picks marks up to move, recolour or delete them, and the ruler lies over the
-page in true centimetres (for a PDF), turns, and makes a pen stroke started
-along its edge perfectly straight; pasted notes
-and text files can be edited instead, as a copy that leaves the original the
+page in true centimetres (for a PDF or pasted notes), turns, and makes a pen
+stroke started along its edge perfectly straight. Pasted notes and text files
+are laid out as an A4 page that scales with the zoom rather than reflowing, so
+they take the same pen, notes and text boxes as a PDF and the marks stay on
+their words; they can also be edited, as a copy that leaves the original the
 summary and quiz were made from. The boards are mind maps, flow diagrams,
 flashcard decks, tables, and paper (blank, lined, squared or dotted A4, written
 on with the same pens, lasso and ruler as the document) that the student builds by hand, with maths in them like anywhere

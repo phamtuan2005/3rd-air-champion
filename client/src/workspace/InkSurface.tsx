@@ -3,6 +3,7 @@ import {
   Eraser,
   Grid3x3,
   Hand,
+  Hexagon,
   Highlighter,
   LassoSelect,
   Magnet,
@@ -32,23 +33,37 @@ import { PEN_SIZES, START_PEN_SIZES, type InkProps, type Tool } from "./InkLayer
 import { pageInk } from "./colour";
 import { Ruler, RULER_THICKNESS, type RulerPlace } from "./Ruler";
 
+// The toolbar shows the tools in this order. The eraser sits right after the
+// pen and highlighter, because students switch between writing and rubbing
+// out all the time; down at the end, past table and graph, it was a long
+// reach for the tool they pick most after the pen.
 const TOOL_ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
   hand: Hand,
   pen: Pen,
   highlighter: Highlighter,
+  eraser: Eraser,
   note: StickyNote,
   text: Type,
   table: Table,
   graph: ChartSpline,
-  eraser: Eraser,
+  molecule: Hexagon,
   lasso: LassoSelect,
 };
 
 // Each tool remembers its own colour, so going from a red pen to the
 // highlighter picks up yellow again rather than highlighting in red.
 // For a graph, the colour of its first curve; the axes stay black.
-const START_COLOURS: Record<"pen" | "highlighter" | "note" | "text" | "table" | "graph", InkColour> = { pen: "ink", highlighter: "yellow", note: "yellow", text: "ink", table: "ink", graph: "blue" };
+// For a molecule, its bonds; oxygen, nitrogen and the rest keep their own.
+const START_COLOURS: Record<"pen" | "highlighter" | "note" | "text" | "table" | "graph" | "molecule", InkColour> = {
+  pen: "ink",
+  highlighter: "yellow",
+  note: "yellow",
+  text: "ink",
+  table: "ink",
+  graph: "blue",
+  molecule: "ink",
+};
 const hasColour = (tool: Tool): tool is keyof typeof START_COLOURS => tool in START_COLOURS;
 const hasSize = (tool: Tool): tool is keyof typeof PEN_SIZES => tool in PEN_SIZES;
 
@@ -110,7 +125,10 @@ interface Props {
   annotations: Annotation[];
   setAnnotations: (change: (all: Annotation[]) => Annotation[], key?: string | null) => void;
   history: History;
-  /** Off for a text document, which reflows and so cannot hold ink. */
+  /**
+   * Off while a text document is being edited as plain text. (Its read view
+   * is a page and takes ink like any other; see DocumentPane.tsx.)
+   */
   canDraw: boolean;
   /** The first page's real width, so the ruler measures true centimetres. */
   pageWidthCm?: number;
@@ -155,6 +173,9 @@ export function InkSurface({
       // Not remembered, but the size holds for this visit.
     }
   }, [penSizes]);
+  // A pen still picked when drawing switches off (Edit on a text document)
+  // would leave no tool lit in the toolbar and a crosshair over the text box.
+  if (!canDraw && tool !== "select" && tool !== "hand") setTool("select");
   const [zoom, setZoom] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);

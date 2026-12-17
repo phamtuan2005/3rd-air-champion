@@ -37,6 +37,9 @@ interface Messages {
   nothingToFocusOn: string;
   foldersForNotes: string;
   serverError: string;
+  moleculeName: (max: number) => string;
+  unknownMolecule: (name: string) => string;
+  moleculeLookupDown: string;
   generation: Record<GenerationProblem, string>;
 }
 
@@ -61,6 +64,10 @@ const en: Messages = {
   nothingToFocusOn: "There's no document in this one to work on. Pick something you uploaded or pasted.",
   foldersForNotes: "Folders are for your own notes. Materials under a subject stay on that subject's page.",
   serverError: "Something went wrong on the server. Give it another go.",
+  moleculeName: (max) => `Type the molecule's name, up to ${max} characters.`,
+  unknownMolecule: (name) =>
+    `"${name}" isn't a name TiLearn can draw. Check the spelling, the locants and the hyphens, like "propan-2-ol" or "2-methylbut-1-ene".`,
+  moleculeLookupDown: "TiLearn can't reach the name lookup right now. Check the internet connection and try again in a minute.",
   generation: {
     refused: "TiLearn couldn't make anything from this upload. Try a different file, or just type in a topic.",
     tooLong: "This is too long to do in one go. Split it into chapters and upload them one by one.",
@@ -96,6 +103,10 @@ const de: Messages = {
   nothingToFocusOn: "Hier gibt's kein Dokument zum Bearbeiten. Such dir was aus, das du hochgeladen oder eingefügt hast.",
   foldersForNotes: "Ordner sind für deine eigenen Notizen. Materialien unter einem Fach bleiben auf der Seite von dem Fach.",
   serverError: "Auf dem Server ist was schiefgelaufen. Probier's nochmal.",
+  moleculeName: (max) => `Tipp den Namen des Moleküls ein, höchstens ${max} Zeichen.`,
+  unknownMolecule: (name) =>
+    `„${name}" kann TiLearn nicht zeichnen. Check die Schreibweise, die Ziffern und die Bindestriche, zum Beispiel „Propan-2-ol" oder „2-Methylbut-1-en".`,
+  moleculeLookupDown: "TiLearn erreicht die Namenssuche gerade nicht. Check die Internetverbindung und probier's in einer Minute nochmal.",
   generation: {
     refused: "Aus diesem Upload konnte TiLearn nichts machen. Probier eine andere Datei oder gib einfach ein Thema ein.",
     tooLong: "Das ist zu lang für einen Durchgang. Teil es in Kapitel auf und lad sie einzeln hoch.",

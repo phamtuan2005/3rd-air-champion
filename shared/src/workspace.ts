@@ -132,7 +132,53 @@ export const PageGraphSchema = z.object({
   grid: z.boolean(),
 });
 
-export const AnnotationSchema = z.discriminatedUnion("kind", [StrokeSchema, PageNoteSchema, PageTextSchema, PageTableSchema, PageGraphSchema]);
+// The characters SMILES uses, and nothing that could close an attribute or a
+// tag: the client draws it, but the field should not be able to carry anything else.
+export const SMILES = /^[A-Za-z0-9@+\-[\]()=#$:/\\.%*]{1,2000}$/;
+export const MOLECULE_STYLES = ["skeletal", "lewis", "condensed"] as const;
+
+/**
+ * A molecule on the page, drawn from the name the student typed
+ * ("propan-2-ol"). The name is turned into a structure by a name parser on
+ * the server (see server/src/molecules.ts), never by Claude: a made-up
+ * structure would teach the wrong chemistry. Saved with the structure it
+ * came back as (SMILES), so it draws again without asking anyone.
+ */
+export const PageMoleculeSchema = z.object({
+  id,
+  kind: z.literal("molecule"),
+  page,
+  /** The colour of its bonds and carbon skeleton; O, N and the rest keep theirs. */
+  colour,
+  x: coordinate,
+  y: coordinate,
+  /** As a fraction of the page width, like every other position on a page. */
+  width: z.number().finite().min(0.05).max(2),
+  name: text(300),
+  /** Empty until a name has been looked up. */
+  smiles: z.union([z.literal(""), z.string().regex(SMILES)]),
+  /**
+   * How it is drawn: skeletal (lines), lewis (every atom and the lone pairs)
+   * or condensed ("simplified Lewis": CH₃—CH₂—OH). Defaults to skeletal for
+   * a molecule saved before there was a choice.
+   */
+  style: z.enum(MOLECULE_STYLES).default("skeletal"),
+});
+
+/** What the server answers for a name: its structure, and where that came from. */
+export interface MoleculeLookup {
+  smiles: string;
+  /** opsin: read as an IUPAC name. pubchem: found as a common name ("aspirin"). */
+  source: "opsin" | "pubchem";
+  /**
+   * The name the structure was found under, when it is not what was typed:
+   * the English for a German name, or PubChem's IUPAC name for a common one.
+   * Shown to the student, so what was drawn can always be checked.
+   */
+  readAs: string | null;
+}
+
+export const AnnotationSchema = z.discriminatedUnion("kind", [StrokeSchema, PageNoteSchema, PageTextSchema, PageTableSchema, PageGraphSchema, PageMoleculeSchema]);
 
 const position = { x: z.number().finite().min(-100_000).max(100_000), y: z.number().finite().min(-100_000).max(100_000) };
 
@@ -219,6 +265,7 @@ export type PageNote = z.infer<typeof PageNoteSchema>;
 export type PageText = z.infer<typeof PageTextSchema>;
 export type PageTable = z.infer<typeof PageTableSchema>;
 export type PageGraph = z.infer<typeof PageGraphSchema>;
+export type PageMolecule = z.infer<typeof PageMoleculeSchema>;
 export type Annotation = z.infer<typeof AnnotationSchema>;
 
 /** A pen or highlighter line, as opposed to a note or a text box placed at a point. */
@@ -253,6 +300,8 @@ export interface WorkspaceSummary {
   // up only with tables or graphs showed as having nothing on it.
   tables?: number;
   graphs?: number;
+  /** Optional like tables and graphs: summaries saved before molecules have none. */
+  molecules?: number;
   boards: Record<BoardKind, number>;
   /** Whether the student has their own edited copy of the notes. */
   edited: boolean;
@@ -268,6 +317,7 @@ export function summariseWorkspace(workspace: Workspace, updatedAt: string): Wor
     texts: workspace.annotations.filter((a) => a.kind === "text").length,
     tables: workspace.annotations.filter((a) => a.kind === "table").length,
     graphs: workspace.annotations.filter((a) => a.kind === "graph").length,
+    molecules: workspace.annotations.filter((a) => a.kind === "molecule").length,
     boards,
     edited: workspace.editedText !== null,
   };

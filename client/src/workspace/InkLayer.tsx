@@ -1,4 +1,4 @@
-import { isStroke, type Annotation, type InkColour, type PageGraph, type PageNote, type PageTable, type PageText } from "@tilearn/shared";
+import { isStroke, type Annotation, type InkColour, type PageGraph, type PageMolecule, type PageNote, type PageTable, type PageText } from "@tilearn/shared";
 import { ChevronDown, ChevronUp, GripVertical, Move, StickyNote, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -27,11 +27,12 @@ import { ColourPicker } from "./ColourPicker";
 import { pageInk } from "./colour";
 import { cleanShape } from "./shapes";
 import { GraphView, graphIsEmpty, newGraph } from "./GraphView";
+import { MoleculeView, moleculeIsEmpty, newMolecule } from "./MoleculeView";
 import { MathEditor, MathPalette } from "./MathEditor";
 import { insertSnippet, type Snippet } from "./mathInput";
 import { MAX_COLUMNS, MAX_ROWS, emptyTable, nextCell, parseTable, pasteInto, resized, withCell, withRow, type Cell } from "./table";
 
-export type Tool = "select" | "hand" | "pen" | "highlighter" | "note" | "text" | "table" | "graph" | "eraser" | "lasso";
+export type Tool = "select" | "hand" | "pen" | "highlighter" | "note" | "text" | "table" | "graph" | "molecule" | "eraser" | "lasso";
 
 // Text sizes as fractions of the page width. On A4, medium comes out at about
 // the size of printed body text.
@@ -69,6 +70,11 @@ const MAX_POINTS = 48;
  * the thing itself with the hand tool. Like everything on a page, positions
  * are fractions of the page width, so `element` must sit straight on the page
  * layer. One drag is one undo step.
+ *
+ * With `onTap`, the same press can be either: nothing moves until the pointer
+ * has gone a few pixels, and letting go before that is a tap. A molecule uses
+ * this so it can be dragged straight away with the select tool and still open
+ * on a tap, without picking the hand tool first.
  */
 export function dragOnPage(
   event: ReactPointerEvent<HTMLElement>,
@@ -76,6 +82,7 @@ export function dragOnPage(
   item: { x: number; y: number },
   aspect: number,
   onMove: (x: number, y: number, gesture: string) => void,
+  onTap?: () => void,
 ) {
   if (event.button !== 0) return;
   event.preventDefault();
@@ -86,19 +93,26 @@ export function dragOnPage(
   const page = element.parentElement!.getBoundingClientRect();
   const from = { x: event.clientX, y: event.clientY };
   const gesture = `move-${newId()}`;
+  let moving = !onTap;
   const move = (e: PointerEvent) => {
+    if (!moving && Math.hypot(e.clientX - from.x, e.clientY - from.y) < TAP_SLOP) return;
+    moving = true;
     const [x, y] = keptOnPage(item.x + (e.clientX - from.x) / page.width, item.y + (e.clientY - from.y) / page.width, aspect);
     onMove(x, y, gesture);
   };
-  const up = () => {
+  const up = (e: PointerEvent) => {
     target.removeEventListener("pointermove", move);
     target.removeEventListener("pointerup", up);
     target.removeEventListener("pointercancel", up);
+    if (!moving && e.type === "pointerup") onTap?.();
   };
   target.addEventListener("pointermove", move);
   target.addEventListener("pointerup", up);
   target.addEventListener("pointercancel", up);
 }
+
+// How far (screen pixels) a press can wander and still count as a tap.
+const TAP_SLOP = 4;
 
 // A corner never goes past the left or top edge of the page, and never so far
 // right or down that the thing could not be got back.
@@ -197,6 +211,7 @@ export function InkLayer({
   const [openText, setOpenText] = useState<string | null>(null);
   const [openTable, setOpenTable] = useState<string | null>(null);
   const [openGraph, setOpenGraph] = useState<string | null>(null);
+  const [openMolecule, setOpenMolecule] = useState<string | null>(null);
 
   // The lasso: the loop being drawn, what it caught, and a move in progress.
   const [loop, setLoop] = useState<number[] | null>(null);
@@ -208,6 +223,7 @@ export function InkLayer({
   const texts = annotations.filter((a): a is PageText => a.kind === "text");
   const tables = annotations.filter((a): a is PageTable => a.kind === "table");
   const graphs = annotations.filter((a): a is PageGraph => a.kind === "graph");
+  const molecules = annotations.filter((a): a is PageMolecule => a.kind === "molecule");
   const chosen = annotations.filter((a) => picked.includes(a.id));
   const box = boundsOf(chosen);
   // In select and hand mode the layer lets clicks through, so the text
@@ -303,7 +319,7 @@ export function InkLayer({
   // anyone would mean to line up with.
   function place(x: number, y: number, except: string[] = []): [number, number] {
     if (!align) return [round(x), round(y)];
-    const others = annotations.filter((a) => !isStroke(a) && !except.includes(a.id)) as (PageNote | PageText | PageTable | PageGraph)[];
+    const others = annotations.filter((a) => !isStroke(a) && !except.includes(a.id)) as (PageNote | PageText | PageTable | PageGraph | PageMolecule)[];
     return keptOnPage(...aligned(x, y, others), aspect);
   }
 
@@ -395,6 +411,18 @@ export function InkLayer({
       onAdd(graph);
       setOpenGraph(graph.id);
       // One graph at a time: back to selecting, like a table.
+      onNotePlaced();
+      return;
+    }
+    if (tool === "molecule") {
+      if (openMolecule) {
+        setOpenMolecule(null);
+        return;
+      }
+      const molecule = newMolecule(newId(), page, placeX, placeY, colour);
+      onAdd(molecule);
+      setOpenMolecule(molecule.id);
+      // One at a time, like a graph.
       onNotePlaced();
       return;
     }
@@ -653,6 +681,32 @@ export function InkLayer({
           onDelete={() => {
             setOpenGraph(null);
             onNoteDelete(graph.id);
+          }}
+        />
+      ))}
+      {molecules.map((molecule) => (
+        <MoleculeView
+          key={molecule.id}
+          molecule={molecule}
+          aspect={aspect}
+          picked={picked.includes(molecule.id)}
+          open={openMolecule === molecule.id}
+          canOpen={!measure && (tool === "select" || tool === "molecule")}
+          grabbable={!measure && tool === "hand"}
+          onMoveTo={(x, y, gesture) => {
+            const [ax, ay] = place(x, y, [molecule.id]);
+            onReplace([{ ...molecule, x: ax, y: ay }], gesture);
+          }}
+          onOpen={() => setOpenMolecule(molecule.id)}
+          onClose={() => {
+            setOpenMolecule((current) => (current === molecule.id ? null : current));
+            // Put away before any name was drawn, it was a mis-tap.
+            if (moleculeIsEmpty(molecule)) onNoteDelete(molecule.id);
+          }}
+          onChange={(change, gesture) => onReplace([{ ...molecule, ...change }], gesture)}
+          onDelete={() => {
+            setOpenMolecule(null);
+            onNoteDelete(molecule.id);
           }}
         />
       ))}

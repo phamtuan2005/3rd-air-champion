@@ -38,6 +38,7 @@ export function describeNotes(summary: WorkspaceSummary, t: Messages["notes"]): 
   if (summary.texts) parts.push(t.texts(summary.texts));
   if (summary.tables) parts.push(t.pageTables(summary.tables));
   if (summary.graphs) parts.push(t.pageGraphs(summary.graphs));
+  if (summary.molecules) parts.push(t.molecules(summary.molecules));
   for (const kind of BOARD_KINDS) if (summary.boards[kind]) parts.push(t.boards[kind](summary.boards[kind]));
   if (summary.edited) parts.push(t.edited);
   return parts.join(" · ");

@@ -1,9 +1,14 @@
 import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { ClaudeGenerator } from "./generate.js";
+import { MoleculeNames } from "./molecules.js";
 import { MaterialStore } from "./store.js";
 
-const app = createApp({ store: new MaterialStore(config.dataDir), generator: new ClaudeGenerator() });
+const app = createApp({
+  store: new MaterialStore(config.dataDir),
+  generator: new ClaudeGenerator(),
+  molecules: new MoleculeNames(config.dataDir),
+});
 
 app.listen(config.port, config.host, () => {
   const reach = config.host === "127.0.0.1" || config.host === "localhost" ? "this computer only" : "open to other devices, with no sign-in";

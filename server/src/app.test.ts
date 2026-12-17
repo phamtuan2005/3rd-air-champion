@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FormulaExplanation, StudyContentByKind, StudyKind } from "@tilearn/shared";
 import { createApp } from "./app.js";
 import { GenerationError, sourceBlocks, type ExplainRequest, type Generator } from "./generate.js";
+import { MoleculeNames, type Fetch } from "./molecules.js";
 import { MaterialStore } from "./store.js";
 
 const PDF = Buffer.from("%PDF-1.4\n%fake but starts right\n");
@@ -60,16 +61,87 @@ function holdGenerator(generator: FakeGenerator) {
   return { release, asked };
 }
 
+/**
+ * Stands in for OPSIN and PubChem: the names each knows, and every URL asked.
+ * `down` makes every request fail as if the internet were gone.
+ */
+class FakeNameServices {
+  asked: string[] = [];
+  down = false;
+  opsin = new Map<string, string>([
+    ["propan-2-ol", "CC(C)O"],
+    ["ethanoic acid", "CC(=O)O"],
+  ]);
+  pubchem = new Map<string, { SMILES: string; IUPACName: string }>([["aspirin", { SMILES: "CC(=O)OC1=CC=CC=C1C(=O)O", IUPACName: "2-acetyloxybenzoic acid" }]]);
+  fetch: Fetch = async (url) => {
+    this.asked.push(url);
+    if (this.down) throw new TypeError("fetch failed");
+    const answer = (ok: boolean, text: string) => ({ ok, status: ok ? 200 : 404, text: async () => text });
+    const opsin = url.match(/\/opsin\/ws\/(.+)\.smi$/);
+    if (opsin) {
+      const smiles = this.opsin.get(decodeURIComponent(opsin[1]));
+      return smiles ? answer(true, smiles) : answer(false, "OPSIN has failed to process the following request");
+    }
+    const pubchem = url.match(/\/compound\/name\/([^/]+)\//);
+    const found = pubchem && this.pubchem.get(decodeURIComponent(pubchem[1]));
+    return found ? answer(true, JSON.stringify({ PropertyTable: { Properties: [found] } })) : answer(false, "{}");
+  };
+}
+
 let dataDir: string;
 let store: MaterialStore;
 let generator: FakeGenerator;
+let names: FakeNameServices;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
   dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "tilearn-"));
   store = new MaterialStore(dataDir);
   generator = new FakeGenerator();
-  app = createApp({ store, generator });
+  names = new FakeNameServices();
+  app = createApp({ store, generator, molecules: new MoleculeNames(dataDir, names.fetch) });
+});
+
+describe("drawing a molecule from its name", () => {
+  it("reads an IUPAC name with OPSIN, and asks only once per name", async () => {
+    const first = await request(app).post("/api/molecules").send({ name: " propan-2-ol " });
+    expect(first.status).toBe(200);
+    expect(first.body.molecule).toEqual({ smiles: "CC(C)O", source: "opsin", readAs: null });
+    const again = await request(app).post("/api/molecules").send({ name: "propan-2-ol" });
+    expect(again.body.molecule.smiles).toBe("CC(C)O");
+    expect(names.asked).toHaveLength(1);
+  });
+
+  it("reads a German name in English, and says what it read it as", async () => {
+    const res = await request(app).post("/api/molecules").send({ name: "Ethansäure" });
+    expect(res.status).toBe(200);
+    expect(res.body.molecule).toEqual({ smiles: "CC(=O)O", source: "opsin", readAs: "ethanoic acid" });
+  });
+
+  it("finds a common name on PubChem and passes on its IUPAC name", async () => {
+    const res = await request(app).post("/api/molecules").send({ name: "aspirin" });
+    expect(res.body.molecule).toEqual({ smiles: "CC(=O)OC1=CC=CC=C1C(=O)O", source: "pubchem", readAs: "2-acetyloxybenzoic acid" });
+  });
+
+  it("says plainly when a name can't be read, rather than drawing a guess", async () => {
+    const res = await request(app).post("/api/molecules").set("x-tilearn-language", "en").send({ name: "propan-7-ol" });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toContain("propan-7-ol");
+  });
+
+  it("tells the student to try again later when neither service answers, and saves nothing", async () => {
+    names.down = true;
+    const res = await request(app).post("/api/molecules").send({ name: "propan-2-ol" });
+    expect(res.status).toBe(503);
+    names.down = false;
+    expect((await request(app).post("/api/molecules").send({ name: "propan-2-ol" })).status).toBe(200);
+  });
+
+  it("turns away an empty or overlong name without asking anyone", async () => {
+    expect((await request(app).post("/api/molecules").send({ name: "  " })).status).toBe(400);
+    expect((await request(app).post("/api/molecules").send({ name: "x".repeat(301) })).status).toBe(400);
+    expect(names.asked).toHaveLength(0);
+  });
 });
 
 afterEach(async () => {
