@@ -149,14 +149,14 @@ router.get("/:slug", async (req: Request, res: Response) => {
 });
 
 // The guide pages (Anh-Tuan, 2026-12-17, "Generic discovery, part 2"):
-// /milpitas-private-room-private-bathroom, /near-great-mall-milpitas-bart and
-// /engineers-nurses-silicon-valley, each answering one guest who searched
-// without knowing TT House's name, then pointing to the rooms that fit. Why
-// and what each says: the frontend's util/tibookGuidePages.
+// /rooms/milpitas-private-room-private-bathroom, /rooms/near-great-mall-
+// milpitas-bart and /rooms/engineers-nurses-silicon-valley, each answering one
+// guest who searched without knowing TT House's name, then pointing to the
+// rooms that fit. Why and what each says: the frontend's util/tibookGuidePages.
 //
-// At the site's root, not under /rooms, because the address is part of what
-// the guest searched for. Each path is its own CloudFront behavior to this
-// server, set up like /rooms (TIBOOK.md).
+// Under /rooms/ because CloudFront's /rooms* behavior already brings them
+// here; the house's plan allows no more behaviors (util/tibookSite). Mounted
+// before the room pages in server.ts, whose /:slug would claim them.
 export const guidePagesRouter = express.Router();
 
 const guidePage = async (req: Request, res: Response, key: GuideKey): Promise<void> => {

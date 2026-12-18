@@ -115,8 +115,10 @@ const startServer = async () => {
     // and these must answer a browser-based agent on any site. They hold
     // nothing private; see route/publicApiRoute and route/roomPagesRoute.
     app.use("/api/public/v1", publicApiRoute);
-    app.use("/rooms", roomPagesRoute);
+    // The guide pages first: they live under /rooms/ (util/tibookSite), and
+    // the room pages' /rooms/:slug would otherwise answer "no such room".
     app.use(guidePagesRouter);
+    app.use("/rooms", roomPagesRoute);
     app.use(cors(corsOptions));
     // Use Apollo Server Middleware
     app.use(

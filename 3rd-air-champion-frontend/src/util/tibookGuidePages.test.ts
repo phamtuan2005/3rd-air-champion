@@ -47,7 +47,7 @@ describe("the private-bathroom page", () => {
     expect(html).toContain("<title>Private room with a private bathroom in Milpitas · TT House · TiBook</title>");
     expect(html).toContain("<h1>A private room with its own bathroom in Milpitas</h1>");
     expect(html).toMatch(/<meta name="description" content="Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley · King, Queen and Cute · \$65–\$85\/night · Book direct with Anh-Tuan on TiBook"/);
-    expect(html).toContain('<link rel="canonical" href="https://tibook.test/milpitas-private-room-private-bathroom" />');
+    expect(html).toContain('<link rel="canonical" href="https://tibook.test/rooms/milpitas-private-room-private-bathroom" />');
   });
 
   it("lists only the rooms with their own bathroom, each linked to its page", () => {
@@ -79,7 +79,7 @@ describe("the private-bathroom page", () => {
   });
 
   it("is in English and Chinese, each naming the other, and no other language", () => {
-    expect(html).toContain('hreflang="zh-Hans" href="https://tibook.test/milpitas-private-room-private-bathroom?lang=zh"');
+    expect(html).toContain('hreflang="zh-Hans" href="https://tibook.test/rooms/milpitas-private-room-private-bathroom?lang=zh"');
     expect(html).not.toContain("?lang=de");
     expect(guideLangOf("privateBathroom", "de")).toBe("en");
     expect(guideLangOf("privateBathroom", "zh")).toBe("zh");
@@ -120,7 +120,7 @@ describe("the private-bathroom page in Chinese", () => {
     expect(html).toContain('<html lang="zh-Hans">');
     for (const w of ["Milpitas", "私人房间", "独立卫生间", "住宿"]) expect(words(html)).toContain(w);
     expect(words(html)).toContain("King、Queen 和 Cute");
-    expect(html).toContain('<link rel="canonical" href="https://tibook.test/milpitas-private-room-private-bathroom?lang=zh" />');
+    expect(html).toContain('<link rel="canonical" href="https://tibook.test/rooms/milpitas-private-room-private-bathroom?lang=zh" />');
   });
 });
 
@@ -206,16 +206,16 @@ describe("the engineers and nurses page", () => {
 describe("the links to the guides", () => {
   it("are on every room page, in the reader's language, to the Chinese page where there is one", () => {
     const en = renderRoomPage({ origin: O, room: KING, house: HOUSE, rooms: ROOMS, text: english });
-    expect(en).toContain('<a hreflang="en" href="https://tibook.test/milpitas-private-room-private-bathroom">Private room with a private bathroom in Milpitas</a>');
-    expect(en).toContain('href="https://tibook.test/engineers-nurses-silicon-valley"');
+    expect(en).toContain('<a hreflang="en" href="https://tibook.test/rooms/milpitas-private-room-private-bathroom">Private room with a private bathroom in Milpitas</a>');
+    expect(en).toContain('href="https://tibook.test/rooms/engineers-nurses-silicon-valley"');
     const zh = renderRoomPage({ origin: O, room: KING, house: HOUSE, rooms: ROOMS, text: { ...english, lang: "zh", t: (s, v) => fill(ZH[s] ?? s, v) } });
-    expect(zh).toContain('href="https://tibook.test/milpitas-private-room-private-bathroom?lang=zh"');
-    expect(zh).toContain('<a hreflang="en" href="https://tibook.test/near-great-mall-milpitas-bart">靠近 Great Mall 和 Milpitas BART 站</a>');
+    expect(zh).toContain('href="https://tibook.test/rooms/milpitas-private-room-private-bathroom?lang=zh"');
+    expect(zh).toContain('<a hreflang="en" href="https://tibook.test/rooms/near-great-mall-milpitas-bart">靠近 Great Mall 和 Milpitas BART 站</a>');
   });
 
   it("leave a guide's own page out of its list of the others", () => {
     const html = renderGreatMallGuide({ origin: O, house: HOUSE, rooms: ROOMS, text: english });
-    expect(html).toContain('href="https://tibook.test/milpitas-private-room-private-bathroom"');
-    expect(html).not.toMatch(/<a [^>]*href="https:\/\/tibook\.test\/near-great-mall-milpitas-bart"/);
+    expect(html).toContain('href="https://tibook.test/rooms/milpitas-private-room-private-bathroom"');
+    expect(html).not.toMatch(/<a [^>]*href="https:\/\/tibook\.test\/rooms\/near-great-mall-milpitas-bart"/);
   });
 });

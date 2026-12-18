@@ -76,16 +76,21 @@ export const roomPageUrl = (origin: string, roomName: string) => `${roomsUrl(ori
 // Each guide page answers one such guest and then links to the rooms that fit.
 //
 // Served by the backend (route/guidePagesRoute) like /rooms, for the same
-// reason: they quote the live price range and cancellation terms. Each path
-// is a CloudFront behavior to the backend, like /rooms (TIBOOK.md).
+// reason: they quote the live price range and cancellation terms.
+//
+// Under /rooms/, not at the site's root. They were at the root first, each to
+// be its own CloudFront behavior, and the house's CloudFront plan stopped at
+// five behaviors (2026-12-18), the five already in use. Under /rooms/ the
+// existing /rooms* behavior carries them; the words a guest searched for are
+// still the address, one folder down.
 //
 // `langs` is what each is written in. The private-bathroom page has Chinese
 // because the Chinese search was tested and lost; the others are English
 // until TiMag's visitor numbers show a demand for more.
 export const GUIDE_PAGES = [
-  { key: "privateBathroom", path: "/milpitas-private-room-private-bathroom", langs: ["en", "zh"] },
-  { key: "greatMall", path: "/near-great-mall-milpitas-bart", langs: ["en"] },
-  { key: "workStays", path: "/engineers-nurses-silicon-valley", langs: ["en"] },
+  { key: "privateBathroom", path: "/rooms/milpitas-private-room-private-bathroom", langs: ["en", "zh"] },
+  { key: "greatMall", path: "/rooms/near-great-mall-milpitas-bart", langs: ["en"] },
+  { key: "workStays", path: "/rooms/engineers-nurses-silicon-valley", langs: ["en"] },
 ] as const;
 
 export type GuideKey = (typeof GUIDE_PAGES)[number]["key"];
