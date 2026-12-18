@@ -16,7 +16,7 @@ import {
   CancellationDeadlines,
   formatCancellationPolicy,
 } from "./cancellationPolicy";
-import { cleanOrigin, connectorUrl, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
+import { GUIDE_PAGES, GuideKey, cleanOrigin, connectorUrl, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
 import { roomType } from "./types/roomType";
 
 // TiBook's public room pages: /rooms and /rooms/<room>, one plain HTML page per
@@ -111,24 +111,25 @@ export interface PageText {
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 // Inside <script type="application/ld+json">, only a "<" can end the script early.
-const jsonLd = (data: unknown) =>
+export const jsonLd = (data: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 
 // The non-breaking space roomFactsData ties a dash with is for TiBook's narrow
 // cards; on a page it only makes a long line harder to wrap.
-const plain = (s: string) => s.replace(/\u00a0/g, " ");
+export const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
-const HOUSE_NAME = "TT House";
+export const HOUSE_NAME = "TT House";
+export const HOUSE_CITY = "Milpitas";
 const MOTTO_EN = "“Your comfort. Our mission.” — TT House's promise to you";
 
-const photosOf = (room: PageRoom) =>
+export const photosOf = (room: PageRoom) =>
   getRoomPhotos({ id: "", name: room.name, price: room.price, roomCode: "", active: true, photos: room.photos, airbnbUrl: room.airbnbUrl } as roomType);
 
-const kindLine = (facts: roomFacts | undefined, t: Translate) => {
+export const kindLine = (facts: roomFacts | undefined, t: Translate) => {
   if (!facts || roomTypeOf(facts) !== "Private room") return "";
   const bath = bathroomTypeOf(facts);
   return bath === "private"
@@ -138,7 +139,7 @@ const kindLine = (facts: roomFacts | undefined, t: Translate) => {
       : "";
 };
 
-const withLang = (url: string, lang: PageLang, extra: Record<string, string> = {}) => {
+export const withLang = (url: string, lang: PageLang, extra: Record<string, string> = {}) => {
   const q = new URLSearchParams({ ...(lang === "en" ? {} : { lang }), ...extra }).toString();
   return q ? `${url}?${q}` : url;
 };
@@ -165,21 +166,25 @@ export const readPageStay = (
   return { ok: true, checkIn: inKey, checkOut: outKey, nights };
 };
 
-const deadlinesFor = (house: PageHouse, checkIn: string, today: string): CancellationDeadlines | null =>
+export const deadlinesFor = (house: PageHouse, checkIn: string, today: string): CancellationDeadlines | null =>
   house.fullRefundDays != null && house.halfRefundDays != null
     ? cancellationDeadlines(checkIn, today, house.fullRefundDays, house.halfRefundDays)
     : null;
 
 // ── schema.org ───────────────────────────────────────────────────────────────
 
-const houseNode = (origin: string, house: PageHouse) => ({
+export const houseNode = (origin: string, house: PageHouse) => ({
   "@type": "LodgingBusiness",
   "@id": `${origin}/book#house`,
   name: HOUSE_NAME,
   url: `${origin}/book`,
   description:
     'A five-room short-stay house in Silicon Valley, California, where the host lives. Its promise to guests: "Your comfort. Our mission." Requests are confirmed by the host by text; the street address is sent once a stay is confirmed.',
-  address: { "@type": "PostalAddress", addressRegion: "CA", addressCountry: "US" },
+  // The city, never the street: Airbnb already shows "Room in Milpitas" to
+  // anyone, and a guest searching "private room Milpitas" (Anh-Tuan,
+  // 2026-12-17) is searching by it. The street address still comes only once
+  // the host confirms a stay.
+  address: { "@type": "PostalAddress", addressLocality: HOUSE_CITY, addressRegion: "CA", addressCountry: "US" },
   areaServed: "Silicon Valley",
   ...(house.rating && house.rating.reviews > 0
     ? {
@@ -193,7 +198,7 @@ const houseNode = (origin: string, house: PageHouse) => ({
     : {}),
 });
 
-const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?: StayCheck) => {
+export const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?: StayCheck) => {
   const range = priceRangeOf(room.price);
   if (!range) return null;
   const dated = stay?.ok ? stay : null;
@@ -304,7 +309,7 @@ code{font-size:13px;word-break:break-all}
 ul{padding-left:20px}
 `;
 
-interface Shell {
+export interface Shell {
   origin: string;
   text: PageText;
   title: string;
@@ -315,12 +320,21 @@ interface Shell {
   dated: boolean;
   data: unknown;
   body: string;
+  /**
+   * The languages this page is written in, for hreflang and the footer's
+   * switch. Every room page is in all six; a guide page (tibookGuidePages)
+   * only in the ones it was written for, because a switch to a language the
+   * page does not have would be English under another address.
+   */
+  langs?: PageLang[];
 }
 
-const shell = ({ origin, text, title, description, canonicalPath, dated, data, body }: Shell) => {
+export const shell = ({ origin, text, title, description, canonicalPath, dated, data, body, langs = PAGE_LANGS }: Shell) => {
   const { lang, t } = text;
   const canonical = withLang(`${origin}${canonicalPath}`, lang);
-  const alternates = PAGE_LANGS.map(
+  // A page in one language has no other to point to, and hreflang naming only
+  // itself is noise to a search engine.
+  const alternates = (langs.length > 1 ? langs : []).map(
     (l) => `<link rel="alternate" hreflang="${PAGE_LANG_TAGS[l]}" href="${esc(withLang(`${origin}${canonicalPath}`, l))}" />`,
   );
   return [
@@ -334,7 +348,7 @@ const shell = ({ origin, text, title, description, canonicalPath, dated, data, b
     dated ? '<meta name="robots" content="noindex, follow" />' : "",
     `<link rel="canonical" href="${esc(canonical)}" />`,
     ...alternates,
-    `<link rel="alternate" hreflang="x-default" href="${esc(`${origin}${canonicalPath}`)}" />`,
+    langs.length > 1 ? `<link rel="alternate" hreflang="x-default" href="${esc(`${origin}${canonicalPath}`)}" />` : "",
     '<link rel="alternate" type="text/markdown" title="TT House for AI assistants" href="/llms.txt" />',
     `<link rel="service-desc" type="application/openapi+json" href="${esc(openApiUrl(origin))}" />`,
     '<meta property="og:type" content="website" />',
@@ -353,7 +367,7 @@ const shell = ({ origin, text, title, description, canonicalPath, dated, data, b
     "</main>",
     "<footer>",
     `<p>${esc(t(MOTTO_EN))}</p>`,
-    `<p class="langs">🌐 ${PAGE_LANGS.map((l) =>
+    langs.length < 2 ? "" : `<p class="langs">🌐 ${langs.map((l) =>
       l === lang
         ? `<strong lang="${PAGE_LANG_TAGS[l]}">${esc(LANG_NAMES[l])}</strong>`
         : `<a lang="${PAGE_LANG_TAGS[l]}" hreflang="${PAGE_LANG_TAGS[l]}" href="${esc(withLang(`${origin}${canonicalPath}`, l))}">${esc(LANG_NAMES[l])}</a>`,
@@ -495,6 +509,7 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
           })
           .join("")}</ul>`
       : "",
+    guidesSection(origin, text),
     agentsSection(origin, text),
   ]
     .filter(Boolean)
@@ -512,8 +527,30 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
   });
 };
 
+// The guide pages' names, as links from every room page and the rooms page:
+// a page nothing links to is one a search engine is slow to find and slow to
+// trust. In the reader's language, even where the page they lead to is only in
+// English, because the link is where they decide whether it is for them.
+export const GUIDE_LABELS: Record<GuideKey, string> = {
+  privateBathroom: "Private room with a private bathroom in Milpitas",
+  greatMall: "Near the Great Mall and Milpitas BART",
+  workStays: "For engineers and nurses working in Silicon Valley",
+};
+
+/** Links to the guide pages, each in the reader's language where it has one. */
+export const guidesSection = (origin: string, text: PageText, except?: GuideKey) =>
+  [
+    `<h2>${esc(text.t("Which room fits your stay"))}</h2>`,
+    "<ul>",
+    ...GUIDE_PAGES.filter((g) => g.key !== except).map((g) => {
+      const lang: PageLang = (g.langs as readonly string[]).includes(text.lang) ? text.lang : "en";
+      return `<li><a hreflang="${PAGE_LANG_TAGS[lang]}" href="${esc(withLang(`${origin}${g.path}`, lang))}">${esc(text.t(GUIDE_LABELS[g.key]))}</a></li>`;
+    }),
+    "</ul>",
+  ].join("\n");
+
 /** Where an assistant reading the page goes next. In English: it is for software. */
-const agentsSection = (origin: string, text: PageText) =>
+export const agentsSection = (origin: string, text: PageText) =>
   [
     `<h2>${esc(text.t("For AI assistants"))}</h2>`,
     '<ul lang="en">',
@@ -572,6 +609,7 @@ export const renderRoomsIndex = ({ origin: originIn, house, rooms, stays, proble
         .join("\n");
     }),
     `<p><a class="btn" href="${esc(`${origin}/book`)}">${esc(t("Ask to book on TiBook"))}</a></p>`,
+    guidesSection(origin, text),
     agentsSection(origin, text),
   ]
     .filter(Boolean)

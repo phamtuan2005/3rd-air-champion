@@ -1,6 +1,6 @@
 import { getRoomFacts, houseBathrooms, houseKitchen, houseParking } from "./roomFactsData";
-import { cleanOrigin, connectorUrl, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
-import { PAGE_LANGS, PAGE_LANG_TAGS, PageLang } from "./tibookRoomPage";
+import { GUIDE_PAGES, cleanOrigin, connectorUrl, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
+import { GUIDE_LABELS, PAGE_LANGS, PAGE_LANG_TAGS, PageLang } from "./tibookRoomPage";
 
 // What an AI assistant (Meta's Muse, ChatGPT, Claude) can read about TiBook
 // WITHOUT running TiBook: /llms.txt, /robots.txt, /sitemap.xml, and a /book
@@ -86,6 +86,10 @@ export const llmsTxt = (origin: string) => {
     "",
     `Every room has its own page at ${roomsUrl(o)}/<room>, with photos, beds, the bathroom, amenities, the nightly price range and the cancellation terms. ${roomsUrl(o)}?check_in=yyyy-MM-dd&check_out=yyyy-MM-dd shows which rooms are free on those dates.`,
     "",
+    "## Which room fits",
+    "",
+    ...GUIDE_PAGES.map((g) => `- [${GUIDE_LABELS[g.key]}](${o}${g.path})`),
+    "",
     "## Booking for a guest (AI assistants)",
     "",
     `- MCP connector: ${connectorUrl(o)} (Streamable HTTP, POST, no sign-in). Add it to your assistant as a custom connector.`,
@@ -133,6 +137,7 @@ export const llmsTxt = (origin: string) => {
     "",
     `- [TiBook](${o}/book): rooms, photos, live availability, price ranges, booking requests`,
     `- [The rooms](${roomsUrl(o)}): one page per room, and which are free on given dates`,
+    ...GUIDE_PAGES.map((g) => `- [${GUIDE_LABELS[g.key]}](${o}${g.path})`),
     `- [TiBook connector](${connectorUrl(o)}): MCP endpoint for AI assistants`,
     `- [Public API](${openApiUrl(o)}): OpenAPI description of the JSON API`,
     "",
@@ -150,6 +155,7 @@ export const robotsTxt = (origin: string) =>
     "User-agent: *",
     "Allow: /book",
     "Allow: /rooms",
+    ...GUIDE_PAGES.map((g) => `Allow: ${g.path}`),
     "Allow: /llms.txt",
     "Allow: /api/public/",
     "Disallow: /work",
@@ -175,6 +181,20 @@ export const sitemapXml = (origin: string) => {
         [
           `  <url><loc>${inLang(url, lang).replace(/&/g, "&amp;")}</loc><changefreq>daily</changefreq>`,
           ...PAGE_LANGS.map((l) => `    <xhtml:link rel="alternate" hreflang="${PAGE_LANG_TAGS[l]}" href="${inLang(url, l)}"/>`),
+          "  </url>",
+        ].join("\n"),
+      ),
+    ),
+    // The guide pages, each in the languages it is written in (tibookSite's
+    // GUIDE_PAGES): the private-bathroom one in English and Chinese, with each
+    // naming the other; the others in English alone.
+    ...GUIDE_PAGES.flatMap((g) =>
+      g.langs.map((lang) =>
+        [
+          `  <url><loc>${inLang(`${o}${g.path}`, lang).replace(/&/g, "&amp;")}</loc><changefreq>weekly</changefreq>`,
+          ...(g.langs.length > 1
+            ? g.langs.map((l) => `    <xhtml:link rel="alternate" hreflang="${PAGE_LANG_TAGS[l]}" href="${inLang(`${o}${g.path}`, l)}"/>`)
+            : []),
           "  </url>",
         ].join("\n"),
       ),
@@ -257,6 +277,7 @@ const bookNoscript = (origin: string) => {
     `<p>TiBook needs JavaScript to show live availability and take a booking request.</p>`,
     `<p>AI assistants: book through the TiBook connector at ${esc(connectorUrl(o))} (MCP) or the public API at ${esc(publicApiUrl(o))} (<a href="${esc(openApiUrl(o))}">OpenAPI</a>), or read <a href="/llms.txt">/llms.txt</a>.</p>`,
     `<p><a href="${esc(roomsUrl(o))}">Every room, with photos, prices and cancellation terms</a></p>`,
+    `<ul>${GUIDE_PAGES.map((g) => `<li><a href="${esc(`${o}${g.path}`)}">${esc(GUIDE_LABELS[g.key])}</a></li>`).join("")}</ul>`,
     "<ul>",
     ...rooms.map(
       ({ name, facts }) =>

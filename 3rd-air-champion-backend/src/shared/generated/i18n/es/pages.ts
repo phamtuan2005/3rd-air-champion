@@ -35,4 +35,9 @@ export const pages: Record<string, string> = {
   "The street address is sent once {host} confirms your stay.": "Te enviamos la dirección cuando {host} confirme tu estadía.",
   "Pick a check-in from today on, for up to {n} nights.": "Elige una llegada desde hoy, para un máximo de {n} noches.",
   "For AI assistants": "Para asistentes de IA",
+  // The guide pages (util/tibookGuidePages) and the links to them.
+  "Which room fits your stay": "La habitación que va con tu estadía",
+  "Private room with a private bathroom in Milpitas": "Habitación privada con baño privado en Milpitas",
+  "Near the Great Mall and Milpitas BART": "Cerca del Great Mall y de la estación BART de Milpitas",
+  "For engineers and nurses working in Silicon Valley": "Para ingenieros y personal de enfermería que trabajan en Silicon Valley",
 };

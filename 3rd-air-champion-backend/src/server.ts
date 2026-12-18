@@ -39,7 +39,7 @@ import ttGuestRoute from "./route/ttGuestRoute";
 import ttHostRoute from "./route/ttHostRoute";
 import assistantRoute from "./route/assistantRoute";
 import publicApiRoute from "./route/publicApiRoute";
-import roomPagesRoute from "./route/roomPagesRoute";
+import roomPagesRoute, { guidePagesRouter } from "./route/roomPagesRoute";
 import stayChangeRoute from "./route/stayChangeRoute";
 import stayChangeHostRoute from "./route/stayChangeHostRoute";
 import { phoneRouter as reminderPhoneRoute, hostRouter as reminderPhoneHostRoute } from "./route/reminderPhoneRoute";
@@ -116,6 +116,7 @@ const startServer = async () => {
     // nothing private; see route/publicApiRoute and route/roomPagesRoute.
     app.use("/api/public/v1", publicApiRoute);
     app.use("/rooms", roomPagesRoute);
+    app.use(guidePagesRouter);
     app.use(cors(corsOptions));
     // Use Apollo Server Middleware
     app.use(

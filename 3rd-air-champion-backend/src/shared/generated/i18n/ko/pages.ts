@@ -35,4 +35,9 @@ export const pages: Record<string, string> = {
   "The street address is sent once {host} confirms your stay.": "{host} 님이 숙박을 확정하면 주소를 보내 드려요.",
   "Pick a check-in from today on, for up to {n} nights.": "오늘 이후 체크인 날짜를 골라 주세요. 최대 {n}박까지 가능해요.",
   "For AI assistants": "AI 어시스턴트용",
+  // The guide pages (util/tibookGuidePages) and the links to them.
+  "Which room fits your stay": "내 숙박에 맞는 객실",
+  "Private room with a private bathroom in Milpitas": "밀피타스의 전용 욕실이 있는 개인실",
+  "Near the Great Mall and Milpitas BART": "Great Mall 및 Milpitas BART역 근처",
+  "For engineers and nurses working in Silicon Valley": "실리콘밸리에서 일하는 엔지니어와 간호사를 위한 숙소",
 };

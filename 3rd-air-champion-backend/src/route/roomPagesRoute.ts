@@ -3,7 +3,9 @@ import { HouseRoom, activeRooms, firstName, runAction } from "./assistantRoute";
 import { MAX_NIGHTS } from "../util/assistantStay";
 import { houseToday, loadHouseNights } from "../util/houseNights";
 import { tibookPublicOrigin } from "../util/tibookPublicOrigin";
-import { roomSlug } from "../shared/generated/util/tibookSite";
+import { GUIDE_PAGES, GuideKey, roomSlug } from "../shared/generated/util/tibookSite";
+import { guideLangOf, renderGuide } from "../shared/generated/util/tibookGuidePages";
+import { scrub } from "../shared/generated/util/guestScrub";
 import {
   PageHouse,
   PageLang,
@@ -145,5 +147,52 @@ router.get("/", async (req: Request, res: Response) => {
 router.get("/:slug", async (req: Request, res: Response) => {
   await page(req, res, String(req.params.slug));
 });
+
+// The guide pages (Anh-Tuan, 2026-12-17, "Generic discovery, part 2"):
+// /milpitas-private-room-private-bathroom, /near-great-mall-milpitas-bart and
+// /engineers-nurses-silicon-valley, each answering one guest who searched
+// without knowing TT House's name, then pointing to the rooms that fit. Why
+// and what each says: the frontend's util/tibookGuidePages.
+//
+// At the site's root, not under /rooms, because the address is part of what
+// the guest searched for. Each path is its own CloudFront behavior to this
+// server, set up like /rooms (TIBOOK.md).
+export const guidePagesRouter = express.Router();
+
+const guidePage = async (req: Request, res: Response, key: GuideKey): Promise<void> => {
+  // Only the languages the page is written in; ?lang=de on an English-only
+  // page gets the English page, whose canonical link names the English address.
+  const lang = guideLangOf(key, langOf(req));
+  const result = await runAction(req.ip ?? "", async (host) => {
+    const rooms = await activeRooms(String(host._id));
+    const html = renderGuide(key, {
+      origin: tibookPublicOrigin(),
+      house: pageHouse(host),
+      rooms: rooms.map(pageRoom),
+      text: { lang, t: translator(lang), today: houseToday(), maxNights: MAX_NIGHTS },
+      // Through TT's scrub, exactly as the connector's house_info hands them
+      // out, so a gate code or phone number typed into the rules stays hidden.
+      houseRules: scrub(String(host.houseRules ?? "").trim()) || null,
+    });
+    return { ok: true as const, value: html };
+  });
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  if (!result.ok) {
+    res.setHeader("Cache-Control", "no-store");
+    res
+      .status(result.status)
+      .send(`<!doctype html><meta charset="utf-8"><title>TiBook</title><p>${result.error.replace(/[<>&]/g, "")}</p>`);
+    return;
+  }
+  // Changes only when the host changes a price, the policy or the rules.
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.status(200).send(result.value as string);
+};
+
+for (const g of GUIDE_PAGES) {
+  guidePagesRouter.get(g.path, async (req: Request, res: Response) => {
+    await guidePage(req, res, g.key);
+  });
+}
 
 export default router;

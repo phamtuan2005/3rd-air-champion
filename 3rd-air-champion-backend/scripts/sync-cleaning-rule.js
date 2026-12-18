@@ -60,6 +60,9 @@ const ENTRIES = [
   // name the same address and the same pages, so they are one copy, not two.
   "util/tibookSite.ts",
   "util/tibookRoomPage.ts",
+  // The guide pages (route/roomPagesRoute, guidePagesRouter), written beside
+  // the room pages they link to.
+  "util/tibookGuidePages.ts",
   "i18n/de/index.ts",
   "i18n/zh/index.ts",
   "i18n/ko/index.ts",
