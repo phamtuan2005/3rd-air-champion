@@ -16,6 +16,8 @@ export const booking: Record<string, string> = {
   Close: "Schließen",
 
   // ── Success screen ──
+  "You're booked!": "Du bist gebucht!",
+  "Your confirmation comes by text within a few minutes. Can't wait to host you!": "Deine Bestätigung kommt in wenigen Minuten per SMS. Wir freuen uns auf dich!",
   "Request sent!": "Anfrage gesendet!",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "Wir melden uns gleich, um deinen Aufenthalt zu bestätigen. Wir freuen uns schon auf dich!",

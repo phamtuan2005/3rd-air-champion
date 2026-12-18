@@ -52,6 +52,7 @@ export const pages: Record<string, string> = {
   "{room}: {text}": "{room}: {text}",
   "In these rooms and the house": "En estas habitaciones y en la casa",
   "Book direct": "Reserva directo",
+  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away and {host} texts you the confirmation.": "TiBook es la página de reservas de la propia casa. Ves qué noches están libres y eliges las tuyas; si la habitación está libre, queda reservada para ti al momento y {host} te envía la confirmación por mensaje de texto.",
   "TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.": "TiBook es la página de reservas de la propia casa. Ves qué noches están libres, le envías tu solicitud a {host} y {host} te confirma por mensaje de texto. Hasta entonces no hay nada reservado.",
   "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "Estas habitaciones cuestan {range} la noche. Dile a {name} tus fechas y encontrarán un precio que les funcione a los dos.",
 };

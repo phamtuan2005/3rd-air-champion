@@ -16,6 +16,8 @@ export const booking: Record<string, string> = {
   Close: "关闭",
 
   // ── Success screen ──
+  "You're booked!": "预订成功！",
+  "Your confirmation comes by text within a few minutes. Can't wait to host you!": "确认短信几分钟内就会发到。期待您的到来！",
   "Request sent!": "申请已发送！",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "我们会尽快与您联系，确认您的住宿。期待您的到来！",

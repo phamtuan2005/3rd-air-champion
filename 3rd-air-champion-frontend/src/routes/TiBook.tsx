@@ -1364,11 +1364,13 @@ const TiBookInner = () => {
       console.info("[Ask TT test mode] booking request NOT sent:", request);
       return "dryRun";
     }
-    await createBookingRequest(request);
+    const saved = await createBookingRequest(request);
     setGuestPhone(request.guestPhone);
     setGuestName(request.guestName);
     rememberOrAsk(request.guestPhone, request.guestName, { afterSuccess: true });
-    return "sent";
+    // The server books a request for a free room as it arrives and answers
+    // with it confirmed; TT then says "Booked", not "wait for the host".
+    return saved?.status === "confirmed" ? "booked" : "sent";
   };
 
   // Which TT callout this guest is owed: the booking helper for somebody new,

@@ -167,6 +167,10 @@ const BookingRequestModal = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [submitted, setSubmitted] = useState(false);
+  // Every stay sent came back booked: the server books a request for a free
+  // room as it arrives (since 2026-12-17), so the screen says "You're booked!"
+  // rather than "We'll be in touch to confirm".
+  const [allBooked, setAllBooked] = useState(false);
   const [submitError, setSubmitError] = useState(false);
 
   const [availableRooms, setAvailableRooms] = useState<
@@ -583,6 +587,11 @@ const BookingRequestModal = ({
 
     try {
       const requests: Promise<unknown>[] = [];
+      const created: { status?: string }[] = [];
+      const sendOne = (req: Parameters<typeof createBookingRequest>[0]) =>
+        createBookingRequest(req).then((saved) => {
+          created.push(saved);
+        });
 
       if (cartDates.size > 0) {
         cartGroups.forEach((group) => {
@@ -597,7 +606,7 @@ const BookingRequestModal = ({
               "Dates from calendar: " + rangeLabelForHost(range),
               notes.trim(),
             ].filter(Boolean).join("\n");
-            requests.push(createBookingRequest({
+            requests.push(sendOne({
               host: hostId,
               guestName: data.guestName,
               guestPhone: data.guestPhone,
@@ -610,7 +619,7 @@ const BookingRequestModal = ({
           });
         });
       } else if (notes.trim()) {
-        requests.push(createBookingRequest({
+        requests.push(sendOne({
           host: hostId,
           guestName: data.guestName,
           guestPhone: data.guestPhone,
@@ -643,6 +652,7 @@ const BookingRequestModal = ({
       // number attached to a submission that then failed would be storing a
       // guest who, as far as the house is concerned, never got in touch.
       onGuestIdentified?.(data.guestPhone, data.guestName);
+      setAllBooked(created.length > 0 && created.every((c) => c?.status === "confirmed"));
       setSubmitted(true);
     } catch {
       setSubmitError(true);
@@ -732,7 +742,7 @@ const BookingRequestModal = ({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <p className={`text-center font-semibold ${theme.surfaceText} text-lg`}>{t("Request sent!")}</p>
+            <p className={`text-center font-semibold ${theme.surfaceText} text-lg`}>{allBooked ? t("You're booked!") : t("Request sent!")}</p>
             {/* A first TiBook request from a guest who stayed through AirBnB:
                 the moment to say we remember them. */}
             {!foundGuestName && (
@@ -740,7 +750,9 @@ const BookingRequestModal = ({
             )}
             <p className={`text-center text-sm ${theme.surfaceMuted} leading-relaxed`}>
               {cartDates.size > 0
-                ? t("We'll be in touch shortly to confirm your stay. Can't wait to host you!")
+                ? allBooked
+                  ? t("Your confirmation comes by text within a few minutes. Can't wait to host you!")
+                  : t("We'll be in touch shortly to confirm your stay. Can't wait to host you!")
                 : t("We'll let you know as soon as those dates open up!")}
               {hasWishList && cartDates.size > 0 && ` ${t("We'll also notify you if your wish list dates become available.")}`}
             </p>

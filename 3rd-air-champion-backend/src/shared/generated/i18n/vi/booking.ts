@@ -30,6 +30,8 @@ export const booking: Record<string, string> = {
   Close: "Đóng",
 
   // ── Success screen ──
+  "You're booked!": "Đã đặt phòng!",
+  "Your confirmation comes by text within a few minutes. Can't wait to host you!": "Tin nhắn xác nhận sẽ đến trong vài phút. Rất mong được đón bạn!",
   "Request sent!": "Đã gửi yêu cầu!",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "Chúng tôi sẽ sớm liên hệ để xác nhận kỳ lưu trú của bạn. Rất mong được đón bạn!",

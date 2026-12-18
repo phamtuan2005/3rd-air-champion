@@ -244,7 +244,8 @@ describe("the read-back and the request", () => {
     expect(t).toContain("King · Check in Tue Oct 20 · check out Thu Oct 22 · 2 nights");
     expect(t).toContain("2 guests · under Mai, phone ending 0123");
     expect(t).not.toContain("408 555");
-    expect(t).toMatch(/Nothing is booked until Anh-Tuan confirms/);
+    // Booked as it arrives since 2026-12-17, so the read-back says so.
+    expect(t).toContain("it's booked for you straight away — Anh-Tuan's confirmation comes by text");
   });
 
   // A stranger is never quoted one bare list price (askTT.ts): they get the

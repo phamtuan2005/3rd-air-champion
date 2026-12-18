@@ -136,6 +136,12 @@ export const tt: Record<string, string> = {
   "Your price: ${rate}/night, as agreed with {host}.": "Giá của bạn: ${rate}/đêm, như đã thỏa thuận với {host}.",
   // Says what will happen (the host confirms, then the booking stands) rather
   // than "nothing is booked".
+  // Requests book themselves on arrival since 2026-12-17; these say so.
+  "If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.": "Nếu phòng vẫn còn trống khi bạn gửi, phòng sẽ được đặt cho bạn ngay — {host} sẽ nhắn tin xác nhận.",
+  "Booked ✓ {room} — {stay} is yours.": "Đã đặt ✓ {room} — {stay} là của bạn.",
+  "{host}'s confirmation comes by text within a few minutes.": "{host} sẽ nhắn tin xác nhận trong vài phút.",
+  "You can book any number of nights here, even one.": "Ở đây bạn đặt bao nhiêu đêm cũng được, kể cả một đêm.",
+  "If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.": "Nếu phòng còn trống, phòng sẽ được đặt cho bạn ngay — {host} sẽ nhắn tin xác nhận.",
   "Nothing is booked until {host} confirms — you'll hear back by text.": "Đặt phòng sẽ hoàn tất khi {host} xác nhận — anh ấy sẽ nhắn tin trả lời bạn.",
   "Start over": "Làm lại từ đầu",
   "How many guests? {room} sleeps up to {max}.": "Bạn đi mấy người? {room} ở được tối đa {max} người.",

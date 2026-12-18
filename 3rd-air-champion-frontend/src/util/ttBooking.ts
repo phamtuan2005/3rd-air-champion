@@ -585,7 +585,8 @@ export const summaryLines = (d: TTBookingDraft, room: TTRoom, ctx: AskTTContext)
         ? t("Family — no charge, as agreed with {host}.", { host })
         : t("Your price: ${rate}/night, as agreed with {host}.", { rate, host }),
     ...(ctx.cancellationFullRefundDays != null ? [cancellationHeadline(ctx.cancellationFullRefundDays, t) + t(".")] : []),
-    t("Nothing is booked until {host} confirms — you'll hear back by text.", { host }),
+    // Booked as it arrives if the room is still free (since 2026-12-17).
+    t("If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.", { host }),
   ];
 };
 

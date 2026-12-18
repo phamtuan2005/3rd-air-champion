@@ -111,6 +111,12 @@ export const tt: Record<string, string> = {
   "The price is flexible within {range} a night; {host} will text you one that works for you both.": "Der Preis ist im Rahmen von {range} pro Nacht flexibel; {host} schickt dir per SMS einen, der für euch beide passt.",
   "Family — no charge, as agreed with {host}.": "Familie – kostenlos, wie mit {host} abgesprochen.",
   "Your price: ${rate}/night, as agreed with {host}.": "Dein Preis: ${rate}/Nacht, wie mit {host} abgesprochen.",
+  // Requests book themselves on arrival since 2026-12-17; these say so.
+  "If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.": "Ist das Zimmer beim Absenden noch frei, ist es sofort für dich gebucht – die Bestätigung von {host} kommt per SMS.",
+  "Booked ✓ {room} — {stay} is yours.": "Gebucht ✓ {room} – {stay} gehört dir.",
+  "{host}'s confirmation comes by text within a few minutes.": "Die Bestätigung von {host} kommt in wenigen Minuten per SMS.",
+  "You can book any number of nights here, even one.": "Du kannst hier beliebig viele Nächte buchen, auch nur eine.",
+  "If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.": "Ist das Zimmer frei, ist es sofort für dich gebucht – die Bestätigung von {host} kommt per SMS.",
   "Nothing is booked until {host} confirms — you'll hear back by text.": "Gebucht ist erst, wenn {host} bestätigt – du bekommst die Antwort per SMS.",
   "Start over": "Neu anfangen",
   "How many guests? {room} sleeps up to {max}.": "Wie viele Gäste seid ihr? {room} hat Platz für höchstens {max}.",
