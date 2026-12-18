@@ -67,17 +67,31 @@ export interface AreaPlace {
 
 // What the Great Mall page is about: the places a guest searching
 // "near Great Mall Milpitas BART" plans around.
+// Times are the host's own (Dec 18), never a map's: the spec allows no others.
 export const NEAR_THE_HOUSE: AreaPlace[] = [
-  { name: "Great Mall", driveMinutes: null },
-  { name: "Milpitas BART and VTA light rail station", driveMinutes: null },
-  { name: "Levi's Stadium", driveMinutes: null },
-  { name: "San José airport (SJC)", driveMinutes: null },
+  { name: "Great Mall", driveMinutes: 5 },
+  { name: "Milpitas BART and VTA light rail station", driveMinutes: 7 },
+  { name: "Levi's Stadium", driveMinutes: 15 },
+  { name: "San José airport (SJC)", driveMinutes: 20 },
 ];
 
 // Where the engineers and nurses who stay work. Kaiser Santa Clara is the
-// one the tested search named; tech campuses go here by name as the host
-// confirms which ones guests drive to, each with its time.
-export const WORK_PLACES: AreaPlace[] = [{ name: "Kaiser Permanente Santa Clara Medical Center", driveMinutes: null }];
+// one the tested search named; its time is the host's own (Dec 18).
+export const WORK_PLACES: AreaPlace[] = [{ name: "Kaiser Permanente Santa Clara Medical Center", driveMinutes: 25 }];
+
+// The tech companies the host says guests drive to, and the drive the host
+// gives for them, typically 10 to 20 minutes (Dec 18). One range for the
+// group, as the host said it: each company has several sites and the host
+// named none, so a time per company would be a guess.
+export const TECH_COMPANIES: { names: string[]; typicalDriveMinutes: [number, number] | null } = {
+  names: ["Google", "Samsung", "Tesla", "Nvidia"],
+  typicalDriveMinutes: [10, 20],
+};
+
+const techDrive = () => {
+  const range = TECH_COMPANIES.typicalDriveMinutes;
+  return range ? `typically ${range[0]} to ${range[1]} minutes by car` : "";
+};
 
 // The laundry, in the host's words, for guests staying a week or more. Null
 // until the host says how it really works (whether there is a washer and a
@@ -401,6 +415,7 @@ export const renderWorkStaysGuide = (input: GuidePageInput) => {
     withDesk.length > 0 ? "a desk in the room" : "",
     "shared kitchen",
     "free street parking",
+    TECH_COMPANIES.typicalDriveMinutes ? `${listOf("en", TECH_COMPANIES.names)} ${techDrive()}` : "",
     span ? `${priceRangeText(span)}/night` : "",
     `book direct with ${host} on TiBook`,
   ]
@@ -423,10 +438,26 @@ export const renderWorkStaysGuide = (input: GuidePageInput) => {
     `<h2>${HOUSE_LAUNDRY ? "Kitchen and laundry" : "Kitchen"}</h2>`,
     `<ul><li>${esc(houseKitchen)}</li>${HOUSE_LAUNDRY ? `<li>${esc(HOUSE_LAUNDRY)}</li>` : ""}</ul>`,
     "<h2>Getting to work</h2>",
-    placesList(WORK_PLACES),
-    anyTimed(WORK_PLACES)
-      ? `<p>${esc(`Drive times from the house, as ${host} has measured them. Traffic at rush hour can add to them.`)}</p>`
-      : `<p>${esc(`Tell ${host} where you work and you'll hear how long the drive is.`)}</p>`,
+    placesList(WORK_PLACES).replace(
+      "</ul>",
+      TECH_COMPANIES.names.length > 0
+        ? `<li>${esc(
+            [listOf("en", TECH_COMPANIES.names), techDrive()].filter(Boolean).join(": "),
+          )}</li></ul>`
+        : "</ul>",
+    ),
+    `<p>${esc(
+      [
+        anyTimed(WORK_PLACES) || TECH_COMPANIES.typicalDriveMinutes
+          ? `Drive times are the ones ${host} gives guests. Traffic at rush hour can add to them.`
+          : "",
+        WORK_PLACES.some((p) => !p.driveMinutes) || !TECH_COMPANIES.typicalDriveMinutes
+          ? `Tell ${host} where you work and you'll hear how long the drive is.`
+          : `Working somewhere else? Tell ${host} where, and you'll hear how long the drive is.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    )}</p>`,
     `<p>${esc(houseParking)}.</p>`,
     "<h2>Longer stays</h2>",
     `<p>${esc(

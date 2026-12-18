@@ -3,6 +3,7 @@ import { ZH } from "../i18n/zh";
 import {
   HOUSE_LAUNDRY,
   NEAR_THE_HOUSE,
+  TECH_COMPANIES,
   WORK_PLACES,
   guideLangOf,
   renderGreatMallGuide,
@@ -139,7 +140,7 @@ describe("the Great Mall page", () => {
   });
 
   it("gives no drive time the host has not measured", () => {
-    // The spec: host-verified drive times only. Each starts empty.
+    // The spec: host-verified drive times only. A place the host gave no time for shows none.
     for (const p of NEAR_THE_HOUSE) {
       if (p.driveMinutes == null) expect(words(html)).not.toMatch(new RegExp(`${p.name.replace(/[()]/g, ".").replace("'", "&#39;")}: about`));
     }
@@ -162,6 +163,8 @@ describe("the Great Mall page", () => {
     for (const p of [...NEAR_THE_HOUSE, ...WORK_PLACES]) {
       expect(p.driveMinutes === null || (Number.isInteger(p.driveMinutes) && p.driveMinutes > 0)).toBe(true);
     }
+    const range = TECH_COMPANIES.typicalDriveMinutes;
+    if (range) expect(range.every((m) => Number.isInteger(m) && m > 0) && range[0] < range[1]).toBe(true);
   });
 });
 
@@ -180,6 +183,11 @@ describe("the engineers and nurses page", () => {
     expect(text).toContain("Every room has a dedicated workspace and Wifi.");
     expect(text).toContain("Shared kitchen, open to every guest in the house");
     expect(text).toContain("Kaiser Permanente Santa Clara Medical Center");
+    // The host's words (Dec 18): the big tech companies, typically 10 to 20 minutes.
+    expect(text).toContain("Google, Samsung, Tesla and Nvidia: typically 10 to 20 minutes by car");
+    expect(text).toContain("Kaiser Permanente Santa Clara Medical Center: about 25 minutes by car");
+    expect(text).toContain("Working somewhere else? Tell Anh-Tuan where");
+    expect(html).toMatch(/<meta name="description" content="[^"]*Google, Samsung, Tesla and Nvidia typically 10 to 20 minutes by car/);
     expect(text).toContain("Stay the week, or a month and more.");
   });
 
