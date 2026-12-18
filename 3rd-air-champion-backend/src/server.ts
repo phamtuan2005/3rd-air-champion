@@ -47,6 +47,7 @@ import lastMinuteDealRoute from "./route/lastMinuteDealRoute";
 import pushRoute from "./route/pushRoute";
 import { authenticateToken } from "./middleware/authenticateJWT";
 import cors from "cors";
+import { isTibookOrigin } from "./util/tibookPublicOrigin";
 
 dotenv.config();
 
@@ -60,6 +61,7 @@ const corsOptions = {
     if (
       !origin ||
       CLIENT_ORIGIN.includes(origin) ||
+      isTibookOrigin(origin) ||
       origin === `http://localhost:${PORT}`
     ) {
       callback(null, true);

@@ -22,7 +22,14 @@
 // the real page is a copy of one that does not exist. TIBOOK_PUBLIC_ORIGIN still
 // overrides it, for trying a domain before committing it (frontend build,
 // backend .env).
-export const TIBOOK_ORIGIN = "https://d1f5i4gx320d8t.cloudfront.net";
+//
+// booktthouse.com, Anh-Tuan's (bought 2026-12-18 at Porkbun, the registrar
+// only; the site stays on CloudFront). The bare domain is the address and
+// www. is a second name for it: one spelling for every canonical link and
+// sitemap entry, and the shorter one is what a guest types. Live only once
+// CloudFront answers for it (TIBOOK.md), because the backend's texts to
+// guests link here too.
+export const TIBOOK_ORIGIN = "https://booktthouse.com";
 
 // `.example` is a reserved name that never resolves; the build warns if the
 // address is ever set to one (vite.config.ts).
