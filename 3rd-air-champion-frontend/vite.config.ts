@@ -5,6 +5,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { bookHtml, cleanOrigin, isPlaceholderOrigin, llmsTxt, robotsTxt, sitemapXml } from "./src/util/tibookForAgents";
+import { INDEXNOW_KEY } from "./src/util/tibookSite";
 import { STRUCTURED_DATA_ID } from "./src/util/tibookStructuredData";
 
 // TiBook as AI assistants can read it without running it: /llms.txt,
@@ -39,6 +40,8 @@ const tibookForAgents = () => {
       writeFileSync(resolve(outDir, "llms.txt"), llmsTxt(origin));
       writeFileSync(resolve(outDir, "robots.txt"), robotsTxt(origin));
       writeFileSync(resolve(outDir, "sitemap.xml"), sitemapXml(origin));
+      // IndexNow reads the key back from here to trust a ping (tibookSite).
+      writeFileSync(resolve(outDir, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
     },
   };
 };

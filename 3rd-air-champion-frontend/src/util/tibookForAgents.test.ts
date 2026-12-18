@@ -13,6 +13,7 @@ import {
   sitemapXml,
 } from "./tibookForAgents";
 import { STRUCTURED_DATA_ID, tibookStructuredData } from "./tibookStructuredData";
+import { INDEXNOW_KEY } from "./tibookSite";
 
 // What an AI assistant reads about TiBook without running it. Written after
 // Muse said TiBook had "no special access for external AI agents through API,
@@ -89,6 +90,14 @@ describe("/robots.txt and /sitemap.xml", () => {
     expect(robots).toContain("Disallow: /work\n");
     expect(robots).toContain("Sitemap: https://tibook.test/sitemap.xml");
     expect(sitemapXml(O)).toContain("<loc>https://tibook.test/book</loc>");
+  });
+
+  // IndexNow trusts a ping only if it can read the key back from the site,
+  // so the key must be in IndexNow's format and robots.txt must not hide it.
+  it("has an IndexNow key the engines accept, and leaves its file readable", () => {
+    expect(INDEXNOW_KEY).toMatch(/^[A-Za-z0-9-]{8,128}$/);
+    const disallowed = robotsTxt(O).split("\n").filter((l) => l.startsWith("Disallow: ")).map((l) => l.slice(10));
+    expect(disallowed.some((path) => `/${INDEXNOW_KEY}.txt`.startsWith(path))).toBe(false);
   });
 
   it("lets the room pages and the public API be read", () => {

@@ -503,8 +503,9 @@ search engine or an assistant to find. So:
     rules as TiBook shows them to a stranger (TT's scrub). English.
 
   **Drive times and the laundry come only from the host.** `NEAR_THE_HOUSE`,
-  `WORK_PLACES` and `HOUSE_LAUNDRY` start empty, and a page says nothing about
-  what is empty: a place is named without a time, and laundry is left off.
+  `WORK_PLACES`, `TECH_COMPANIES` and `HOUSE_LAUNDRY` hold Anh-Tuan's own
+  answers (2026-12-18), and a page says nothing the host hasn't: a place with
+  no time is named without one, and laundry is left off while it is null.
   A guess there is a promise a guest plans a shift around.
 
   Every room page and the rooms page link to the guides ("Which room fits your
@@ -512,9 +513,23 @@ search engine or an assistant to find. So:
   `llms.txt` and the sitemap. The house's schema.org address now names the
   city, Milpitas (never the street), as the Airbnb listing already does.
 
-**CloudFront has to send `/rooms`, `/rooms/*` and the three guide paths to the
-backend**, as it sends `/api/*`, or those pages are S3's 404. Add those
-behaviors before deploying the frontend whose sitemap names them.
+**CloudFront has to send `/rooms` and `/rooms*` to the backend**, as it sends
+`/api/*`, or those pages are S3's 404. The guide pages live under `/rooms/`,
+so those two behaviors carry them too. Add them before deploying the frontend
+whose sitemap names them.
+
+**Telling search engines** (after a deploy that adds or changes pages):
+
+- IndexNow, for Bing and the engines that share it: `npm run indexnow` in this
+  folder pings every page in `dist/sitemap.xml`; `npm run indexnow -- <url> ...`
+  pings only those. It first checks that `/<INDEXNOW_KEY>.txt` (tibookSite,
+  written by the build) is live, so it stops if the deploy hasn't happened.
+  Changed pages only: IndexNow learns to ignore a site that pings everything
+  every time, which is why deploy doesn't run it.
+- Google doesn't take IndexNow. In Search Console, add a URL-prefix property
+  for TiBook's address, verify it with the HTML file method (the file goes in
+  `public/` and ships with a deploy), then submit `sitemap.xml` under Sitemaps.
+  On a domain of the house's own, step 8 below replaces this.
 
 **A domain of its own** (Anh-Tuan's to do; nothing here buys or points one):
 

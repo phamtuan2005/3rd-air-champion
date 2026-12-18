@@ -40,6 +40,17 @@ export const PLACEHOLDER_ORIGIN = "https://tibook-domain.example";
 
 export const isPlaceholderOrigin = (origin: string) => /\.example(?:[:/]|$)/.test(origin);
 
+// IndexNow: how TiBook tells Bing, Yandex and the other engines that share it
+// that a page is new or changed, instead of waiting for them to crawl. The
+// engine checks that the sender owns the site by reading this key back from
+// /<key>.txt on the same address, which the build writes (vite.config.ts).
+// Not a secret: it is published at that address by design, and all it allows
+// is asking an engine to look at this site's own pages. A new domain needs
+// no new key; the file goes wherever TIBOOK_ORIGIN points. Sent by
+// `npm run indexnow` after a deploy (indexnow.mjs). Google doesn't take
+// IndexNow; it reads the sitemap through Search Console (TIBOOK.md).
+export const INDEXNOW_KEY = "df1f0233378f2565c77db2b4ef18839c";
+
 /** "https://host" with no trailing slash, whatever was typed. */
 export const cleanOrigin = (origin: string | undefined) => (origin?.trim() || TIBOOK_ORIGIN).replace(/\/+$/, "");
 
