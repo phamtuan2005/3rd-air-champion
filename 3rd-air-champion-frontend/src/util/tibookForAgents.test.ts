@@ -50,7 +50,7 @@ describe("/llms.txt", () => {
   it("carries the rules that have cost the house before: the check-out morning and the 1am arrival", () => {
     expect(txt).toContain("The check-out day is the morning the guest leaves; it is not a night.");
     expect(txt).toContain("1am on Tuesday is booked from Monday night");
-    expect(txt).toContain("A request is not a booking");
+    expect(txt).toContain("is booked straight away");
   });
 
   it("names the motto as a promise to guests", () => {

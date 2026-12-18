@@ -186,6 +186,7 @@ describe("the public API", () => {
     const sent = await request(app).post("/api/public/v1/booking-requests/send").send({ confirmation_id: prep.body.confirmation_id });
     expect(sent.status).toBe(200);
     expect(sent.body.sent).toBe(true);
+    expect(sent.body.booked).toBe(true);
     const saved: any = await BookingRequest.findOne({ host: s.host._id }).lean();
     // "confirmed": the room is free, so the server books it as it arrives
     // (util/autoBookRequest, 2026-12-17). It used to wait "pending" for the host.

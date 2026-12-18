@@ -91,7 +91,7 @@ router.get("/", (_req, res) => {
     openapi: `${publicApiUrl(origin)}/openapi.json`,
     rooms_page: roomsUrl(origin),
     mcp_connector: connectorUrl(origin),
-    booking: "A sent request is not a booking: the host confirms each one by text to the guest's phone.",
+    booking: "A sent request for a room that is still free is booked straight away; the confirmation is texted to the guest's phone.",
   });
 });
 
@@ -197,7 +197,7 @@ export const openApi = (origin: string) => ({
       "3. Show the guest the read_back exactly as given and ask them to confirm.",
       "4. Only after the guest says yes, POST /booking-requests/send with the confirmation_id, within 30 minutes.",
       "",
-      "A sent request is not a booking. The host confirms each one by text to the guest's phone.",
+      "A sent request for a room that is still free is booked straight away (booked: true in the answer), and the host's phone texts the guest the confirmation within a few minutes. If it could not be booked, the host texts the guest instead.",
       "Prices are a nightly range; the host texts the exact price, which falls inside it. Never quote a figure this API did not give.",
       "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in GET /rooms (last_minute_deals) and in the price GET /availability and POST /booking-requests/prepare give for the nights it covers. Quote it as given.",
       "Cancellation deadlines are whole days in Pacific time (America/Los_Angeles): cancellation.full_refund_until_time is the exact moment.",
@@ -299,7 +299,7 @@ export const openApi = (origin: string) => ({
                   check_out: day,
                   guests: { type: "integer", minimum: 1, maximum: 10 },
                   guest_name: { type: "string", maxLength: 80 },
-                  guest_phone: { type: "string", maxLength: 25, description: "The host confirms by text to this number." },
+                  guest_phone: { type: "string", maxLength: 25, description: "The booking confirmation is texted to this number." },
                   notes: { type: "string", maxLength: 500 },
                 },
               },
@@ -336,9 +336,9 @@ export const openApi = (origin: string) => ({
           },
         },
         responses: {
-          200: json("Sent to the host, who confirms by text. Nothing is booked until then.", {
+          200: json("Sent. A room still free is booked straight away (booked: true); otherwise the host texts the guest.", {
             type: "object",
-            properties: { sent: { type: "boolean" }, message: { type: "string" } },
+            properties: { sent: { type: "boolean" }, booked: { type: "boolean" }, message: { type: "string" } },
           }),
           400: error,
           429: error,

@@ -15,6 +15,7 @@ import { MAX_NIGHTS, dayWords, findRoomByName, phoneLooksReal, readBack, readSta
 import { liveDeals } from "../util/lastMinuteDeal";
 import { applyPreference, readRoomWords } from "../util/assistantRoomWords";
 import { createBookingRequest } from "../util/createBookingRequest";
+import { autoBookEnabled } from "../util/autoBookRequest";
 import { scrub } from "../shared/generated/util/guestScrub";
 import { stayCancellation, stayPrice } from "../util/stayTerms";
 import { phoneKey } from "../util/usPhone";
@@ -341,7 +342,9 @@ const INSTRUCTIONS = [
   "3. Show the guest the read_back exactly as given and ask them to confirm.",
   "4. Only after the guest says yes, send_booking_request with the confirmation_id.",
   "",
-  "A sent request is not a booking. The host confirms each one by text to the guest's phone.",
+  // Requests are booked as they arrive since 2026-12-17 (util/autoBookRequest);
+  // this said "a sent request is not a booking" until then.
+  "A sent request for a room that is still free is booked straight away, and the host's phone texts the guest the confirmation within a few minutes. send_booking_request says which happened (booked); if it could not be booked, the host texts the guest instead.",
   "Arrivals after midnight belong to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
   "Prices are a nightly range; the host texts the exact price. Never quote a figure the tools did not give.",
   // The host's $55 deal on Chill tonight was on TiBook and nowhere here
@@ -582,6 +585,7 @@ export const prepareBookingRequestAction = async (
       guestPhone: args.guest_phone.trim(),
       hostFirstName: firstName(host.name),
       priceRange: priceText(room),
+      autoBook: autoBookEnabled(),
       // The same deal nights the price below charges at the deal, so the
       // guest hears what TiBook would show them.
       deals: dealsOf(room).filter((d) => stay.nights.includes(d.night)),
@@ -642,9 +646,16 @@ export const sendBookingRequestAction = async (args: { confirmation_id: string }
   sendsPerPhone.take(phone);
   sendsHouseWide.take(HOUSE);
   console.log(`[Assistant] request ${request._id} sent: ${p.room.name}, ${p.nights.length} night(s) from ${p.nights[0]}`);
+  // Said as it happened: createBookingRequest books a request for a free room
+  // on arrival (util/autoBookRequest) and marks it confirmed.
+  const booked = request?.status === "confirmed";
+  const nightsWords = p.nights.length === 1 ? `the night of ${p.nights[0]}` : `${p.nights.length} nights from ${p.nights[0]}`;
   return ok({
     sent: true,
-    message: `Sent. ${firstName(host.name)} will confirm by text to ${p.guestPhone}. Nothing is booked until then.`,
+    booked,
+    message: booked
+      ? `Booked: ${p.room.name}, ${nightsWords}, for ${p.guestName}. ${firstName(host.name)}'s confirmation, with the exact price, comes by text to ${p.guestPhone} within a few minutes.`
+      : `Sent. ${firstName(host.name)} will confirm by text to ${p.guestPhone}. Nothing is booked until then.`,
     stay: { room: p.room.name, check_in: p.nights[0], check_out: addNights(p.nights[p.nights.length - 1], 1) },
   });
 };
@@ -749,7 +760,7 @@ const buildServer = (ip: string) => {
         check_out: dayKey.describe("The morning the guest leaves, yyyy-MM-dd."),
         guests: z.number().int().min(1).max(10).describe("How many people are staying."),
         guest_name: z.string().min(1).max(80).describe("The guest's name, as they want the host to see it."),
-        guest_phone: z.string().min(7).max(25).describe("The guest's phone number. The host confirms by text to this number."),
+        guest_phone: z.string().min(7).max(25).describe("The guest's phone number. The booking confirmation is texted to this number."),
         notes: z.string().max(500).optional().describe("Anything the guest wants the host to know, in their words."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -762,7 +773,7 @@ const buildServer = (ip: string) => {
     {
       title: "Send the booking request",
       description:
-        "Sends a prepared request to the host. Call it ONLY after the guest has seen the read_back and said yes. The host confirms by text; nothing is booked until then.",
+        "Sends a prepared request to the host. Call it ONLY after the guest has seen the read_back and said yes. A room still free is booked straight away (booked: true) and the confirmation is texted to the guest; otherwise the host texts the guest.",
       inputSchema: {
         confirmation_id: z.string().max(64).describe("The confirmation_id prepare_booking_request returned."),
       },
@@ -810,7 +821,7 @@ router.get("/mcp", (req: Request, res: any) => {
     what: `An MCP server (Streamable HTTP) for AI assistants booking a stay at ${HOUSE_NAME}, a five-room house in Silicon Valley. No sign-in.`,
     how: "Add this address to your assistant as a custom MCP connector, then send JSON-RPC by POST.",
     tools: ["list_rooms", "check_availability", "house_info", "prepare_booking_request", "send_booking_request"],
-    booking: "A sent request is not a booking: the host confirms each one by text to the guest's phone.",
+    booking: "A sent request for a room that is still free is booked straight away; the confirmation is texted to the guest's phone.",
   });
 });
 

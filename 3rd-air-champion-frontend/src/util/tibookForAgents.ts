@@ -82,7 +82,7 @@ export const llmsTxt = (origin: string) => {
   return [
     "# TT House — TiBook",
     "",
-    `> ${HOUSE_LINE} TiBook (${o}/book) is where guests see the rooms, check dates and ask to book. A request is not a booking: the host confirms each one by text to the guest's phone.`,
+    `> ${HOUSE_LINE} TiBook (${o}/book) is where guests see the rooms, check dates and ask to book. A request for a room that is still free is booked straight away, and the host's phone texts the guest the confirmation.`,
     "",
     `Every room has its own page at ${roomsUrl(o)}/<room>, with photos, beds, the bathroom, amenities, the nightly price range and the cancellation terms. ${roomsUrl(o)}?check_in=yyyy-MM-dd&check_out=yyyy-MM-dd shows which rooms are free on those dates.`,
     "",
@@ -111,7 +111,7 @@ export const llmsTxt = (origin: string) => {
     `- GET ${publicApiUrl(o)}/availability?check_in=yyyy-MM-dd&check_out=yyyy-MM-dd&guests=2: which rooms are free for every night, the price per night and for the whole stay (a last-minute deal night at the deal), and the cancellation deadline as a date.`,
     `- GET ${publicApiUrl(o)}/house: house rules, the cancellation policy, the rating and what guests say.`,
     `- POST ${publicApiUrl(o)}/booking-requests/prepare: checks the stay and returns a read_back and a confirmation_id. Nothing is sent.`,
-    `- POST ${publicApiUrl(o)}/booking-requests/send with the confirmation_id, only after the guest has read the read_back and said yes. The host confirms by text.`,
+    `- POST ${publicApiUrl(o)}/booking-requests/send with the confirmation_id, only after the guest has read the read_back and said yes. A room still free is booked straight away (booked: true) and the confirmation is texted to the guest.`,
     "",
     "## Cancellation",
     "",
@@ -248,7 +248,7 @@ export const bookingActions = (origin: string) => {
   const o = cleanOrigin(origin);
   return {
     "@type": "ReserveAction",
-    description: "Ask to book. Nothing is booked until the host confirms by text.",
+    description: "Ask to book. A room still free is booked straight away, and the confirmation is texted to the guest.",
     target: [
       { "@type": "EntryPoint", urlTemplate: `${o}/book`, actionPlatform: "https://schema.org/DesktopWebPlatform", name: "TiBook" },
       {

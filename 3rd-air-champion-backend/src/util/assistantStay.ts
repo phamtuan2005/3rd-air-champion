@@ -91,6 +91,12 @@ export interface ReadBackInput {
   cancellation: string;
   /** Last-minute deals on nights of this stay, soonest first (util/lastMinuteDeal). */
   deals?: { night: string; price: number }[];
+  /**
+   * Requests are booked as they arrive (util/autoBookRequest, unless
+   * AUTO_BOOK_REQUESTS=off), so the guest is told it will be booked, not that
+   * nothing is booked until the host confirms.
+   */
+  autoBook?: boolean;
 }
 
 const dollars = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
@@ -104,6 +110,23 @@ const dollars = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
  */
 const priceLine = (r: ReadBackInput): string => {
   const deals = (r.deals ?? []).filter((d) => r.nights.includes(d.night));
+  // Booked on arrival: the price is set then (the guest's own rate, or the
+  // room's for someone new) and the confirmation text says it, so there is no
+  // price left for the host to agree. "Usual", not "within": a returning
+  // guest's own rate can sit outside the public range (family rates).
+  const exactIn = `${r.hostFirstName}'s confirmation text gives the exact price`;
+  if (r.autoBook) {
+    const each = deals.map((d) => `${dollars(d.price)} the night of ${dayWords(d.night)}`).join(" and ");
+    if (deals.length > 0 && deals.length === r.nights.length) {
+      const total = deals.reduce((s, d) => s + d.price, 0);
+      return r.nights.length === 1
+        ? `The price is ${dollars(total)}, a last-minute deal for the night of ${dayWords(deals[0].night)}.`
+        : `The price is ${dollars(total)} for the ${r.nights.length} nights, all on last-minute deals: ${each}.`;
+    }
+    const usual = r.priceRange ? `usually ${r.priceRange} a night` : "";
+    if (deals.length > 0) return `Last-minute deal: ${each}. The other nights are ${usual || "priced by the host"}; ${exactIn}.`;
+    return usual ? `The price is ${usual}; ${exactIn}.` : `${exactIn[0].toUpperCase()}${exactIn.slice(1)}.`;
+  }
   if (deals.length === 0)
     return r.priceRange
       ? `The price is flexible within ${r.priceRange} a night; ${r.hostFirstName} will text the guest one that works for both.`
@@ -147,6 +170,12 @@ export const readBack = (r: ReadBackInput): string[] => {
     `${r.guests} guest${r.guests === 1 ? "" : "s"} · under ${r.guestName}, ${r.guestPhone}`,
     priceLine(r),
     ...(r.cancellation ? [`${r.cancellation}.`] : []),
-    `Nothing is booked until ${r.hostFirstName} confirms — the guest will hear back by text.`,
+    r.autoBook
+      ? // Since 2026-12-17 a request for a free room is booked as it arrives,
+        // and the host's phone texts the confirmation. The old "nothing is
+        // booked until the host confirms" told the guest to wait for a yes
+        // that had already been given.
+        `If ${r.roomName} is still free when this is sent, it is booked for the guest straight away, and ${r.hostFirstName}'s confirmation comes by text within a few minutes.`
+      : `Nothing is booked until ${r.hostFirstName} confirms — the guest will hear back by text.`,
   ];
 };

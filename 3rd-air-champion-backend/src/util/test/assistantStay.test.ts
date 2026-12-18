@@ -86,6 +86,27 @@ describe("the read-back the guest sees", () => {
     );
   });
 
+  // Requests are booked as they arrive (util/autoBookRequest). The read-back
+  // said "nothing is booked until Anh-Tuan confirms" after that went live,
+  // telling the guest to wait for a yes already given (2026-12-18).
+  it("says a free room is booked straight away when requests book themselves", () => {
+    const lines = readBack({ ...base, autoBook: true });
+    expect(lines[lines.length - 1]).toBe(
+      "If King is still free when this is sent, it is booked for the guest straight away, and Anh-Tuan's confirmation comes by text within a few minutes.",
+    );
+    expect(lines.join("\n")).not.toContain("Nothing is booked");
+    expect(lines).toContain("The price is usually $75–$85 a night; Anh-Tuan's confirmation text gives the exact price.");
+    expect(readBack({ ...base, autoBook: true, priceRange: null })).toContain("Anh-Tuan's confirmation text gives the exact price.");
+    const two = { ...base, autoBook: true, nights: ["2026-12-18", "2026-12-19"], checkOut: "2026-12-20", priceRange: "$60–$70" };
+    expect(readBack({ ...two, deals: [{ night: "2026-12-18", price: 55 }] })).toContain(
+      "Last-minute deal: $55 the night of Fri, Dec 18. The other nights are usually $60–$70 a night; Anh-Tuan's confirmation text gives the exact price.",
+    );
+    expect(readBack({ ...two, deals: [{ night: "2026-12-18", price: 55 }, { night: "2026-12-19", price: 55 }] })).toContain(
+      "The price is $110 for the 2 nights, all on last-minute deals: $55 the night of Fri, Dec 18 and $55 the night of Sat, Dec 19.",
+    );
+  });
+
+  // With AUTO_BOOK_REQUESTS=off the host confirms each request again.
   it("gives the public range, never a figure of its own, and says nothing is booked yet", () => {
     const lines = readBack(base);
     expect(lines).toContain("The price is flexible within $75–$85 a night; Anh-Tuan will text the guest one that works for both.");
