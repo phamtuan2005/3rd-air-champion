@@ -1,5 +1,5 @@
 import { getRoomFacts, houseBathrooms, houseKitchen, houseParking } from "./roomFactsData";
-import { GUIDE_PAGES, cleanOrigin, connectorUrl, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
+import { GUIDE_PAGES, cleanOrigin, connectorUrl, isPlaceholderOrigin, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
 import { GUIDE_LABELS, PAGE_LANGS, PAGE_LANG_TAGS, PageLang } from "./tibookRoomPage";
 
 // What an AI assistant (Meta's Muse, ChatGPT, Claude) can read about TiBook
@@ -286,6 +286,36 @@ const bookNoscript = (origin: string) => {
     "</ul>",
     "</noscript>",
   ].join("\n");
+};
+
+/**
+ * The script that makes TiBook's own domain open on TiBook. The bare address
+ * is what a guest types (Anh-Tuan: "Should be https://booktthouse.com"), but
+ * "/" is TiMag in this app, so without it a guest typing the domain landed on
+ * the host's sign-in. On TiBook's address, "/" goes to /book, keeping ?lang=
+ * and the like; /login, /work and the rest are left alone, so the host can
+ * still reach TiMag there by its path.
+ *
+ * In the page rather than in CloudFront: S3 serves one index.html for every
+ * address, and the free plan's five behaviors are all used. Host-checked in
+ * the browser, so the CloudFront address keeps "/" as TiMag. Nothing at all
+ * when TiBook's address IS the CloudFront one (or a placeholder): there "/"
+ * must stay TiMag, and a redirect would take the host's own app away.
+ */
+export const frontDoorScript = (origin: string) => {
+  const o = cleanOrigin(origin);
+  let host: string;
+  try {
+    host = new URL(o).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+  if (isPlaceholderOrigin(o) || host.endsWith(".cloudfront.net") || host === "localhost") return "";
+  return (
+    `<script>(function(){var h=location.hostname.replace(/^www\\./,"");` +
+    `if(h===${JSON.stringify(host)}&&location.pathname==="/")` +
+    `location.replace("/book"+location.search+location.hash);})();</script>`
+  );
 };
 
 /**

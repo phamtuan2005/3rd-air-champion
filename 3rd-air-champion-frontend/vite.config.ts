@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { bookHtml, cleanOrigin, isPlaceholderOrigin, llmsTxt, robotsTxt, sitemapXml } from "./src/util/tibookForAgents";
+import { bookHtml, cleanOrigin, frontDoorScript, isPlaceholderOrigin, llmsTxt, robotsTxt, sitemapXml } from "./src/util/tibookForAgents";
 import { INDEXNOW_KEY } from "./src/util/tibookSite";
 import { STRUCTURED_DATA_ID } from "./src/util/tibookStructuredData";
 
@@ -52,6 +52,16 @@ export default defineConfig({
     react(),
     tailwindcss(),
     tibookForAgents(),
+    {
+      // TiBook's own domain opens on TiBook, not TiMag's sign-in: first thing
+      // in the head, before anything paints. Why it lives in the page:
+      // frontDoorScript in src/util/tibookForAgents.
+      name: "tibook-front-door",
+      transformIndexHtml(html: string) {
+        const script = frontDoorScript(cleanOrigin(process.env.TIBOOK_PUBLIC_ORIGIN));
+        return script ? html.replace("<head>", `<head>\n    ${script}`) : html;
+      },
+    },
     {
       name: "remove-duplicate-manifest",
       transformIndexHtml: {
