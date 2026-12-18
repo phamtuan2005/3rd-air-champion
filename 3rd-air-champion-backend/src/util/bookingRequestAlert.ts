@@ -16,6 +16,8 @@ export interface AlertRequest {
   numberOfGuests: number;
   /** Room id, looked up in roomNames. */
   room: string;
+  /** The server booked it by itself (util/autoBookRequest). */
+  booked?: boolean;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -45,6 +47,17 @@ export const bookingRequestAlert = (requests: AlertRequest[], roomNames: Map<str
     requests.length === 1
       ? `${who}: ${stayLine(first, roomNames)}`
       : `${who}, ${requests.length} stays: ${requests.map((r) => stayLine(r, roomNames)).join("; ")}`;
+  // Booked by the server, every stay of it (host, 2026-12-17: auto accept, and
+  // tell me). Said as done, so the host does not open TiMag to answer
+  // something already answered; one stay it could not book makes the whole
+  // alert a request again, because that one still needs the host.
+  if (requests.every((r) => r.booked)) {
+    return {
+      title: "Booked automatically",
+      body: `${body}. Confirmation goes out from your phone.`,
+      text: `TiMag booked ${body}. The confirmation goes out from your phone.`,
+    };
+  }
   return {
     title: "New booking request",
     body,

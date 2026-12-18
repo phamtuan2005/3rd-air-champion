@@ -1,3 +1,4 @@
+import { nextGuestText } from "../util/autoBookTexts";
 import express, { Request } from "express";
 import Host from "../model/hostSchema";
 import SentReminder from "../model/sentReminderSchema";
@@ -95,12 +96,20 @@ phoneRouter.post("/next", async (req: Request, res: any) => {
   }
   try {
     const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) })
-      .select("_id calendar doorCode airbnbName airbnbAddress houseRules reminderTemplate reminderTemplateKnowsRules")
+      .select(
+        "_id name calendar doorCode airbnbName airbnbAddress houseRules reminderTemplate reminderTemplateKnowsRules cancellationFullRefundDays cancellationHalfRefundDays",
+      )
       .lean();
     if (!host) {
       recordMiss(ip);
       return res.status(401).json({ error: "Wrong key" });
     }
+
+    // First, a guest the server has just booked (util/autoBookTexts): their
+    // welcome and booking confirmation, at any hour, before any reminder. The
+    // same answer shape, so the macro that sends reminders sends these too.
+    const owed = await nextGuestText(host, clockNow());
+    if (owed) return res.status(200).json({ due: true, ...owed });
 
     const clock = houseClock(clockNow());
     if (!isSendingHour(clock.hour)) {

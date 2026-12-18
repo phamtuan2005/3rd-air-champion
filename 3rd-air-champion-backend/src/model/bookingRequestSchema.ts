@@ -20,6 +20,28 @@ const bookingRequestSchema = new mongoose.Schema(
     // it (route/reminderPhoneRoute, /request-alert). Claimed as it is handed
     // out, so two runs of the phone's macro never text the same request twice.
     hostTextedAt: { type: Date, default: null },
+    // Set when the server booked this request by itself (util/autoBookRequest,
+    // host 2026-12-17: "auto accept and book the guests in. Then auto send them
+    // the confirmation via phone"). What was booked is kept here, as it was
+    // at that moment, because the confirmation text is written from it later,
+    // when the host's phone asks (route/reminderPhoneRoute, /next), and a rate
+    // edited in between must not change what the guest is told they agreed.
+    // The two texted-at times are claimed as the phone is handed each text,
+    // as hostTextedAt is, so no guest is welcomed or confirmed twice.
+    autoBook: {
+      type: {
+        at: { type: Date, required: true },
+        guest: { type: mongoose.Schema.ObjectId, ref: "Guest", required: true },
+        newGuest: { type: Boolean, default: false },
+        price: { type: Number, required: true },
+        fees: { type: [{ label: String, amount: Number, _id: false }], default: [] },
+        creditUsed: { type: Number, default: 0 },
+        welcomeTextedAt: { type: Date, default: null },
+        confirmTextedAt: { type: Date, default: null },
+      },
+      default: null,
+      _id: false,
+    },
   },
   { timestamps: true }
 );

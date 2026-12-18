@@ -3,6 +3,7 @@ import { dropUsCountryCode } from "./usPhone";
 import { dealForRequest, dealNote } from "./lastMinuteDeal";
 import { keyOf } from "./houseNights";
 import { alertNewBookingRequest } from "./pushAlert";
+import { autoBookRequest } from "./autoBookRequest";
 
 export interface NewBookingRequest {
   host: string;
@@ -63,10 +64,19 @@ export const createBookingRequest = async (r: NewBookingRequest, source = "") =>
     source,
   }).save();
 
+  // Booked straight away when the room is free (util/autoBookRequest, host
+  // 2026-12-17). Awaited, so the alert below can say "booked" rather than
+  // "new request"; it never throws at the guest — a request it cannot book is
+  // left pending for the host, exactly as before.
+  const auto = await autoBookRequest(saved).catch((error: any) => ({ booked: false, reason: String(error?.message ?? error) }));
+  if (auto.booked) saved.status = "confirmed";
+  else if (auto.reason !== "switched off") console.log(`[auto-book] request ${saved._id} left for the host: ${auto.reason}`);
+
   // Tell the host's phone. Only a NEW request: the same stay asked for again
   // returned above without a second buzz. Fire and forget — the guest's
   // request is saved whether or not the alert goes out.
   alertNewBookingRequest({
+    booked: auto.booked,
     host: String(saved.host),
     guestPhone,
     guestName: saved.guestName,

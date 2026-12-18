@@ -361,7 +361,9 @@ describe("sending a request", () => {
       guestName: "Mai Tran",
       duration: 2,
       numberOfGuests: 2,
-      status: "pending",
+      // Booked as it arrives, the room being free (util/autoBookRequest,
+      // 2026-12-17); it used to wait "pending" for the host.
+      status: "confirmed",
       source: "assistant",
     });
     expect(String(saved.room)).toBe(String(s.king._id));

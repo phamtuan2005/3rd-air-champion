@@ -45,3 +45,13 @@ describe("welcomeMessage", () => {
     expect(welcomeMessage({ guestName: "Ana", rates: [], bookUrl: url })).not.toContain("nightly");
   });
 });
+
+describe("a guest the server added on their first booking", () => {
+  // util/autoBookRequest on the server (2026-12-17): they have never stayed.
+  it("thanks them for a first stay instead of calling them a returning guest", () => {
+    const text = welcomeMessage({ guestName: "Lan Pham", rates: [{ room: "King", price: 80 }], bookUrl: "https://x/book", firstStay: true });
+    expect(text).toContain("Hi Lan, welcome to TT House! Thank you for booking your first stay with us.");
+    expect(text).not.toContain("returning guest");
+    expect(text).toContain("* King: $80");
+  });
+});
