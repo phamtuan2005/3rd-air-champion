@@ -492,13 +492,13 @@ search engine or an assistant to find. So:
   pages answer those guests in their words, then link to the rooms that fit
   (`util/tibookGuidePages.ts`, served by `guidePagesRouter` in the backend's
   `route/roomPagesRoute.ts`, addresses in `GUIDE_PAGES` in `tibookSite.ts`):
-  - `/milpitas-private-room-private-bathroom`: the rooms with their own
+  - `/rooms/milpitas-private-room-private-bathroom`: the rooms with their own
     bathroom, the smart toilet, desk, parking, price, cancellation, booking
     direct. English and Chinese (`?lang=zh`), because the Chinese search was
     tested and lost. Other languages only if TiMag's visitor numbers ask.
-  - `/near-great-mall-milpitas-bart`: the Great Mall, the Milpitas BART and
+  - `/rooms/near-great-mall-milpitas-bart`: the Great Mall, the Milpitas BART and
     VTA station, Levi's Stadium, SJC, and every room. English.
-  - `/engineers-nurses-silicon-valley`: weekday and long stays, the desk, the
+  - `/rooms/engineers-nurses-silicon-valley`: weekday and long stays, the desk, the
     kitchen, the drive to work (Kaiser Santa Clara, campuses), and the house
     rules as TiBook shows them to a stranger (TT's scrub). English.
 
@@ -527,8 +527,8 @@ behaviors before deploying the frontend whose sitemap names them.
    domain under Alternate domain names and pick that certificate.
 4. At the DNS host: the domain as an ALIAS/ANAME (or a CNAME for `www.`) to
    `d1f5i4gx320d8t.cloudfront.net`. On Route 53, an A + AAAA alias record.
-5. CloudFront behaviors `/rooms`, `/rooms/*`, `/milpitas-private-room-private-bathroom`,
-   `/near-great-mall-milpitas-bart` and `/engineers-nurses-silicon-valley`: the
+5. CloudFront behaviors `/rooms` and `/rooms*` (the guide pages live under
+   `/rooms/` because the free plan allows only five behaviors): the
    backend origin, the same origin request policy as `/api/*` (it must pass the
    query string, for `?lang=`), caching disabled, GET/HEAD.
 6. Set `TIBOOK_ORIGIN` in `src/util/tibookSite.ts` to `https://<domain>`, run

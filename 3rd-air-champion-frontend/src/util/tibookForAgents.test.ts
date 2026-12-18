@@ -115,17 +115,17 @@ describe("/robots.txt and /sitemap.xml", () => {
   // page no sitemap or link names is a page a search engine is slow to find.
   it("lists the guide pages, the Chinese one naming the English one, and lets them be read", () => {
     const xml = sitemapXml(O);
-    expect(xml).toContain("<loc>https://tibook.test/milpitas-private-room-private-bathroom</loc>");
-    expect(xml).toContain("<loc>https://tibook.test/milpitas-private-room-private-bathroom?lang=zh</loc>");
-    expect(xml).toContain('hreflang="zh-Hans" href="https://tibook.test/milpitas-private-room-private-bathroom?lang=zh"');
-    expect(xml).toContain("<loc>https://tibook.test/near-great-mall-milpitas-bart</loc>");
-    expect(xml).toContain("<loc>https://tibook.test/engineers-nurses-silicon-valley</loc>");
+    expect(xml).toContain("<loc>https://tibook.test/rooms/milpitas-private-room-private-bathroom</loc>");
+    expect(xml).toContain("<loc>https://tibook.test/rooms/milpitas-private-room-private-bathroom?lang=zh</loc>");
+    expect(xml).toContain('hreflang="zh-Hans" href="https://tibook.test/rooms/milpitas-private-room-private-bathroom?lang=zh"');
+    expect(xml).toContain("<loc>https://tibook.test/rooms/near-great-mall-milpitas-bart</loc>");
+    expect(xml).toContain("<loc>https://tibook.test/rooms/engineers-nurses-silicon-valley</loc>");
     expect(xml).not.toContain("near-great-mall-milpitas-bart?lang=");
     const robots = robotsTxt(O);
-    expect(robots).toContain("Allow: /milpitas-private-room-private-bathroom\n");
-    expect(robots).toContain("Allow: /engineers-nurses-silicon-valley\n");
-    expect(llmsTxt(O)).toContain("- [Near the Great Mall and Milpitas BART](https://tibook.test/near-great-mall-milpitas-bart)");
-    expect(bookHtml(INDEX, O, STRUCTURED_DATA_ID)).toContain('<a href="https://tibook.test/engineers-nurses-silicon-valley">');
+    expect(robots).toContain("Allow: /rooms/milpitas-private-room-private-bathroom\n");
+    expect(robots).toContain("Allow: /rooms/engineers-nurses-silicon-valley\n");
+    expect(llmsTxt(O)).toContain("- [Near the Great Mall and Milpitas BART](https://tibook.test/rooms/near-great-mall-milpitas-bart)");
+    expect(bookHtml(INDEX, O, STRUCTURED_DATA_ID)).toContain('<a href="https://tibook.test/rooms/engineers-nurses-silicon-valley">');
   });
 });
 
