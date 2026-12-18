@@ -4,8 +4,8 @@ Three apps for TT House, a five-room short-stay house in Silicon Valley.
 
 | App | Route | Who uses it |
 |---|---|---|
-| **TiMag** | `/` | The host — calendar, bookings, money, cleaning, staff |
-| **TiBook** | `/book` | Guests — see rooms, check dates, request a booking |
+| **TiMag** | `/mag` | The host — calendar, bookings, money, cleaning, staff |
+| **TiBook** | `/` (and `/book`) | Guests — see rooms, check dates, request a booking |
 | **TiWork** | `/work` | Cleaners and staff — their rota, their hours, their pay |
 
 `3rd-air-champion-frontend/` is one React + Vite app serving all three.

@@ -7,6 +7,7 @@ import Private from "./routes/Private.tsx";
 import Authorization from "./components/destkop/Authorization.tsx";
 import TiWork from "./routes/TiWork";
 import TiBook from "./routes/TiBook.tsx";
+import Front from "./routes/Front.tsx";
 import { installAuthInterceptors } from "./util/authSession.ts";
 
 // Before any component can fire a request: an expired access token is renewed
@@ -17,8 +18,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
+        {/* "/" is TiBook, for guests and for anything reading the address
+            (chatbots showed booktthouse.com as "TiMag"); TiMag moved to /mag. */}
+        <Route path="/" element={<Front />} />
         <Route
-          path="/"
+          path="/mag"
           element={
             <Private>
               <App />

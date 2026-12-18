@@ -30,7 +30,7 @@ const Login = ({ setIsLogin }: LoginProps) => {
         setSession(result.token, result.refreshToken);
         localStorage.setItem("pendingSync", "true");
         setIsLoading(false);
-        navigate("/");
+        navigate("/mag");
       })
       .catch((err) => {
         setErrorMessage(err);
