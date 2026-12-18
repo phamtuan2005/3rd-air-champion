@@ -455,6 +455,20 @@ on a real domain, so the site must pass a POST to `/api/assistant/mcp` through
 to the backend. A GET on the connector without `Accept: text/event-stream`
 explains what it is instead of answering 405.
 
+**Listed in the official MCP Registry** (planned 2026-12-18), so assistants
+and directories that read it (Glama imports from it) find the connector without
+a guest having to paste the address. The listing is `mcp-registry/server.json`
+at the repo root: name `com.booktthouse/tibook`, the remote above, no street
+address. The `com.booktthouse` namespace is proved by HTTP: the registry reads
+`https://booktthouse.com/.well-known/mcp-registry-auth`
+(`public/.well-known/mcp-registry-auth`, the public half of an Ed25519 key) when
+`mcp-publisher login http --domain booktthouse.com` runs, and the private half
+never goes in the repo. The registry will not follow a redirect for that file,
+so the bare domain must serve it directly. A published version cannot be
+changed: to change the listing, raise `version` in `server.json`, run
+`mcp-publisher validate`, then log in and publish again. A new key pair means a
+new `mcp-registry-auth` file, deployed before the login.
+
 ### Findable and comparable like a listing
 
 Anh-Tuan, 2026-12-17: a guest asking their assistant for a room at TT House

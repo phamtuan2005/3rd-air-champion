@@ -31,6 +31,10 @@ const NO_CACHE = new Set([
   "tibookmanifest.webmanifest",
   "tiworkmanifest.webmanifest",
   "registerSW.js",
+  // The MCP Registry reads this key at the login before TiBook's
+  // listing is published (mcp-registry/server.json). A cached old copy after a new key is
+  // put up would fail that login with nothing on the page to say why.
+  ".well-known/mcp-registry-auth",
 ]);
 
 const getCacheControl = (key) => {
@@ -102,8 +106,14 @@ await Promise.all(
     // browser would download TiBook instead of opening it.
     // llms.txt has em dashes in it; text/plain with no charset is read as
     // Latin-1 by some readers and they come out as "â€”".
+    // The registry's key file has no extension either; as octet-stream a
+    // browser downloads it instead of showing the one line it holds.
     const contentType =
-      key === "book" ? "text/html; charset=utf-8" : key.endsWith(".txt") ? "text/plain; charset=utf-8" : lookup(filePath) || "application/octet-stream";
+      key === "book"
+        ? "text/html; charset=utf-8"
+        : key.endsWith(".txt") || key === ".well-known/mcp-registry-auth"
+          ? "text/plain; charset=utf-8"
+          : lookup(filePath) || "application/octet-stream";
     const cacheControl = getCacheControl(key);
     return s3
       .send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: body, ContentType: contentType, CacheControl: cacheControl }))
