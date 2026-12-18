@@ -66,16 +66,68 @@ export const stayCancellation = (
   };
 };
 
-/** The range a stranger is quoted, per night and for the whole stay, in USD. */
-export const stayPrice = (roomRate: number, nights: number) => {
+/** A last-minute deal on one night of a stay (util/lastMinuteDeal). */
+export interface NightDeal {
+  night: string;
+  price: number;
+}
+
+const cents = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * What a stranger is quoted for a stay, per night and for the whole stay, in
+ * USD: the public range, with any last-minute deal night at the deal.
+ *
+ * Deals are here because the host put Chill on at $55 for tonight and TiBook
+ * showed $55 while this said $60–$70 with no word of a deal (host,
+ * 2026-12-18): a guest's assistant would have quoted the guest more than the
+ * page did. The rule is TiBook's own for a guest with no rate yet (frontend
+ * util/lastMinuteDeal stayPriceWithDeals): a deal night costs the deal, every
+ * other night the range, and with no range only a stay made of deal nights has
+ * a price at all. `deals` is the room's live deals (liveDeals), the list
+ * TiBook draws its deal strip and room tags from, so the two cannot differ.
+ *
+ * `nights` as a count still works and prices no deals, for a caller with no
+ * dates.
+ */
+export const stayPrice = (roomRate: number, nights: number | string[], deals: NightDeal[] = []) => {
   const r = priceRangeOf(roomRate);
-  if (!r) return null;
-  // Rounded to cents for the same reason priceRangeOf rounds.
-  const times = (x: number) => Math.round(x * nights * 100) / 100;
+  const keys = Array.isArray(nights) ? nights : [];
+  const count = Array.isArray(nights) ? nights.length : nights;
+  const dealOn = new Map(deals.map((d) => [d.night, d.price]));
+  const stayDeals = keys.filter((n) => dealOn.has(n)).map((n) => ({ night: n, price: dealOn.get(n)! }));
+
+  if (stayDeals.length === 0) {
+    if (!r) return null;
+    return {
+      currency: "USD",
+      per_night: { min: r.min, max: r.max },
+      // Rounded to cents for the same reason priceRangeOf rounds.
+      whole_stay: { min: cents(r.min * count), max: cents(r.max * count), nights: count },
+      note: "A range, not a quote: the host texts the exact price, which falls inside it.",
+    };
+  }
+
+  if (!r && stayDeals.length < count) return null;
+  const perNight = keys.map((n) => (dealOn.has(n) ? { min: dealOn.get(n)!, max: dealOn.get(n)! } : { min: r!.min, max: r!.max }));
+  const exact = stayDeals.length === count;
   return {
     currency: "USD",
-    per_night: { min: r.min, max: r.max },
-    whole_stay: { min: times(r.min), max: times(r.max), nights },
-    note: "A range, not a quote: the host texts the exact price, which falls inside it.",
+    // For THESE nights: a one-night stay on a $55 deal is $55–$55, not the
+    // room's usual range, which is kept beside it as usual_per_night.
+    per_night: { min: Math.min(...perNight.map((p) => p.min)), max: Math.max(...perNight.map((p) => p.max)) },
+    whole_stay: {
+      min: cents(perNight.reduce((s, p) => s + p.min, 0)),
+      max: cents(perNight.reduce((s, p) => s + p.max, 0)),
+      nights: count,
+    },
+    last_minute_deals: stayDeals,
+    usual_per_night: r ? { min: r.min, max: r.max } : null,
+    exact,
+    note: exact
+      ? "Exact: every night of this stay is a last-minute deal the host set, at the price shown."
+      : "The last-minute deal nights are exact, at the price shown; the other nights are a range, and the host texts the exact price for those.",
   };
 };
+
+export type StayPrice = NonNullable<ReturnType<typeof stayPrice>>;

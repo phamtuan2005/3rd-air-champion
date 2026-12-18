@@ -93,6 +93,26 @@ describe("the read-back the guest sees", () => {
     expect(readBack({ ...base, priceRange: null })).toContain("Anh-Tuan will text the guest the price for these nights.");
   });
 
+  // A last-minute deal is the one exact price the read-back says: TiBook
+  // showed Chill at $55 tonight while this said $60–$70 (2026-12-18).
+  it("says a last-minute deal as the price", () => {
+    const one = { ...base, nights: ["2026-12-18"], checkOut: "2026-12-19", priceRange: "$60–$70" };
+    expect(readBack({ ...one, deals: [{ night: "2026-12-18", price: 55 }] })).toContain(
+      "The price is $55, a last-minute deal for the night of Fri, Dec 18.",
+    );
+    const two = { ...base, nights: ["2026-12-18", "2026-12-19"], checkOut: "2026-12-20", priceRange: "$60–$70" };
+    expect(readBack({ ...two, deals: [{ night: "2026-12-18", price: 55 }, { night: "2026-12-19", price: 55 }] })).toContain(
+      "The price is $110 for the 2 nights, all on last-minute deals: $55 the night of Fri, Dec 18 and $55 the night of Sat, Dec 19.",
+    );
+    expect(readBack({ ...two, deals: [{ night: "2026-12-18", price: 55 }] })).toContain(
+      "Last-minute deal: $55 the night of Fri, Dec 18. The other nights are flexible within $60–$70 a night; Anh-Tuan will text the guest one that works for both.",
+    );
+    // A deal on a night outside the stay changes nothing.
+    expect(readBack({ ...base, deals: [{ night: "2026-12-18", price: 55 }] })).toContain(
+      "The price is flexible within $75–$85 a night; Anh-Tuan will text the guest one that works for both.",
+    );
+  });
+
   it("leaves the cancellation line out when the host has not set one", () => {
     expect(readBack({ ...base, cancellation: "" }).join(" ")).not.toContain("cancellation");
   });

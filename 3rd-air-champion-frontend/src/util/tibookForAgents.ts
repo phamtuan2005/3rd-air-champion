@@ -99,13 +99,16 @@ export const llmsTxt = (origin: string) => {
     "- Arriving after midnight belongs to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
     "- Send the room by its name, as listed below or by list_rooms. A guest asking for \"a private room\" can have any of them; ask whether they want their own bathroom.",
     "- Prices are a nightly range; the host texts the exact price. Quote only what the connector or TiBook shows.",
+    // TiBook showed Chill at $55 tonight while every agent was told "a range"
+    // and quoted $60–$70 (host, 2026-12-18).
+    "- The exception is a last-minute deal: an exact price the host puts on an empty room for tonight or one of the next two nights. TiBook shows it, and list_rooms, check_availability and prepare_booking_request give it for the nights it covers. Quote it as given.",
     `- If your assistant cannot add a connector, use the public API below, or send the guest to ${o}/book, where they can ask to book in a few taps or by chatting with TT.`,
     "",
     "## Public API (JSON over HTTPS, no sign-in)",
     "",
     `- OpenAPI description: ${openApiUrl(o)}`,
-    `- GET ${publicApiUrl(o)}/rooms: every room with its facts, photos, nightly price range and page.`,
-    `- GET ${publicApiUrl(o)}/availability?check_in=yyyy-MM-dd&check_out=yyyy-MM-dd&guests=2: which rooms are free for every night, the price range per night and for the whole stay, and the cancellation deadline as a date.`,
+    `- GET ${publicApiUrl(o)}/rooms: every room with its facts, photos, nightly price range, any last-minute deals and page.`,
+    `- GET ${publicApiUrl(o)}/availability?check_in=yyyy-MM-dd&check_out=yyyy-MM-dd&guests=2: which rooms are free for every night, the price per night and for the whole stay (a last-minute deal night at the deal), and the cancellation deadline as a date.`,
     `- GET ${publicApiUrl(o)}/house: house rules, the cancellation policy, the rating and what guests say.`,
     `- POST ${publicApiUrl(o)}/booking-requests/prepare: checks the stay and returns a read_back and a confirmation_id. Nothing is sent.`,
     `- POST ${publicApiUrl(o)}/booking-requests/send with the confirmation_id, only after the guest has read the read_back and said yes. The host confirms by text.`,

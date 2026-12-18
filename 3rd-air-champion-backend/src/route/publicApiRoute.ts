@@ -199,6 +199,7 @@ export const openApi = (origin: string) => ({
       "",
       "A sent request is not a booking. The host confirms each one by text to the guest's phone.",
       "Prices are a nightly range; the host texts the exact price, which falls inside it. Never quote a figure this API did not give.",
+      "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in GET /rooms (last_minute_deals) and in the price GET /availability and POST /booking-requests/prepare give for the nights it covers. Quote it as given.",
       "Cancellation deadlines are whole days in Pacific time (America/Los_Angeles): cancellation.full_refund_until_time is the exact moment.",
       `Arrivals after midnight belong to the night before. Up to ${MAX_NIGHTS} nights per request.`,
       `The same actions are available as an MCP connector at ${connectorUrl(origin)}.`,
@@ -217,7 +218,7 @@ export const openApi = (origin: string) => ({
     "/rooms": {
       get: {
         operationId: "listRooms",
-        summary: "Every room: type, bathroom, guests, beds, amenities, photos, nightly price range and its public page",
+        summary: "Every room: type, bathroom, guests, beds, amenities, photos, nightly price range, any last-minute deals and its public page",
         responses: { 200: json("The rooms.", { type: "object", properties: { rooms: { type: "array", items: { $ref: "#/components/schemas/Room" } } } }), 503: error },
       },
     },
@@ -232,7 +233,7 @@ export const openApi = (origin: string) => ({
     "/availability": {
       get: {
         operationId: "checkAvailability",
-        summary: "Which rooms are free for every night of a stay, with the price range for the stay and the cancellation deadline",
+        summary: "Which rooms are free for every night of a stay, with the price for those nights (last-minute deals included) and the cancellation deadline",
         parameters: [
           { name: "check_in", in: "query", required: true, schema: day, description: "The first night. A guest arriving after midnight starts the night before." },
           { name: "check_out", in: "query", required: true, schema: day, description: "The morning the guest leaves. Not a night." },
@@ -360,16 +361,32 @@ export const openApi = (origin: string) => ({
           beds: { type: "array", items: { type: "string" } },
           amenities: { type: "array", items: { type: "string" } },
           price_per_night_usd: { type: "string" },
+          last_minute_deals: {
+            type: "array",
+            description: "Exact prices the host has set for tonight or the next two nights, while the room is still free.",
+            items: { type: "object", properties: { night: day, price_usd: { type: "number" } } },
+          },
           photos: { type: "array", items: { type: "string", format: "uri" } },
         },
       },
       StayPrice: {
         type: "object",
-        description: "A range, not a quote: the host texts the exact price, which falls inside it.",
+        description:
+          "A range, not a quote: the host texts the exact price, which falls inside it. A last-minute deal night is exact, at the deal; when every night is one, exact is true and whole_stay.min equals whole_stay.max.",
         properties: {
           currency: { type: "string", const: "USD" },
-          per_night: { type: "object", properties: { min: { type: "number" }, max: { type: "number" } } },
+          per_night: { type: "object", description: "For these nights, deals included.", properties: { min: { type: "number" }, max: { type: "number" } } },
           whole_stay: { type: "object", properties: { min: { type: "number" }, max: { type: "number" }, nights: { type: "integer" } } },
+          last_minute_deals: {
+            type: "array",
+            description: "Only when a night of the stay has a deal.",
+            items: { type: "object", properties: { night: day, price: { type: "number" } } },
+          },
+          usual_per_night: {
+            oneOf: [{ type: "object", properties: { min: { type: "number" }, max: { type: "number" } } }, { type: "null" }],
+            description: "Only with last_minute_deals: the room's usual nightly range.",
+          },
+          exact: { type: "boolean", description: "Only with last_minute_deals: every night is a deal night." },
         },
       },
       Cancellation: {
