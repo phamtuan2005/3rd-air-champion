@@ -445,7 +445,9 @@ writes:
 **The address** is `TIBOOK_ORIGIN` in `src/util/tibookSite.ts`, the one place
 it is set for the frontend build and the backend (which gets the file through
 `scripts/sync-cleaning-rule.js`). Today it is
-`https://d1f5i4gx320d8t.cloudfront.net`, the link Meta's Muse was given.
+`https://booktthouse.com` (since 2026-12-18); before that it was
+`https://d1f5i4gx320d8t.cloudfront.net`, the link Meta's Muse was given, which
+keeps working and names the domain as canonical.
 `TIBOOK_PUBLIC_ORIGIN=https://<domain>` overrides it in a build or in the
 backend's `.env`; a `.example` address makes the build warn. The connector
 address is that origin plus `/api/assistant/mcp`; assistants accept only HTTPS
@@ -529,30 +531,42 @@ whose sitemap names them.
 - Google doesn't take IndexNow. In Search Console, add a URL-prefix property
   for TiBook's address, verify it with the HTML file method (the file goes in
   `public/` and ships with a deploy), then submit `sitemap.xml` under Sitemaps.
-  On a domain of the house's own, step 8 below replaces this.
+  On the house's own domain, a Domain property replaces this (step 6 below).
 
-**A domain of its own** (Anh-Tuan's to do; nothing here buys or points one):
+**The house's own domain, booktthouse.com** (Anh-Tuan's to do; registered at
+Porkbun, which is only the registrar: the site stays on CloudFront, so none of
+Porkbun's hosting is needed). The domain must answer before the code that names
+it is deployed, because the backend's texts to guests link to it:
 
-1. Buy the domain.
-2. In AWS Certificate Manager, **in us-east-1** (CloudFront only uses
-   certificates from there), request a public certificate for the domain (and
-   `www.` if wanted), DNS validation. Add the CNAME it shows at the domain's
-   DNS host and wait for "Issued".
-3. In the CloudFront distribution (`d1f5i4gx320d8t.cloudfront.net`): add the
-   domain under Alternate domain names and pick that certificate.
-4. At the DNS host: the domain as an ALIAS/ANAME (or a CNAME for `www.`) to
-   `d1f5i4gx320d8t.cloudfront.net`. On Route 53, an A + AAAA alias record.
-5. CloudFront behaviors `/rooms` and `/rooms*` (the guide pages live under
-   `/rooms/` because the free plan allows only five behaviors): the
-   backend origin, the same origin request policy as `/api/*` (it must pass the
-   query string, for `?lang=`), caching disabled, GET/HEAD.
-6. Set `TIBOOK_ORIGIN` in `src/util/tibookSite.ts` to `https://<domain>`, run
-   `npm run build` in the backend (it copies the file), and deploy both apps.
-7. Add `https://<domain>` to the backend's `CLIENT_ORIGIN` so TiBook's own
-   calls from the new address pass CORS. Restart the backend.
-8. In Google Search Console, add the domain as a property (DNS TXT record),
-   then submit `https://<domain>/sitemap.xml` under Sitemaps. Bing Webmaster
-   Tools can import it from Search Console.
+1. In AWS Certificate Manager, **in us-east-1** (CloudFront only uses
+   certificates from there), request a public certificate for `booktthouse.com`
+   and `www.booktthouse.com`, DNS validation. It shows one CNAME per name. At
+   Porkbun (Domain Management, DNS), add each as a CNAME record: the host is the
+   part before `.booktthouse.com`, the answer is the value ACM shows. Wait for
+   "Issued".
+2. In the CloudFront distribution (`d1f5i4gx320d8t.cloudfront.net`), Settings,
+   Edit: add both names under Alternate domain names and pick that certificate.
+   The free plan allows one apex domain, which is this one; `www.` is under it.
+3. At Porkbun, DNS: an ALIAS record for the bare domain (host left empty) with
+   the answer `d1f5i4gx320d8t.cloudfront.net`, and a CNAME for `www` with the
+   same answer. Delete Porkbun's own parking records for the bare domain and
+   `www` first (an ALIAS or CNAME can't sit beside another record of the same
+   name).
+4. Open `https://booktthouse.com/book` and `https://www.booktthouse.com/rooms`:
+   both should be TiBook, with a padlock.
+5. Merge, then deploy the backend and the frontend (CloudFront's `/rooms`
+   behaviors are already in place). The backend accepts the domain and its
+   `www.` for CORS from the code (`isTibookOrigin`), so `CLIENT_ORIGIN` needs no
+   change.
+6. In Google Search Console, add a Domain property for `booktthouse.com`: it
+   shows a TXT record; add it at Porkbun (host left empty), press Verify, then
+   submit `https://booktthouse.com/sitemap.xml` under Sitemaps. Bing Webmaster
+   Tools can import it from Search Console. Then `npm run indexnow`, which now
+   names the new address (the key file goes with the build).
+
+Guests who opened TiBook at the CloudFront address keep what TiBook saved on
+their phone there; on the domain it is a new site to the browser, so TiBook
+asks again (their number, language) and the host signs in to TiMag again.
 
 The old CloudFront address keeps working; every page names the domain as its
 canonical address, so search engines count one site, not two.
