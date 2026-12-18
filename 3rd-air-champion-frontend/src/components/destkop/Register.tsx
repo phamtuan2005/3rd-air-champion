@@ -34,7 +34,7 @@ const Register = ({ setIsLogin }: RegisterProps) => {
         console.log("register success:", result.account);
         setSession(result.token, result.refreshToken);
         setIsLoading(false);
-        navigate("/");
+        navigate("/mag");
       })
       .catch((err) => {
         setErrorMessage(err);

@@ -213,7 +213,7 @@ describe("phone notifications", () => {
     expect(sent[0].payload).toMatchObject({
       title: "New booking request",
       tag: expect.stringMatching(/^booking-request-/),
-      url: "/?open=requests",
+      url: "/mag?open=requests",
     });
     expect(sent[0].payload.body).toContain("2 stays");
   });
@@ -335,7 +335,7 @@ describe("phone notifications", () => {
       expect(sent[0].payload).toMatchObject({
         title: "Linh reported 2.5 hours",
         body: "For 2026-12-14. Open Staffing to approve it.",
-        url: "/?open=hours",
+        url: "/mag?open=hours",
       });
     });
 

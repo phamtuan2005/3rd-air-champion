@@ -100,7 +100,7 @@ router.post("/test", safe(async (req: Request, res: any) => {
       title: "TiMag alerts are on",
       body: "This is how a new alert will look.",
       tag: "timag-test",
-      url: "/",
+      url: "/mag",
     },
     "any",
   );

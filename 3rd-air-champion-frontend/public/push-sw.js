@@ -29,16 +29,14 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+  const url = new URL((event.notification.data && event.notification.data.url) || "/mag", self.location.origin);
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      // TiMag lives at "/"; TiBook (/book) and TiWork (/work) share this worker
-      // and must not be the window a host's alert lands in.
-      const timag = windows.find((w) => {
-        const p = new URL(w.url).pathname;
-        return !p.startsWith("/book") && !p.startsWith("/work");
-      });
+      // TiMag lives at /mag (at "/" before 2026-12-18, which is TiBook now);
+      // TiBook and TiWork share this worker and must not be the window a
+      // host's alert lands in.
+      const timag = windows.find((w) => new URL(w.url).pathname.startsWith("/mag"));
       if (timag) {
         await timag.focus();
         // Already open: tell it to show Requests rather than reloading the page

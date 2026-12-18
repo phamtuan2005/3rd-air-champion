@@ -4,13 +4,19 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { bookHtml, cleanOrigin, frontDoorScript, isPlaceholderOrigin, llmsTxt, robotsTxt, sitemapXml } from "./src/util/tibookForAgents";
+import { bookHtml, cleanOrigin, isPlaceholderOrigin, llmsTxt, robotsTxt, sitemapXml } from "./src/util/tibookForAgents";
 import { INDEXNOW_KEY } from "./src/util/tibookSite";
 import { STRUCTURED_DATA_ID } from "./src/util/tibookStructuredData";
 
 // TiBook as AI assistants can read it without running it: /llms.txt,
-// /robots.txt, /sitemap.xml, and `dist/book` — index.html with TiBook's head and
-// a plain-words <noscript>. Why, and what each says: src/util/tibookForAgents.
+// /robots.txt, /sitemap.xml, and index.html itself with TiBook's head and a
+// plain-words <noscript>. Why, and what each says: src/util/tibookForAgents.
+//
+// index.html is TiBook's page, not TiMag's, since 2026-12-18: "/" is TiBook,
+// and chatbots reading booktthouse.com (which never run the app) named it
+// "TiMag" from the old <title>. TiMag (/mag) and TiWork (/work) get the same
+// file and rename the tab from index.html's own script before React boots.
+// `dist/book` is a copy, so /book stays TiBook from the first byte too.
 //
 // `book` has no extension on purpose. S3 serves the object named "book" for a
 // request to /book, so the page gets its own head without touching CloudFront;
@@ -25,6 +31,11 @@ const tibookForAgents = () => {
     configResolved(config: { root: string; build: { outDir: string } }) {
       outDir = resolve(config.root, config.build.outDir);
     },
+    // Here rather than in closeBundle: the service worker precaches index.html,
+    // and it must cache the page as served.
+    transformIndexHtml(html: string) {
+      return bookHtml(html, cleanOrigin(process.env.TIBOOK_PUBLIC_ORIGIN), STRUCTURED_DATA_ID);
+    },
     closeBundle() {
       const origin = cleanOrigin(process.env.TIBOOK_PUBLIC_ORIGIN);
       if (isPlaceholderOrigin(origin)) {
@@ -35,8 +46,7 @@ const tibookForAgents = () => {
             `   Build with TIBOOK_PUBLIC_ORIGIN=https://<tibook domain> before deploying, or llms.txt and /book point nowhere.\n`,
         );
       }
-      const index = readFileSync(resolve(outDir, "index.html"), "utf8");
-      writeFileSync(resolve(outDir, "book"), bookHtml(index, origin, STRUCTURED_DATA_ID));
+      writeFileSync(resolve(outDir, "book"), readFileSync(resolve(outDir, "index.html"), "utf8"));
       writeFileSync(resolve(outDir, "llms.txt"), llmsTxt(origin));
       writeFileSync(resolve(outDir, "robots.txt"), robotsTxt(origin));
       writeFileSync(resolve(outDir, "sitemap.xml"), sitemapXml(origin));
@@ -52,16 +62,6 @@ export default defineConfig({
     react(),
     tailwindcss(),
     tibookForAgents(),
-    {
-      // TiBook's own domain opens on TiBook, not TiMag's sign-in: first thing
-      // in the head, before anything paints. Why it lives in the page:
-      // frontDoorScript in src/util/tibookForAgents.
-      name: "tibook-front-door",
-      transformIndexHtml(html: string) {
-        const script = frontDoorScript(cleanOrigin(process.env.TIBOOK_PUBLIC_ORIGIN));
-        return script ? html.replace("<head>", `<head>\n    ${script}`) : html;
-      },
-    },
     {
       name: "remove-duplicate-manifest",
       transformIndexHtml: {
@@ -91,7 +91,10 @@ export default defineConfig({
         // /book as TiMag and never offered to install TiBook (Samsung Internet,
         // host, 2026-10-11).
         id: "/",
-        start_url: "/",
+        // /mag since "/" became TiBook (2026-12-18). The id stays "/" so the
+        // TiMag already on the host's phone is still the same app; an old
+        // install that still opens "/" is sent on to /mag by routes/Front.
+        start_url: "/mag",
         display: "standalone",
         background_color: "#ffffff",
         theme_color: "#4f46e5",

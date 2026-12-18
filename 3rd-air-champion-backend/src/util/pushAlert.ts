@@ -130,7 +130,7 @@ const flush = async (key: string) => {
     // The same guest sending again replaces their notification rather than
     // stacking another under it.
     tag: `booking-request-${guestPhone}`,
-    url: "/?open=requests",
+    url: "/mag?open=requests",
   });
 };
 
@@ -179,7 +179,7 @@ export const alertHoursReported = async (e: { host: string; entryId: string; nam
   if (!enabled()) return;
   await pushToHost(
     e.host,
-    { ...hoursAlertText(e), tag: `hours-${e.entryId}`, url: "/?open=hours" },
+    { ...hoursAlertText(e), tag: `hours-${e.entryId}`, url: "/mag?open=hours" },
     "hours",
   ).catch(() => undefined);
 };

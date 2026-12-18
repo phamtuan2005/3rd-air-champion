@@ -2,7 +2,7 @@
   "name": "TiMag – TT House",
   "short_name": "TiMag",
   "description": "Manage your TT House property",
-  "start_url": "/",
+  "start_url": "/mag",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#4f46e5",
