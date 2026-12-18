@@ -2,22 +2,19 @@ import { useState } from "react";
 import { addDays, compareAsc, format, isSameDay, isSameMonth, startOfMonth } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { dayType } from "../../../../util/types/dayType";
-import { bookingType, feeType } from "../../../../util/types/bookingType";
+import { bookingType } from "../../../../util/types/bookingType";
 import { guestBillForMonth } from "../../../../util/guestBill";
-import { formatCancellationPolicy } from "../../../../util/cancellationPolicy";
-import { splitLoyalty } from "../../../../util/loyaltyDiscount";
+import {
+  ConfirmationBooking,
+  ConfirmationLineItem,
+  composeConfirmationText as composeConfirmationTextPure,
+  confirmationForBookings,
+  monthHeader as monthHeaderPure,
+} from "../../../../util/confirmationText";
 import { guestSignoff } from "../../../../util/cleanerMessage";
 
-// A single booking row the confirmation text bills for.
-export interface ConfirmationBooking {
-  startDate: string; // ISO or yyyy-MM-dd
-  duration: number;
-  roomName: string;
-  pricePerNight: number;
-  fees?: feeType[]; // per-stay extra charges, itemized + added to the total
-}
-
-type ConfirmationLineItem = ConfirmationBooking & { paidNights: number };
+// Re-exported: callers import these from here.
+export type { ConfirmationBooking } from "../../../../util/confirmationText";
 
 export interface IcsModalState {
   icsContent: string;
@@ -72,112 +69,19 @@ export const useMessaging = ({
   const getCurrentGuestBill = (guest: string) =>
     guestBillForMonth(monthMap, guest, format(currentMonth, "yyyy-MM"));
 
-  const formatListWithAnd = (items: string[]): string => {
-    if (items.length === 0) return "";
-    if (items.length === 1) return items[0];
-    if (items.length === 2) return `${items[0]} and ${items[1]}`;
-    return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
-  };
-
-  // Pure text composer — the single source of truth for the confirmation format. Both the
-  // month-view "Confirm Booking" button and the Book Rooms modal feed it line items so the
-  // wording, pricing, totals and "To pay" math are always identical; only the set of
-  // bookings differs (whole month vs. just the rows the host booked).
+  // The text itself lives in util/confirmationText, where the server's
+  // automatic booking reads the same words; these keep the hook's old shape
+  // and fill in the host's cancellation terms and the month on screen.
+  const terms = { cancellationFullRefundDays, cancellationHalfRefundDays };
   const composeConfirmationText = (
     guestName: string,
     header: string,
     lineItems: ConfirmationLineItem[],
     totalPaidAmount: number,
-    // Guest credit marked used on THIS booking (BookingModal). It belongs to
-    // the guest, never to a stay, so it is not a fee: it comes off what is
-    // owed, on a line of its own, as the loyalty discount does. A guest with
-    // $20 credit asked to book and was told the full price (host, 2026-12-16).
     creditUsed = 0,
-  ): string => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const currentYear = new Date().getFullYear();
+  ): string => composeConfirmationTextPure(guestName, header, lineItems, totalPaidAmount, creditUsed, terms);
 
-    let totalPrice = 0;
-    let numberOfNights = 0;
-
-    const bookingDetails = lineItems
-      .map((item) => {
-        const startDate = toZonedTime(item.startDate.split("T")[0], timeZone);
-        const weekday = format(startDate, "EEE");
-        const dateFormatted = format(startDate, startDate.getFullYear() !== currentYear ? "MMM d, yyyy" : "MMM d");
-        const duration = item.duration;
-        const endDate = addDays(startDate, duration);
-        const endWeekday = format(endDate, "EEE");
-        const endDateFormatted = format(endDate, endDate.getFullYear() !== currentYear ? "MMM d, yyyy" : "MMM d");
-
-        const roomName = item.roomName;
-        const pricePerNight = item.pricePerNight;
-
-        numberOfNights += duration;
-
-        const bookingPaidAmount = item.paidNights * pricePerNight;
-        const paidLabel = item.paidNights === 0 ? "" : `(paid $${bookingPaidAmount})`;
-
-        if (duration === 1) {
-          totalPrice += pricePerNight;
-          return `* ${weekday} to ${endWeekday} morning, ${dateFormatted} - ${endDateFormatted} morning, 1 night, ${roomName}, $${pricePerNight} ${paidLabel}`.trimEnd();
-        } else {
-          const lineTotal = pricePerNight * duration;
-          totalPrice += lineTotal;
-          return `* ${weekday} to ${endWeekday} morning, ${dateFormatted} - ${endDateFormatted} morning, ${duration} nights, ${roomName}, $${pricePerNight} * ${duration} = $${lineTotal} ${paidLabel}`.trimEnd();
-        }
-      })
-      .join("\n");
-
-    // Per-stay extra fees, itemized after the room lines and rolled into the
-    // total — EXCEPT the loyalty discount, which the house wants shown under
-    // "Total price" instead, as money coming off a cost already stated.
-    const allFees = lineItems.flatMap((li) => li.fees ?? []);
-    const { loyaltySum, otherFees } = splitLoyalty(allFees);
-    const feesSum = otherFees.reduce((s, f) => s + (Number(f.amount) || 0), 0);
-    const feeLines = otherFees
-      .map((f) => `* ${f.label || "Fee"}: ${f.amount < 0 ? "-" : ""}$${Math.abs(f.amount)}`)
-      .join("\n");
-
-    const details =
-      lineItems.length > 0 ? bookingDetails + (feeLines ? `\n${feeLines}` : "") + "\n" : "";
-    // "Total price" is the stay BEFORE the loyalty discount, so the lines read
-    // as arithmetic a guest can follow down the message.
-    const grandTotal = totalPrice + feesSum;
-    // loyaltySum is negative or zero; it never adds to what is owed.
-    const unpaid = grandTotal + loyaltySum - creditUsed - totalPaidAmount;
-    const loyaltyLine = loyaltySum < 0 ? `\nLoyalty discount = -$${Math.abs(loyaltySum)}` : "";
-    const creditLine = creditUsed > 0 ? `\nYour credit = -$${creditUsed}` : "";
-    const politePreface = `Many thanks for your ${numberOfNights === 1 ? "inquiry" : "inquiries"}!`;
-    const accomodationPreface = numberOfNights > 3 ? "I do my best to accomodate you." : "";
-    // Cancellation policy sent with every confirmation so terms are clear up front.
-    const cancellationPolicy =
-      cancellationFullRefundDays !== undefined && cancellationHalfRefundDays !== undefined
-        ? `\n\n${formatCancellationPolicy(cancellationFullRefundDays, cancellationHalfRefundDays)}`
-        : "";
-
-    return `${guestName === "" ? "" : `Hi ${guestName},`}\n${politePreface}${accomodationPreface ? `\n${accomodationPreface}` : ""}\n${header}${details}\nTotal price = $${grandTotal}${loyaltyLine}${creditLine}${totalPaidAmount > 0 ? `\nTotal paid = $${totalPaidAmount}` : ""}${
-      unpaid > 0
-        ? `\nTo pay = ${
-            totalPaidAmount > 0 && loyaltySum === 0 && creditUsed === 0
-              ? `$${grandTotal} - $${totalPaidAmount} = $${unpaid}`
-              : `$${unpaid}`
-          }`
-        : ""
-    }${cancellationPolicy}\n\nCould you please confirm whether everything is in order?`;
-  };
-
-  const monthHeader = (months: Date[], lead = "Your bookings"): string => {
-    const currentYear = new Date().getFullYear();
-    const monthStrings = months.map((month) =>
-      format(month, month.getFullYear() !== currentYear ? "LLLL yyyy" : "LLLL"),
-    );
-    return `${lead} for ${
-      monthStrings.length > 0
-        ? formatListWithAnd(monthStrings)
-        : format(currentMonth, currentMonth.getFullYear() !== currentYear ? "LLLL yyyy" : "LLLL")
-    } are now as follows:\n`;
-  };
+  const monthHeader = (months: Date[], lead = "Your bookings"): string => monthHeaderPure(months, lead, currentMonth);
 
   // Whole-month statement for a guest phone (the GuestView "Confirm Booking" button).
   const buildBookingConfirmation = (phone: string): string => {
@@ -252,20 +156,7 @@ export const useMessaging = ({
     bookings: ConfirmationBooking[],
     totalPaidAmount = 0, // e.g. a firm/prepaid booking — shows "Total paid" + remaining "To pay"
     creditUsed = 0, // guest credit marked used on this booking — "Your credit = -$20"
-  ): string => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const sorted = [...bookings].sort((a, b) =>
-      compareAsc(toZonedTime(a.startDate.split("T")[0], timeZone), toZonedTime(b.startDate.split("T")[0], timeZone)),
-    );
-    const monthKeys = new Set(
-      sorted.map((b) => startOfMonth(toZonedTime(b.startDate.split("T")[0], timeZone)).toISOString().split("T")[0]),
-    );
-    const months = Array.from(monthKeys, (k) => toZonedTime(k, timeZone));
-    const lineItems: ConfirmationLineItem[] = sorted.map((b) => ({ ...b, paidNights: 0 }));
-    return signed(
-      composeConfirmationText(guestName, monthHeader(months, "Your additional bookings"), lineItems, totalPaidAmount, creditUsed),
-    );
-  };
+  ): string => confirmationForBookings(guestName, bookings, { ...terms, totalPaidAmount, creditUsed, sender: senderName });
 
   // The same statement, for the rooms being HELD rather than the ones paid for.
   //

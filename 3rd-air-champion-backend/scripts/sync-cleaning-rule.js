@@ -60,6 +60,12 @@ const ENTRIES = [
   // name the same address and the same pages, so they are one copy, not two.
   "util/tibookSite.ts",
   "util/tibookRoomPage.ts",
+  // The booking confirmation and the welcome text. Since 2026-12-17 the
+  // server books a guest's request by itself and the host's phone texts them
+  // (util/autoBookRequest), so the guest reads the words TiMag's own Book
+  // Rooms and Add Guest buttons would have sent.
+  "util/confirmationText.ts",
+  "util/welcomeMessage.ts",
   "i18n/de/index.ts",
   "i18n/zh/index.ts",
   "i18n/ko/index.ts",

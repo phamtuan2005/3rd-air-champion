@@ -1,0 +1,185 @@
+import BookingRequest from "../model/bookingRequestSchema";
+import Guest from "../model/guestSchema";
+import Host from "../model/hostSchema";
+import Room from "../model/roomSchema";
+import LastMinuteDeal from "../model/lastMinuteDealSchema";
+import { dayResolvers } from "../graphql/resolvers/day";
+import { redirectHost } from "./hostRedirect";
+import { phoneKey, phoneRegex } from "./usPhone";
+import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
+import { dealNights } from "./lastMinuteDeal";
+import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
+
+// A booking request, booked by the server the moment it arrives.
+//
+// Host, 2026-12-17: "I want to auto accept and book the guests in. Then auto
+// send them the confirmation via phone." Asked who, they chose EVERYONE, not
+// only guests TiMag already knows; and for a new guest: "auto add them to the
+// guest database", at "the default room rate", and send "the welcome message
+// … then send the booking confirmation". The texts themselves go out later,
+// from the host's phone (route/reminderPhoneRoute, /next); this only books and
+// records what it booked on the request (autoBook).
+//
+// It books what the host's Accept would have booked, nothing cleverer:
+//  - HELD (reserved: true), as every row of TiMag's Book Rooms starts, and
+//    priced by bookDays itself: the guest's own rate, or the room's.
+//  - The guest's unused credit, all of it, marked used, as Book Rooms does
+//    with its "Use $X credit" box left ticked.
+//  - The guest's loyalty discount, as the one per-stay fee Book Rooms writes.
+//  - New here: a last-minute deal night is charged the deal price. TiMag's
+//    Accept never did; the host saw the deal in the request's note and fixed
+//    the price by hand. Nobody does that by hand now, and a guest who took a
+//    $55 deal must not be confirmed at $70. It is a per-stay fee, like the
+//    loyalty discount, so the rate stays the guest's rate.
+//
+// Whatever it cannot do cleanly it leaves to the host: the request simply
+// stays pending, as every request did before, and the host answers it in
+// TiMag. A wish-list request (0 nights), a night in the past, a room taken
+// since the guest looked, a phone the guest list refuses — all pending.
+
+/** Off switch, kept in the server's .env: AUTO_BOOK_REQUESTS=off. */
+export const autoBookEnabled = () => (process.env.AUTO_BOOK_REQUESTS ?? "").trim().toLowerCase() !== "off";
+
+export const DEAL_FEE_LABEL = "Last-minute deal";
+
+// Characters the guest schema refuses in a name (model/guestSchema). A guest
+// typing "Lan (Anna)" in TiBook must not lose her booking over brackets.
+const NAME_REFUSED = /[`!@#$%^&*()_+=\[\]{};:"\\|,<>\/?~]/g;
+export const cleanGuestName = (name: string) => name.replace(NAME_REFUSED, " ").replace(/\s+/g, " ").trim() || "Guest";
+
+export interface AutoBookResult {
+  booked: boolean;
+  /** Why not, for the server log: the request is left to the host either way. */
+  reason?: string;
+}
+
+// One guest at a time. TiBook sends every stay in a guest's cart at once, as
+// separate requests; booked side by side, a new guest would be added twice and
+// an unused credit taken off twice. One server process, so a promise chain per
+// phone is enough.
+const queues = new Map<string, Promise<unknown>>();
+const oneAtATime = <T>(key: string, run: () => Promise<T>): Promise<T> => {
+  const before = queues.get(key) ?? Promise.resolve();
+  const next = before.catch(() => {}).then(run);
+  queues.set(key, next);
+  next.finally(() => {
+    if (queues.get(key) === next) queues.delete(key);
+  }).catch(() => {});
+  return next;
+};
+
+export const autoBookRequest = (request: any, now = new Date()): Promise<AutoBookResult> =>
+  oneAtATime(`${request.host}|${phoneKey(request.guestPhone)}`, () => bookIt(request, now));
+
+const bookIt = async (request: any, now: Date): Promise<AutoBookResult> => {
+  if (!autoBookEnabled()) return { booked: false, reason: "switched off" };
+  const nights = Number(request.duration);
+  if (!Number.isInteger(nights) || nights < 1) return { booked: false, reason: "no nights (wish list)" };
+
+  const host: any = await Host.findById(request.host).select("_id calendar").lean();
+  if (!host?.calendar) return { booked: false, reason: "host has no calendar" };
+  const room: any = await Room.findOne({ _id: request.room, host: host._id, active: true }).lean();
+  if (!room) return { booked: false, reason: "room not found" };
+
+  // Free on every night, by the same rule TiBook showed the guest: bookings,
+  // HELD stays, blocked days and blocked rooms all count as taken (CLAUDE.md).
+  const today = houseToday(now);
+  const first = keyOf(request.date);
+  if (first < today) return { booked: false, reason: "starts in the past" };
+  const stay = Array.from({ length: nights }, (_, i) => addNights(first, i));
+  const house = await loadHouseNights(host._id, host.calendar, first, addNights(first, nights), today);
+  const roomId = String(room._id);
+  if (!stay.every((n) => house.freeRoomsOn(n).some((r) => r.id === roomId)))
+    return { booked: false, reason: "room not free every night" };
+
+  // The guest, found by phone as TiBook finds them, or added.
+  let guest: any = await Guest.findOne({ host: redirectHost(String(host._id)), phone: { $regex: phoneRegex(request.guestPhone) } });
+  let newGuest = false;
+  if (!guest) {
+    // Their rates start at each room's default (host, 2026-12-17: "The rate
+    // for the NEW guest can be set based on the default room rate"), written
+    // on, as the host writes rates when adding a guest, so the welcome text
+    // can tell them, and so a later change to a room's price is a decision
+    // about them rather than something that silently moves under them.
+    const rooms: any[] = await Room.find({ host: host._id, active: true }).select("_id price").lean();
+    try {
+      guest = await new Guest({
+        name: cleanGuestName(String(request.guestName ?? "")),
+        phone: request.guestPhone,
+        host: redirectHost(String(host._id)),
+        numberOfGuests: Math.max(1, Number(request.numberOfGuests) || 1),
+        pricing: rooms.filter((r) => typeof r.price === "number").map((r) => ({ room: r._id, price: r.price })),
+      }).save();
+    } catch (error: any) {
+      return { booked: false, reason: `guest not added: ${error?.message ?? error}` };
+    }
+    newGuest = true;
+  }
+
+  // bookDays checks the nights again and throws if one was taken meanwhile.
+  let days: any[];
+  try {
+    days = await dayResolvers.Mutation.bookDays(null, {
+      calendar: host.calendar,
+      date: `${first}T00:00:00`,
+      guest: guest._id,
+      isAirBnB: false,
+      numberOfGuests: request.numberOfGuests,
+      room: room._id,
+      duration: nights,
+      reserved: true,
+    });
+  } catch (error: any) {
+    return { booked: false, reason: `not booked: ${error?.message ?? error}` };
+  }
+  const booking = days
+    .flatMap((d: any) => d.bookings ?? [])
+    .find(
+      (b: any) =>
+        String(b.room?._id ?? b.room) === roomId &&
+        String(b.guest?._id ?? b.guest) === String(guest._id) &&
+        b.startDate &&
+        keyOf(b.startDate) === first,
+    );
+  const price = Number(booking?.price ?? 0);
+
+  // Deal nights: only those still deal nights today, and only where the deal
+  // is below what the guest would pay anyway (TiBook's stayPriceWithDeals).
+  const deals: any[] = await LastMinuteDeal.find({
+    host: host._id,
+    room: room._id,
+    night: { $in: stay.filter((n) => dealNights(today).includes(n)) },
+  }).lean();
+  const cheaper = deals.filter((d) => d.price < price);
+  const dealOff = cheaper.reduce((s, d) => s + (price - d.price), 0);
+  const fees: { label: string; amount: number }[] = [];
+  if (dealOff > 0) fees.push({ label: DEAL_FEE_LABEL, amount: -dealOff });
+  // The loyalty discount on the other nights. A deal night already sells below
+  // the guest's rate; both off the same night would be a discount on a discount.
+  const loyalty = loyaltyFee(Number(guest.loyaltyDiscountPerNight) || 0, nights - cheaper.length);
+  if (loyalty) fees.push(loyalty);
+  if (fees.length > 0 && booking?._id) {
+    await dayResolvers.Mutation.updateBookingFees(null, { _id: String(booking._id), fees });
+  }
+
+  // Unused credit, each one claimed on its own so it can only ever come off once.
+  let creditUsed = 0;
+  for (const c of (guest.credits ?? []).filter((c: any) => !c.used)) {
+    const claimed = await Guest.updateOne(
+      { _id: guest._id, credits: { $elemMatch: { _id: c._id, used: { $ne: true } } } },
+      { $set: { "credits.$.used": true, "credits.$.usedOn": today } },
+    );
+    if (claimed.modifiedCount === 1) creditUsed += Number(c.amount) || 0;
+  }
+
+  await BookingRequest.updateOne(
+    { _id: request._id },
+    {
+      $set: {
+        status: "confirmed",
+        autoBook: { at: now, guest: guest._id, newGuest, price, fees, creditUsed, welcomeTextedAt: null, confirmTextedAt: null },
+      },
+    },
+  );
+  return { booked: true };
+};

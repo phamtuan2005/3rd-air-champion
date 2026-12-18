@@ -187,7 +187,9 @@ describe("the public API", () => {
     expect(sent.status).toBe(200);
     expect(sent.body.sent).toBe(true);
     const saved: any = await BookingRequest.findOne({ host: s.host._id }).lean();
-    expect(saved).toMatchObject({ guestName: "Mai Tran", duration: 2, status: "pending", source: "assistant" });
+    // "confirmed": the room is free, so the server books it as it arrives
+    // (util/autoBookRequest, 2026-12-17). It used to wait "pending" for the host.
+    expect(saved).toMatchObject({ guestName: "Mai Tran", duration: 2, status: "confirmed", source: "assistant" });
   });
 
   it("says plainly when the house is not set up", async () => {

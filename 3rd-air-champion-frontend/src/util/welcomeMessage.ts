@@ -16,16 +16,28 @@ export const welcomeMessage = ({
   rates,
   bookUrl,
   sender,
+  firstStay = false,
 }: {
   guestName: string;
   rates: { room: string; price: number }[];
   bookUrl: string;
   sender?: string;
+  /**
+   * A guest the server added by itself because their first booking request
+   * came in (util/autoBookRequest, 2026-12-17). They have never stayed, so
+   * calling them a "loyal returning guest" would be the first thing we got
+   * wrong about them.
+   */
+  firstStay?: boolean;
 }) => {
   const first = guestName.trim().split(/\s+/)[0] || "there";
   // The host's own words (2026-11-03). A guest is added to the list once they
   // are coming back, so the welcome greets them as a returning guest.
-  const lines = [`Hi ${first}, welcome to TT House! I am so glad to have you as a loyal returning guest.`];
+  const lines = [
+    firstStay
+      ? `Hi ${first}, welcome to TT House! Thank you for booking your first stay with us. Your booking details follow in my next message.`
+      : `Hi ${first}, welcome to TT House! I am so glad to have you as a loyal returning guest.`,
+  ];
   if (rates.length > 0) {
     lines.push(
       "",
