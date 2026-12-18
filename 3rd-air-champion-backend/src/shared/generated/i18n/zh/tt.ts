@@ -119,6 +119,12 @@ export const tt: Record<string, string> = {
   "The price is flexible within {range} a night; {host} will text you one that works for you both.": "价格在每晚 {range} 之间灵活调整，{host} 会通过短信告诉您双方都满意的价格。",
   "Family — no charge, as agreed with {host}.": "家人，免费，已与 {host} 商定。",
   "Your price: ${rate}/night, as agreed with {host}.": "您的价格：${rate}/晚，已与 {host} 商定。",
+  // Requests book themselves on arrival since 2026-12-17; these say so.
+  "If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.": "发送时如果房间仍空着，就会立即为您订好——{host} 会发短信确认。",
+  "Booked ✓ {room} — {stay} is yours.": "已预订 ✓ {room} — {stay}",
+  "{host}'s confirmation comes by text within a few minutes.": "{host} 的确认短信几分钟内就会发到。",
+  "You can book any number of nights here, even one.": "在这里可以预订任意晚数，一晚也可以。",
+  "If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.": "如果房间空着，会立即为您订好——{host} 会发短信确认。",
   "Nothing is booked until {host} confirms — you'll hear back by text.": "{host} 确认后才算预订成功，您会收到短信回复。",
   "Start over": "重新开始",
   "How many guests? {room} sleeps up to {max}.": "几位入住？{room} 最多住{max}人。",

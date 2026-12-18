@@ -249,7 +249,9 @@ interface Turn {
 
 // What happened to a request TT sent: really sent, or — on the dev server —
 // only shown (ttBookingIsDryRun).
-export type TTSendOutcome = "sent" | "dryRun";
+// "booked": the server booked it on arrival (util/autoBookRequest on the
+// backend); "sent": it reached the host but could not be booked by itself.
+export type TTSendOutcome = "sent" | "booked" | "dryRun";
 
 interface AskTTSheetProps {
   ctx: AskTTContext;
@@ -530,6 +532,16 @@ const AskTTSheet = ({ ctx, hostId, guestName, guestPhone, onBook, testMode, room
             t("Note: {note}", { note: request.notes }),
           ],
           actions: [{ kind: "ask", label: t("Try another booking"), query: "I'd like to book" }],
+        });
+      } else if (outcome === "booked") {
+        // Booked on arrival since 2026-12-17. "Nothing is booked until Anh-Tuan
+        // confirms" told a guest who already had the room to wait for a yes.
+        finish(guestSaid, {
+          lines: [
+            t("Booked ✓ {room} — {stay} is yours.", { room: room.name, stay: stayLine(b.dates) }),
+            t("{host}'s confirmation comes by text within a few minutes.", { host }),
+          ],
+          actions: [{ kind: "bookings", label: t("Open Your bookings") }],
         });
       } else {
         finish(guestSaid, {

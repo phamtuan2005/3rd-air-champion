@@ -328,7 +328,7 @@ export const renderPrivateBathroomGuide = (input: GuidePageInput) => {
       .join("")}</ul>`,
     `<h2>${esc(t("Book direct"))}</h2>`,
     `<p>${esc(
-      t("TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.", {
+      t("TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away and {host} texts you the confirmation.", {
         host: house.hostFirstName,
       }),
     )}</p>`,

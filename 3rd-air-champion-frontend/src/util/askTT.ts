@@ -1378,11 +1378,11 @@ const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnsw
         actions: [chat(ctx, t("Ask {host} about a long stay", { host }))],
       };
     }
-    // TiBook takes a request for any number of nights; the host decides each.
+    // TiBook books any number of nights, and books a free room as it arrives.
     if (has(q, "minimum", "min stay", "maximum", "max stay", "shortest", "longest", "(?:just|only) (?:one|1|a single) night", ...ZH_ASKED.minimum, ...KO_ASKED.minimum, ...ES_ASKED.minimum, ...VI_ASKED.minimum)) {
       category = "booking";
       return {
-        lines: [t("You can ask for any number of nights here, even one. {host} confirms each request.", { host })],
+        lines: [t("You can book any number of nights here, even one.")],
         actions: [{ kind: "ask", label: t("This weekend"), query: "book this weekend" }],
       };
     }

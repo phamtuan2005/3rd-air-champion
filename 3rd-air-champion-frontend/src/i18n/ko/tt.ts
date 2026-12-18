@@ -114,6 +114,12 @@ export const tt: Record<string, string> = {
   "The price is flexible within {range} a night; {host} will text you one that works for you both.": "요금은 1박 {range} 사이에서 유연하게 정해요. {host} 님이 서로 맞는 요금을 문자로 알려 드릴 거예요.",
   "Family — no charge, as agreed with {host}.": "가족 — {host} 님과 합의한 대로 무료예요.",
   "Your price: ${rate}/night, as agreed with {host}.": "요금: 1박에 ${rate} ({host} 님과 합의한 금액).",
+  // Requests book themselves on arrival since 2026-12-17; these say so.
+  "If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.": "보낼 때 아직 비어 있으면 바로 예약돼요 — {host} 님의 확정 문자가 갈 거예요.",
+  "Booked ✓ {room} — {stay} is yours.": "예약 완료 ✓ {room} — {stay}",
+  "{host}'s confirmation comes by text within a few minutes.": "{host} 님의 확정 문자가 몇 분 안에 갈 거예요.",
+  "You can book any number of nights here, even one.": "여기서는 1박이라도 원하는 만큼 예약할 수 있어요.",
+  "If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.": "방이 비어 있으면 바로 예약돼요 — {host} 님의 확정 문자가 갈 거예요.",
   "Nothing is booked until {host} confirms — you'll hear back by text.": "{host} 님이 확정하기 전까지는 예약이 완료된 게 아니에요 — 문자로 답장을 드릴 거예요.",
   "Start over": "처음부터 다시",
   "How many guests? {room} sleeps up to {max}.": "몇 분이 묵으세요? {room} 객실은 최대 {max}명까지 묵을 수 있어요.",

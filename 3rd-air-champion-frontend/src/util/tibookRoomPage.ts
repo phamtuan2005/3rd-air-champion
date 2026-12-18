@@ -498,7 +498,7 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
     ...(stay ? stayVerdict(room, house, stay, text, date) : []),
     "</div>",
     `<p><a class="btn" href="${esc(`${origin}/book`)}">${esc(t("Ask to book on TiBook"))}</a></p>`,
-    `<p>${esc(t("Nothing is booked until {host} confirms — you'll hear back by text.", { host: house.hostFirstName }))}</p>`,
+    `<p>${esc(t("If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.", { host: house.hostFirstName }))}</p>`,
     rooms.length > 1
       ? `<h2>${esc(t("Other rooms"))}</h2><ul>${rooms
           .filter((r) => r.name !== room.name)

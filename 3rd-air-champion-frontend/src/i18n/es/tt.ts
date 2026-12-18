@@ -132,6 +132,12 @@ export const tt: Record<string, string> = {
   "Your price: ${rate}/night, as agreed with {host}.": "Tu precio: ${rate}/noche, como acordaste con {host}.",
   // Says what will happen (the host confirms, then the booking stands) rather
   // than "nothing is booked".
+  // Requests book themselves on arrival since 2026-12-17; these say so.
+  "If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.": "Si sigue libre cuando lo envíes, queda reservado para ti al momento, y la confirmación de {host} te llega por mensaje de texto.",
+  "Booked ✓ {room} — {stay} is yours.": "Reservado ✓ {room} — {stay} es tuyo.",
+  "{host}'s confirmation comes by text within a few minutes.": "La confirmación de {host} te llegará por mensaje de texto en unos minutos.",
+  "You can book any number of nights here, even one.": "Aquí puedes reservar las noches que quieras, incluso una sola.",
+  "If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.": "Si la habitación está libre, queda reservada para ti al momento, y la confirmación de {host} te llega por mensaje de texto.",
   "Nothing is booked until {host} confirms — you'll hear back by text.": "La reserva queda hecha cuando {host} la confirme — te responderá por mensaje de texto.",
   "Start over": "Empezar de nuevo",
   "How many guests? {room} sleeps up to {max}.": "¿Cuántos huéspedes serán? {room} es para {max} personas como máximo.",

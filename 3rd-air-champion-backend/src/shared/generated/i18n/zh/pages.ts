@@ -50,6 +50,7 @@ export const pages: Record<string, string> = {
   "{room}: {text}": "{room}：{text}",
   "In these rooms and the house": "房间和房子里有什么",
   "Book direct": "直接预订",
+  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away and {host} texts you the confirmation.": "TiBook 是这栋房子自己的预订页面。您可以看到哪些晚上有空并选择您的日期；如果房间空着，会立即为您订好，{host} 会发短信确认。",
   "TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.": "TiBook 是这栋房子自己的预订页面：您可以看到哪些晚上有空房，把申请发给 {host}，{host} 会发短信确认。确认之前不算预订成功。",
   "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "这些房间每晚 {range}。告诉 {name} 您的日期，就能商定一个双方都合适的价格。",
 };
