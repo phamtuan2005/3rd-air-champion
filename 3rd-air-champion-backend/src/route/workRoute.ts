@@ -290,11 +290,10 @@ router.post("/schedule", async (req: Request, res: any) => {
     // ARRIVAL_LOOKAHEAD_NIGHTS, not arrivingNeeds' own 30-day default: a guest
     // arriving in a fortnight does not describe tomorrow's clean, and TiMag has
     // looked only 2 nights ahead since the King "(3, sofa)" mix-up.
-    const needs = arrivingNeeds(
-      await loadArrivals(who.doc.host, cleanings),
-      cleanings,
-      ARRIVAL_LOOKAHEAD_NIGHTS,
-    );
+    // Read once and used for both lookaheads below; withReturning so each
+    // arrival says whether its guest has stayed here before (the snacks line).
+    const arrivals = await loadArrivals(who.doc.host, cleanings, { withReturning: true });
+    const needs = arrivingNeeds(arrivals, cleanings, ARRIVAL_LOOKAHEAD_NIGHTS);
     // A booked arrival days away is the WRONG party when the night in between
     // is going to sell. The room takes a walk-in first, and the cleaner lays
     // out beds for somebody who arrives on Monday.
@@ -313,11 +312,7 @@ router.post("/schedule", async (req: Request, res: any) => {
       : { nights: [], stays: [] };
     const sellOdds = roomOccupancyOdds(history.nights);
     const partySizes = roomPartySizeOdds(history.stays);
-    const sameDayArrival = arrivingNeeds(
-      await loadArrivals(who.doc.host, cleanings),
-      cleanings,
-      0,
-    );
+    const sameDayArrival = arrivingNeeds(arrivals, cleanings, 0);
 
     // WHICH ROOMS ACTUALLY TURN OVER — TiMag's own rule, run here rather than
     // written again (scripts/sync-cleaning-rule.js copies it in).
@@ -408,6 +403,11 @@ router.post("/schedule", async (req: Request, res: any) => {
           // Same rule again: the request is the arriving stay's. This is the
           // line the cleaner reads it on (host, 2026-11-24).
           specialRequest: estimating ? "" : need?.specialRequest ?? "",
+          // The arriving guest has stayed here before, so the room gets a
+          // treat (host, 2026-12-18: "very important for the cleaners"). The
+          // stay's, like the sofa bed: an estimated party is nobody yet, and
+          // a stranger cannot be welcomed back.
+          returningGuest: estimating ? false : !!need?.returning,
           // The guest LEAVING this morning asked to stay late: the room is
           // cleaned last, from `lateCheckoutAt` ("1pm", or "" if nobody wrote
           // the hour down). Unlike the fields above it belongs to the stay

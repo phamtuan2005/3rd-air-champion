@@ -14,6 +14,7 @@ import GuestFigures from "../components/shared/GuestFigures";
 import SofaBedTag from "../components/shared/SofaBedTag";
 import EarlyCheckinTag from "../components/shared/EarlyCheckinTag";
 import SpecialRequestTag from "../components/shared/SpecialRequestTag";
+import SnacksTag from "../components/shared/SnacksTag";
 import MonthlyBars from "../components/shared/MonthlyBars";
 import { verdictLabel } from "../util/feedbackVerdict";
 import FeedbackReply from "../components/shared/FeedbackReply";
@@ -938,6 +939,8 @@ const TiWork = () => {
                                   ? "rounded-xl border-2 border-blue-400 bg-blue-50 px-2 py-1.5"
                                   : r.specialRequest
                                   ? "rounded-xl border-2 border-teal-300 px-2 py-1.5"
+                                  : r.returningGuest
+                                  ? "rounded-xl border-2 border-amber-400 px-2 py-1.5"
                                   : ""
                             }`}
                           >
@@ -960,6 +963,15 @@ const TiWork = () => {
                           {r.earlyCheckin && (
                             <div>
                               <EarlyCheckinTag on wrap label="Early check-in · clean first" />
+                            </div>
+                          )}
+                          {/* Snacks for a returning guest, INSIDE the room's
+                              outline like the early check-in, so it is plain
+                              which room gets the bag (host, 2026-12-18: "very
+                              important for the cleaners"). */}
+                          {r.returningGuest && (
+                            <div>
+                              <SnacksTag on />
                             </div>
                           )}
                           {/* When to start, not only that it is late: the
