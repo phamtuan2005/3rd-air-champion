@@ -5,6 +5,7 @@ import {
   bookHtml,
   cleanOrigin,
   connectorUrl,
+  frontDoorScript,
   isPlaceholderOrigin,
   llmsTxt,
   PLACEHOLDER_ORIGIN,
@@ -185,5 +186,43 @@ describe("TiBook's live structured data", () => {
       "https://tibook.test/api/assistant/mcp",
       "https://tibook.test/api/public/v1/booking-requests/prepare",
     ]);
+  });
+});
+
+// Anh-Tuan: "Should be https://booktthouse.com". A guest types the bare domain,
+// and "/" is TiMag in this app, so the domain has to open TiBook on its own.
+describe("the front door on TiBook's own domain", () => {
+  const run = (script: string, href: string) => {
+    const url = new URL(href);
+    let went: string | null = null;
+    const location = {
+      hostname: url.hostname,
+      pathname: url.pathname,
+      search: url.search,
+      hash: url.hash,
+      replace: (to: string) => {
+        went = to;
+      },
+    };
+    new Function("location", script.replace(/^<script>|<\/script>$/g, ""))(location);
+    return went;
+  };
+  const door = frontDoorScript("https://booktthouse.com");
+
+  it("sends the bare domain and its www. name to TiBook, keeping the language", () => {
+    expect(run(door, "https://booktthouse.com/")).toBe("/book");
+    expect(run(door, "https://www.booktthouse.com/?lang=vi")).toBe("/book?lang=vi");
+  });
+
+  it("leaves every other path alone, so the host still reaches TiMag's sign-in there", () => {
+    for (const href of ["https://booktthouse.com/book", "https://booktthouse.com/login", "https://booktthouse.com/work"]) {
+      expect(run(door, href)).toBeNull();
+    }
+  });
+
+  it("never touches the CloudFront address, where / is the host's TiMag", () => {
+    expect(run(door, "https://d1f5i4gx320d8t.cloudfront.net/")).toBeNull();
+    expect(frontDoorScript("https://d1f5i4gx320d8t.cloudfront.net")).toBe("");
+    expect(frontDoorScript(PLACEHOLDER_ORIGIN)).toBe("");
   });
 });
