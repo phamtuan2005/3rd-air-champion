@@ -45,6 +45,10 @@ export interface WorkShift {
     // The arriving stay's special request, in the host's words. "" or absent
     // when there is none, or when the headcount is only an estimate.
     specialRequest?: string;
+    // The arriving guest has stayed here before, so the cleaner puts out the
+    // snacks. False when the headcount is only an estimate: nobody is booked
+    // yet, so nobody can be welcomed back.
+    returningGuest?: boolean;
     // The guest LEAVING this morning has a late checkout: clean this room
     // last. `lateCheckoutAt` is the hour read from the host's words ("1pm"),
     // "" when nobody wrote it down; the minutes order two late rooms.

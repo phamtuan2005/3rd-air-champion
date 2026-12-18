@@ -40,6 +40,9 @@ export interface Arrival {
   specialRequest?: string;
   // The guest asked to get in before the usual check-in time.
   earlyCheckin?: boolean;
+  // The guest has stayed here before (util/returningGuests). Only filled in
+  // where the caller asked loadArrivals for it.
+  returning?: boolean;
 }
 
 export interface ArrivalNeed {
@@ -52,6 +55,9 @@ export interface ArrivalNeed {
   // today, and a tag that is wrong most of the time is one cleaners stop
   // reading.
   earlyCheckin: boolean;
+  // A returning guest's stay: the cleaner puts out a treat. Same rule as the
+  // sofa bed — it belongs to the next stay the room is made up for.
+  returning: boolean;
 }
 
 // For each cleaning (date + room), the headcount of the next stay to begin in
@@ -74,6 +80,7 @@ export const arrivingNeeds = (
         sofaBed: !!a.sofaBed,
         specialRequest: a.specialRequest ?? "",
         earlyCheckin: !!a.earlyCheckin,
+        returning: !!a.returning,
       });
   }
 

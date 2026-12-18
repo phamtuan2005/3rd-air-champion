@@ -1,6 +1,9 @@
+import mongoose from "mongoose";
 import Host from "../model/hostSchema";
 import Day from "../model/daySchema";
+import Guest from "../model/guestSchema";
 import { Arrival, LOOKAHEAD_DAYS, dayKey, shiftKey } from "./arrivingGuests";
+import { GuestIdentity, StayStart, isReturningStay } from "./returningGuests";
 import { HISTORY_WINDOW_DAYS, NightSample, StaySample } from "./roomLikelihood";
 
 // The arrivals on the books for a host, over the window a set of cleanings can
@@ -10,9 +13,14 @@ import { HISTORY_WINDOW_DAYS, NightSample, StaySample } from "./roomLikelihood";
 //
 // Scoped to the host's own calendar. TiWork once read across every host document
 // in the database and told a cleaner about a room that was not theirs.
+//
+// `withReturning`: also mark each arrival a returning guest's or not (see
+// util/returningGuests). Asked for by TiWork only, since it costs a look back
+// through the guests' earlier stays that TiMag's Hours queue does not need.
 export const loadArrivals = async (
   hostId: unknown,
   cleanings: { date: string; roomId: string }[],
+  { withReturning = false }: { withReturning?: boolean } = {},
 ): Promise<Arrival[]> => {
   if (cleanings.length === 0) return [];
 
@@ -26,17 +34,21 @@ export const loadArrivals = async (
   const days: any[] = await Day.find({
     calendar: host.calendar,
     date: { $gte: from, $lte: to },
-  }).select("date bookings.room bookings.startDate bookings.numberOfGuests bookings.sofaBed bookings.specialRequest bookings.earlyCheckin");
+  }).select(
+    "date bookings.room bookings.startDate bookings.endDate bookings.numberOfGuests bookings.sofaBed bookings.specialRequest bookings.earlyCheckin bookings.guest bookings.alias bookings.description",
+  );
 
   // Arrivals only: a booking is written onto every night of its stay, and the
   // guests this cleaning is for are the ones whose stay STARTS — not the ones
   // already halfway through it.
   const out: Arrival[] = [];
+  const stays: StayStart[] = [];
   for (const day of days) {
     const key = dayKey(day.date);
     for (const b of day.bookings ?? []) {
       if (!b.room || !b.startDate) continue;
       if (dayKey(b.startDate) !== key) continue;
+      stays.push(stayStartOf(b, key));
       out.push({
         date: key,
         roomId: String(b.room),
@@ -47,7 +59,66 @@ export const loadArrivals = async (
       });
     }
   }
+  if (withReturning && out.length > 0) {
+    const returning = await markReturning(hostId, host.calendar, stays);
+    out.forEach((a, i) => (a.returning = returning[i]));
+  }
   return out;
+};
+
+const stayStartOf = (b: any, start: string): StayStart => ({
+  guestId: b.guest ? String(b.guest) : "",
+  alias: String(b.alias ?? ""),
+  description: String(b.description ?? ""),
+  start,
+  lastNight: b.endDate ? dayKey(b.endDate) : start,
+});
+
+// For each arriving stay, whether its guest has been here before. One look back
+// through the earlier stays of only the guests arriving (and of the AirBnB
+// placeholder, whose stays are told apart by alias), read one row per STAY.
+const markReturning = async (hostId: unknown, calendar: unknown, stays: StayStart[]): Promise<boolean[]> => {
+  const placeholder: any = await Guest.findOne({ host: hostId, name: "AirBnB" }).select("_id").lean();
+  const placeholderId = placeholder?._id ? String(placeholder._id) : "";
+  const guestIds = [...new Set(stays.map((s) => s.guestId).filter(Boolean))];
+  if (guestIds.length === 0) return stays.map(() => false);
+
+  const people: any[] = await Guest.find({ _id: { $in: guestIds.filter((id) => id !== placeholderId) } })
+    .select("name phone")
+    .lean();
+  const guestsById = new Map<string, GuestIdentity>(
+    people.map((g) => [String(g._id), { name: String(g.name ?? ""), phone: String(g.phone ?? "") }]),
+  );
+
+  const lookFor = [...new Set([...guestIds, ...(placeholderId ? [placeholderId] : [])])].map(
+    (id) => new mongoose.Types.ObjectId(id),
+  );
+  const latest = stays.map((s) => s.start).sort()[stays.length - 1];
+  // Grouped in the database to one row per stay: a stay is written onto every
+  // night it covers, and a long one would otherwise come back once a night.
+  const rows: any[] = await Day.aggregate([
+    { $match: { calendar, date: { $lt: new Date(latest + "T00:00:00.000Z") } } },
+    { $unwind: "$bookings" },
+    {
+      $match: {
+        "bookings.guest": { $in: lookFor },
+        "bookings.startDate": { $ne: null },
+        // A night AirBnB closed is not a stay anybody had.
+        "bookings.airbnbBlocked": { $ne: true },
+      },
+    },
+    {
+      $group: {
+        _id: { guest: "$bookings.guest", alias: "$bookings.alias", startDate: "$bookings.startDate" },
+        endDate: { $max: "$bookings.endDate" },
+        description: { $first: "$bookings.description" },
+      },
+    },
+  ]);
+  const past: StayStart[] = rows.map((r) =>
+    stayStartOf({ guest: r._id.guest, alias: r._id.alias, description: r.description, endDate: r.endDate }, dayKey(r._id.startDate)),
+  );
+  return stays.map((s) => isReturningStay(s, past, placeholderId, guestsById));
 };
 
 // The trailing history the likely-headcount estimate is measured off: how often
