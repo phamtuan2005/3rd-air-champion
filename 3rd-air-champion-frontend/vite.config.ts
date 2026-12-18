@@ -94,7 +94,7 @@ export default defineConfig({
         // TiBook installed and taps a link to /rooms/king (a room's public
         // page, served by the backend) would get TiMag instead. Search engines
         // and assistants have no worker and were never affected.
-        navigateFallbackDenylist: [/^\/rooms(?:\/|$|\?)/, /^\/api\//, /^\/(?:llms|robots)\.txt$/, /^\/sitemap\.xml$/],
+        navigateFallbackDenylist: [/^\/rooms(?:\/|$|\?)/, /^\/(?:milpitas-private-room-private-bathroom|near-great-mall-milpitas-bart|engineers-nurses-silicon-valley)(?:\/|$|\?)/, /^\/api\//, /^\/(?:llms|robots)\.txt$/, /^\/sitemap\.xml$/],
         // The one JS bundle passed workbox's 2 MiB default (2026-10-06, the TT
         // reviews commit took it to 2.10 MB) and the build FAILED, so nothing
         // could be deployed. Skipping the file instead would be worse than

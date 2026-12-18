@@ -485,9 +485,36 @@ search engine or an assistant to find. So:
 - `sitemap.xml` lists `/book`, `/rooms` and every room page in six languages,
   with hreflang alternates; `robots.txt` allows them and the public API.
 
-**CloudFront has to send `/rooms` and `/rooms/*` to the backend**, as it sends
-`/api/*`, or the room pages are S3's 404. Add those behaviors before deploying
-the frontend whose sitemap names them.
+- **Guide pages** (Anh-Tuan, 2026-12-17, "Generic discovery, part 2"). Once
+  the room pages were up, a search by name found TiBook, but a cold one did
+  not: "private room private bathroom Milpitas book direct", and the same in
+  Chinese, put the house's own Airbnb listing first and TiBook nowhere. Three
+  pages answer those guests in their words, then link to the rooms that fit
+  (`util/tibookGuidePages.ts`, served by `guidePagesRouter` in the backend's
+  `route/roomPagesRoute.ts`, addresses in `GUIDE_PAGES` in `tibookSite.ts`):
+  - `/milpitas-private-room-private-bathroom`: the rooms with their own
+    bathroom, the smart toilet, desk, parking, price, cancellation, booking
+    direct. English and Chinese (`?lang=zh`), because the Chinese search was
+    tested and lost. Other languages only if TiMag's visitor numbers ask.
+  - `/near-great-mall-milpitas-bart`: the Great Mall, the Milpitas BART and
+    VTA station, Levi's Stadium, SJC, and every room. English.
+  - `/engineers-nurses-silicon-valley`: weekday and long stays, the desk, the
+    kitchen, the drive to work (Kaiser Santa Clara, campuses), and the house
+    rules as TiBook shows them to a stranger (TT's scrub). English.
+
+  **Drive times and the laundry come only from the host.** `NEAR_THE_HOUSE`,
+  `WORK_PLACES` and `HOUSE_LAUNDRY` start empty, and a page says nothing about
+  what is empty: a place is named without a time, and laundry is left off.
+  A guess there is a promise a guest plans a shift around.
+
+  Every room page and the rooms page link to the guides ("Which room fits your
+  stay", in the reader's language), and so do `/book`'s `<noscript>`,
+  `llms.txt` and the sitemap. The house's schema.org address now names the
+  city, Milpitas (never the street), as the Airbnb listing already does.
+
+**CloudFront has to send `/rooms`, `/rooms/*` and the three guide paths to the
+backend**, as it sends `/api/*`, or those pages are S3's 404. Add those
+behaviors before deploying the frontend whose sitemap names them.
 
 **A domain of its own** (Anh-Tuan's to do; nothing here buys or points one):
 
@@ -500,8 +527,10 @@ the frontend whose sitemap names them.
    domain under Alternate domain names and pick that certificate.
 4. At the DNS host: the domain as an ALIAS/ANAME (or a CNAME for `www.`) to
    `d1f5i4gx320d8t.cloudfront.net`. On Route 53, an A + AAAA alias record.
-5. CloudFront behaviors `/rooms` and `/rooms/*`: the backend origin, the same
-   origin request policy as `/api/*`, caching disabled, GET/HEAD.
+5. CloudFront behaviors `/rooms`, `/rooms/*`, `/milpitas-private-room-private-bathroom`,
+   `/near-great-mall-milpitas-bart` and `/engineers-nurses-silicon-valley`: the
+   backend origin, the same origin request policy as `/api/*` (it must pass the
+   query string, for `?lang=`), caching disabled, GET/HEAD.
 6. Set `TIBOOK_ORIGIN` in `src/util/tibookSite.ts` to `https://<domain>`, run
    `npm run build` in the backend (it copies the file), and deploy both apps.
 7. Add `https://<domain>` to the backend's `CLIENT_ORIGIN` so TiBook's own

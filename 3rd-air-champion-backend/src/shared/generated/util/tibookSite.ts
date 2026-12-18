@@ -74,3 +74,32 @@ export const roomSlug = (name: string) =>
     .replace(/^-+|-+$/g, "");
 
 export const roomPageUrl = (origin: string, roomName: string) => `${roomsUrl(origin)}/${roomSlug(roomName)}`;
+
+// ── Guide pages ──────────────────────────────────────────────────────────────
+//
+// Three pages that answer the guest who does not know TT House exists yet
+// (Anh-Tuan, 2026-12-17, "Generic discovery"). A search for TT House or
+// TiBook by name found TiBook; a search for "private room private bathroom
+// Milpitas book direct", in English or in Chinese, found the house's own
+// Airbnb listing and never TiBook, because nothing TiBook served used those
+// words — the room pages say a room's name, not the question a guest types.
+// Each guide page answers one such guest and then links to the rooms that fit.
+//
+// Served by the backend (route/guidePagesRoute) like /rooms, for the same
+// reason: they quote the live price range and cancellation terms. Each path
+// is a CloudFront behavior to the backend, like /rooms (TIBOOK.md).
+//
+// `langs` is what each is written in. The private-bathroom page has Chinese
+// because the Chinese search was tested and lost; the others are English
+// until TiMag's visitor numbers show a demand for more.
+export const GUIDE_PAGES = [
+  { key: "privateBathroom", path: "/milpitas-private-room-private-bathroom", langs: ["en", "zh"] },
+  { key: "greatMall", path: "/near-great-mall-milpitas-bart", langs: ["en"] },
+  { key: "workStays", path: "/engineers-nurses-silicon-valley", langs: ["en"] },
+] as const;
+
+export type GuideKey = (typeof GUIDE_PAGES)[number]["key"];
+
+export const guidePage = (key: GuideKey) => GUIDE_PAGES.find((g) => g.key === key)!;
+
+export const guideUrl = (origin: string, key: GuideKey) => `${cleanOrigin(origin)}${guidePage(key).path}`;

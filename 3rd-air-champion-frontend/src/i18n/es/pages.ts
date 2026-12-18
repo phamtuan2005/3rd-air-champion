@@ -25,4 +25,23 @@ export const pages: Record<string, string> = {
   "The street address is sent once {host} confirms your stay.": "Te enviamos la dirección cuando {host} confirme tu estadía.",
   "Pick a check-in from today on, for up to {n} nights.": "Elige una llegada desde hoy, para un máximo de {n} noches.",
   "For AI assistants": "Para asistentes de IA",
+  // The guide pages (util/tibookGuidePages) and the links to them.
+  "Which room fits your stay": "La habitación que va con tu estadía",
+  "Private room with a private bathroom in Milpitas": "Habitación privada con baño privado en Milpitas",
+  "Near the Great Mall and Milpitas BART": "Cerca del Great Mall y de la estación BART de Milpitas",
+  "For engineers and nurses working in Silicon Valley": "Para ingenieros y personal de enfermería que trabajan en Silicon Valley",
+  // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);
+  // these lines are ready for when visitors show demand for this language.
+  "Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley": "Habitaciones privadas con baño propio e inodoro inteligente en Milpitas, Silicon Valley",
+  "Book direct with {host} on TiBook": "Reserva directo con {host} en TiBook",
+  "A private room with its own bathroom in Milpitas": "Una habitación privada con baño propio en Milpitas",
+  "TT House is a house in {city}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door.": "TT House es una casa en {city}, en Silicon Valley, donde vive el anfitrión. Cada habitación es privada y tiene cerradura en la puerta.",
+  "{rooms} each have their own bathroom, attached to the room.": "{rooms} tienen cada una su propio baño, dentro de la habitación.",
+  "Right now the bathrooms are shared.": "Por ahora los baños son compartidos.",
+  "The bathroom": "El baño",
+  "{room}: {text}": "{room}: {text}",
+  "In these rooms and the house": "En estas habitaciones y en la casa",
+  "Book direct": "Reserva directo",
+  "TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.": "TiBook es la página de reservas de la propia casa. Ves qué noches están libres, le envías tu solicitud a {host} y {host} te confirma por mensaje de texto. Hasta entonces no hay nada reservado.",
+  "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "Estas habitaciones cuestan {range} la noche. Dile a {name} tus fechas y encontrarán un precio que les funcione a los dos.",
 };
