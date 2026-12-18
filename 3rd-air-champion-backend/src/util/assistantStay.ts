@@ -89,7 +89,36 @@ export interface ReadBackInput {
   priceRange: string | null;
   /** The cancellation headline, or "" when the host has not set the policy. */
   cancellation: string;
+  /** Last-minute deals on nights of this stay, soonest first (util/lastMinuteDeal). */
+  deals?: { night: string; price: number }[];
 }
+
+const dollars = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
+/**
+ * The read-back's price line. A last-minute deal is an exact price the host
+ * has put on TiBook for everyone to see, so it is said as one: the page showed
+ * Chill tonight at $55 while this said "flexible within $60–$70" (host,
+ * 2026-12-18), so a guest would have been read a higher price by their own
+ * assistant than TiBook showed them.
+ */
+const priceLine = (r: ReadBackInput): string => {
+  const deals = (r.deals ?? []).filter((d) => r.nights.includes(d.night));
+  if (deals.length === 0)
+    return r.priceRange
+      ? `The price is flexible within ${r.priceRange} a night; ${r.hostFirstName} will text the guest one that works for both.`
+      : `${r.hostFirstName} will text the guest the price for these nights.`;
+  const each = deals.map((d) => `${dollars(d.price)} the night of ${dayWords(d.night)}`).join(" and ");
+  if (deals.length === r.nights.length) {
+    const total = deals.reduce((s, d) => s + d.price, 0);
+    return r.nights.length === 1
+      ? `The price is ${dollars(total)}, a last-minute deal for the night of ${dayWords(deals[0].night)}.`
+      : `The price is ${dollars(total)} for the ${r.nights.length} nights, all on last-minute deals: ${each}.`;
+  }
+  return r.priceRange
+    ? `Last-minute deal: ${each}. The other nights are flexible within ${r.priceRange} a night; ${r.hostFirstName} will text the guest one that works for both.`
+    : `Last-minute deal: ${each}. ${r.hostFirstName} will text the guest the price for the other nights.`;
+};
 
 /**
  * The request in words, for the assistant to show the guest before sending.
@@ -102,7 +131,8 @@ export interface ReadBackInput {
  * Never a guest's own rate: the connector does not look a guest up by phone
  * (that would tell a stranger who has stayed here), so the price is the range
  * TiBook shows anyone, and the host texts the exact figure — family rates
- * included, which stay between the host and the family.
+ * included, which stay between the host and the family. A last-minute deal is
+ * the one exact figure it says (priceLine): TiBook shows it to anyone too.
  */
 export const readBack = (r: ReadBackInput): string[] => {
   const first = r.nights[0];
@@ -115,9 +145,7 @@ export const readBack = (r: ReadBackInput): string[] => {
       : `The guest sleeps there the nights of ${dayWords(first)} through ${dayWords(last)}.`,
     `Arriving after midnight still counts as the night before: a guest arriving at 1am on ${dayWords(addNights(first, 1))} needs check-in ${dayWords(first)}.`,
     `${r.guests} guest${r.guests === 1 ? "" : "s"} · under ${r.guestName}, ${r.guestPhone}`,
-    r.priceRange
-      ? `The price is flexible within ${r.priceRange} a night; ${r.hostFirstName} will text the guest one that works for both.`
-      : `${r.hostFirstName} will text the guest the price for these nights.`,
+    priceLine(r),
     ...(r.cancellation ? [`${r.cancellation}.`] : []),
     `Nothing is booked until ${r.hostFirstName} confirms — the guest will hear back by text.`,
   ];

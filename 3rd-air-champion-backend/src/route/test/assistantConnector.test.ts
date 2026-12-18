@@ -8,6 +8,7 @@ import Day from "../../model/daySchema";
 import Guest from "../../model/guestSchema";
 import BookingRequest from "../../model/bookingRequestSchema";
 import TTReviews from "../../model/ttReviewsSchema";
+import LastMinuteDeal from "../../model/lastMinuteDealSchema";
 import { createMockHost } from "../../model/test/util/mockHost";
 import { addNights, houseToday } from "../../util/houseNights";
 import { createBookingRequest } from "../../util/createBookingRequest";
@@ -476,6 +477,97 @@ describe("sending a request", () => {
     ]);
     expect(both.filter((r) => !r.isError)).toHaveLength(1);
     expect(await BookingRequest.countDocuments({ host: s.host._id })).toBe(1);
+  });
+});
+
+// The host put Chill on at $55 for tonight; TiBook showed $55 and this said
+// $60–$70 with no deal (2026-12-18), so a guest's assistant quoted more than
+// the page. A deal is the one exact price the connector gives.
+describe("a last-minute deal", () => {
+  const deal = async (s: Awaited<ReturnType<typeof setup>>, n: number, price = 55) =>
+    LastMinuteDeal.create({ host: s.host._id, room: s.chill._id, night: night(n), price });
+
+  it("is listed on its room, beside the usual range", async () => {
+    const s = await setup();
+    await deal(s, 0);
+    const { data } = await call("list_rooms");
+    expect(data.today_at_the_house).toBe(today);
+    const chill = data.rooms.find((r: any) => r.name === "Chill");
+    expect(chill.last_minute_deals).toEqual([{ night: night(0), price_usd: 55 }]);
+    expect(chill.price_per_night_usd).toContain("$60–$70");
+    expect(chill.price_per_night_usd).toContain("last-minute deal: $55");
+    expect(chill.price_per_night_usd).toContain("(tonight)");
+    expect(data.rooms.find((r: any) => r.name === "King").last_minute_deals).toEqual([]);
+  });
+
+  it("is the price check_availability gives for tonight, exactly", async () => {
+    const s = await setup();
+    await deal(s, 0);
+    const { data } = await call("check_availability", { check_in: night(0), check_out: night(1) });
+    const chill = data.free_for_the_whole_stay.find((r: any) => r.room === "Chill");
+    expect(chill.price_per_night_usd).toBe("$55 a night, a last-minute deal (usually $60–$70)");
+    expect(chill.price).toMatchObject({
+      per_night: { min: 55, max: 55 },
+      whole_stay: { min: 55, max: 55, nights: 1 },
+      last_minute_deals: [{ night: night(0), price: 55 }],
+      usual_per_night: { min: 60, max: 70 },
+      exact: true,
+    });
+    // King has no deal and keeps its range.
+    expect(data.free_for_the_whole_stay.find((r: any) => r.room === "King").price).toMatchObject({
+      per_night: { min: 75, max: 85 },
+      whole_stay: { min: 75, max: 85, nights: 1 },
+    });
+  });
+
+  it("prices only the nights it covers, the rest at the range", async () => {
+    const s = await setup();
+    await deal(s, 0);
+    const { data } = await call("check_availability", { check_in: night(0), check_out: night(2) });
+    const chill = data.free_for_the_whole_stay.find((r: any) => r.room === "Chill");
+    expect(chill.price).toMatchObject({ per_night: { min: 55, max: 70 }, whole_stay: { min: 115, max: 125, nights: 2 }, exact: false });
+  });
+
+  it("makes its room the cheapest when it is", async () => {
+    const s = await setup();
+    await Room.updateOne({ _id: s.chill._id }, { price: 90 });
+    await deal(s, 0);
+    const { data } = await call("check_availability", { check_in: night(0), check_out: night(1), room_wants: "cheapest" });
+    expect(data.free_for_the_whole_stay.map((r: any) => r.room)).toEqual(["Chill", "King"]);
+  });
+
+  it("is read back to the guest as the price, and given as the stay's price", async () => {
+    const s = await setup();
+    await deal(s, 0);
+    const prep = await call("prepare_booking_request", {
+      room: "Chill",
+      check_in: night(0),
+      check_out: night(1),
+      guests: 1,
+      guest_name: "Mai Tran",
+      guest_phone: "(408) 555-0123",
+    });
+    const said = prep.data.read_back.join("\n");
+    expect(said).toContain("The price is $55, a last-minute deal for the night of");
+    expect(said).not.toContain("$60–$70");
+    expect(prep.data.price).toMatchObject({ whole_stay: { min: 55, max: 55, nights: 1 }, exact: true });
+  });
+
+  it("is not given for a room that has been taken since", async () => {
+    const s = await setup();
+    await deal(s, 0);
+    await Day.create({ calendar: s.calendar, date: at(night(0)), blockedRooms: [s.chill._id] });
+    const { data } = await call("list_rooms");
+    expect(data.rooms.find((r: any) => r.name === "Chill").last_minute_deals).toEqual([]);
+  });
+
+  it("is not given further out than the deal nights", async () => {
+    const s = await setup();
+    await deal(s, 0);
+    const { data } = await call("check_availability", { check_in: night(10), check_out: night(11) });
+    const chill = data.free_for_the_whole_stay.find((r: any) => r.room === "Chill");
+    expect(chill.price_per_night_usd).toBe("$60–$70");
+    expect(chill.price.last_minute_deals).toBeUndefined();
   });
 });
 

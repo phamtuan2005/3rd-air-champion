@@ -11,7 +11,8 @@ import { bathroomTypeOf, getRoomFacts, getRoomPhotos, houseBathrooms, houseKitch
 import { priceRangeOf, priceRangeText } from "../shared/generated/util/priceRange";
 import { formatCancellationPolicy } from "../shared/generated/util/cancellationPolicy";
 import { addNights, houseToday, loadHouseNights } from "../util/houseNights";
-import { MAX_NIGHTS, findRoomByName, phoneLooksReal, readBack, readStay } from "../util/assistantStay";
+import { MAX_NIGHTS, dayWords, findRoomByName, phoneLooksReal, readBack, readStay } from "../util/assistantStay";
+import { liveDeals } from "../util/lastMinuteDeal";
 import { applyPreference, readRoomWords } from "../util/assistantRoomWords";
 import { createBookingRequest } from "../util/createBookingRequest";
 import { scrub } from "../shared/generated/util/guestScrub";
@@ -174,6 +175,49 @@ const priceText = (room: HouseRoom) => {
   return range ? priceRangeText(range) : null;
 };
 
+// ── Last-minute deals ────────────────────────────────────────────────────────
+//
+// The host put Chill on at $55 for tonight, TiBook showed $55, and this
+// connector went on saying $60–$70 with no deal anywhere (host, 2026-12-18):
+// a guest's assistant would have quoted more than the page. Deals come from
+// liveDeals, the very list TiBook's deal strip and room tags are drawn from
+// (route/lastMinuteDealRoute /list), so the two cannot disagree. A deal is a
+// price the host shows every stranger, so saying it here tells no one more
+// than TiBook already does.
+type NightDeal = { night: string; price: number };
+
+const dealsByRoom = async (hostId: string): Promise<Map<string, NightDeal[]>> => {
+  const byRoom = new Map<string, NightDeal[]>();
+  for (const d of await liveDeals(hostId)) {
+    const list = byRoom.get(d.room) ?? [];
+    list.push({ night: d.night, price: d.price });
+    byRoom.set(d.room, list);
+  }
+  return byRoom;
+};
+
+const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
+/** "$55 the night of Fri, Dec 18 (tonight)". */
+const dealWords = (d: NightDeal, today: string) =>
+  `${money(d.price)} the night of ${dayWords(d.night)}${d.night === today ? " (tonight)" : d.night === addNights(today, 1) ? " (tomorrow)" : ""}`;
+
+/**
+ * The nightly price for these nights, in words: the range, or the deal where
+ * there is one. A stay of deal nights alone is one exact figure.
+ */
+const stayPriceText = (room: HouseRoom, nights: string[], deals: NightDeal[], today: string) => {
+  const range = priceText(room);
+  const on = deals.filter((d) => nights.includes(d.night));
+  if (on.length === 0) return range;
+  const each = on.map((d) => dealWords(d, today)).join(", ");
+  if (on.length === nights.length)
+    return on.every((d) => d.price === on[0].price)
+      ? `${money(on[0].price)} a night, a last-minute deal${range ? ` (usually ${range})` : ""}`
+      : `Last-minute deals: ${each}`;
+  return `Last-minute deal ${each}; ${range ?? "the host texts the price"} the other nights`;
+};
+
 // "Private room" and "private"/"shared", in the words a guest asks in. Muse,
 // told to "book the private room", could not match it to any room: every room
 // is private, but nothing here said so (roomFactsData roomTypeOf has the
@@ -209,9 +253,11 @@ const roomsByKind = (rooms: { name: string; airbnbUrl: string }[]) => {
 };
 
 // A room as util/assistantRoomWords reads it: its facts as one line of words
-// to find "balcony" or "bathtub" in. The base rate is there only to order
+// to find "balcony" or "bathtub" in. `price` is there only to order
 // "cheapest" and is never sent to the assistant — it sees the public range.
-const forWords = (room: HouseRoom) => {
+// It is what the stay costs (stayCost) when there are dates, so a room on a
+// last-minute deal is the cheapest when the deal makes it so.
+const forWords = (room: HouseRoom, price: number = room.price) => {
   const facts = getRoomFacts(room.airbnbUrl);
   return {
     room,
@@ -219,22 +265,34 @@ const forWords = (room: HouseRoom) => {
     maxGuests: facts?.maxGuests ?? null,
     bathroom: facts ? bathroomTypeOf(facts) : null,
     facts: facts ? [facts.privacy, facts.bathroom, ...facts.beds.map((b) => b.label), ...facts.highlights].join(" · ") : "",
-    price: room.price,
+    price,
   };
 };
 
-/** One room as a short line, for an assistant asking the guest to choose. */
-const roomOption = (room: HouseRoom) => ({
+/** The least these nights can cost in a room, deals included, to order "cheapest" by. */
+const stayCost = (room: HouseRoom, nights: string[], deals: NightDeal[]) =>
+  stayPrice(room.price, nights, deals)?.whole_stay.min ?? room.price * nights.length;
+
+/**
+ * One room as a short line, for an assistant asking the guest to choose. The
+ * price is for the nights asked, deals included.
+ */
+const roomOption = (room: HouseRoom, nights: string[], deals: NightDeal[], today: string) => ({
   room: room.name,
   ...kindOf(room),
   max_guests: getRoomFacts(room.airbnbUrl)?.maxGuests ?? null,
-  price_per_night_usd: priceText(room),
+  price_per_night_usd: stayPriceText(room, nights, deals, today),
 });
 
 /** What TiBook says about a room — nothing a stranger may not see. */
-const roomCard = (room: HouseRoom) => {
+const roomCard = (room: HouseRoom, deals: NightDeal[], today: string) => {
   const facts = getRoomFacts(room.airbnbUrl);
-  const price = priceText(room);
+  const range = priceText(room);
+  // No dates here, so the range stays the room's price in general, as the
+  // host's MCP Registry listing says (2026-12-18); a deal is said beside it
+  // for the nights it covers, as TiBook's room tag does.
+  const dealsSaid = deals.length > 0 ? `; last-minute deal: ${deals.map((d) => dealWords(d, today)).join(", ")}` : "";
+  const price = range ? `${range} — the exact price is agreed with the host by text${dealsSaid}` : null;
   return {
     name: room.name,
     ...kindOf(room),
@@ -243,9 +301,9 @@ const roomCard = (room: HouseRoom) => {
     bathroom: facts?.bathroom ?? null,
     privacy: facts?.privacy ?? null,
     amenities: facts?.highlights ?? [],
-    price_per_night_usd: price
-      ? `${price} — the exact price is agreed with the host by text`
-      : "The host texts the price for the nights asked for",
+    price_per_night_usd:
+      price ?? (deals.length > 0 ? `Last-minute deal: ${deals.map((d) => dealWords(d, today)).join(", ")}; the host texts the price for other nights` : "The host texts the price for the nights asked for"),
+    last_minute_deals: deals.map((d) => ({ night: d.night, price_usd: d.price })),
     photos: getRoomPhotos({ ...room, roomCode: "", active: true } as any),
     airbnb_listing: room.airbnbUrl || null,
   };
@@ -286,6 +344,9 @@ const INSTRUCTIONS = [
   "A sent request is not a booking. The host confirms each one by text to the guest's phone.",
   "Arrivals after midnight belong to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
   "Prices are a nightly range; the host texts the exact price. Never quote a figure the tools did not give.",
+  // The host's $55 deal on Chill tonight was on TiBook and nowhere here
+  // (2026-12-18); an assistant told only "a range" would have quoted $60–$70.
+  "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in list_rooms (last_minute_deals) and in the price check_availability and prepare_booking_request give for the nights it covers. Quote a deal as given, and say it is a last-minute deal.",
   "check_availability and prepare_booking_request give the cancellation deadline as a date for the stay (cancellation.full_refund_until, end of that day in Pacific time). Give the guest that date rather than working one out.",
   // A guest asks for "the private room"; Muse could not turn that into a room
   // name (2026-12). Said up front so the assistant knows the answer is "any
@@ -296,15 +357,18 @@ const INSTRUCTIONS = [
   // private room" to a room (2026-12). These let one call do it.
   "Shortcuts:",
   "- room (in prepare_booking_request) and room_wants (in check_availability) take the guest's own words as well as a room name: \"king room\", \"private bath\", \"ensuite\", \"shared bathroom is fine\", \"cheapest\", \"biggest\", \"balcony\", \"bathtub\", \"sofa bed\". If exactly one free room fits the words and the party, it is used and room_chosen_because says why; if several fit, you get them to ask the guest about. Nothing is sent without the guest's yes either way.",
-  "- check_availability can be called without list_rooms first: each free room comes with its room type, bathroom and price range.",
+  "- check_availability can be called without list_rooms first: each free room comes with its room type, bathroom and its price for those nights, last-minute deals included.",
   "- Every answer that takes dates gives today_at_the_house (Pacific time). Work out \"tonight\", \"this weekend\" or \"next Friday\" from it, not from your own clock.",
 ].join("\n");
 
 export const listRoomsAction = async (_args: Record<string, never>, host: any): Promise<Outcome> => {
-  const rooms = await activeRooms(String(host._id));
+  const hostId = String(host._id);
+  const today = houseToday();
+  const [rooms, deals] = await Promise.all([activeRooms(hostId), dealsByRoom(hostId)]);
   return ok({
     house: HOUSE_NAME,
-    rooms: rooms.map(roomCard),
+    today_at_the_house: today,
+    rooms: rooms.map((r) => roomCard(r, deals.get(r.id) ?? [], today)),
     shared_by_every_room: [houseKitchen, houseParking, houseBathrooms, "Self check-in"],
   });
 };
@@ -314,8 +378,11 @@ export const checkAvailabilityAction = async (args: { check_in: string; check_ou
   const stay = readStay(args.check_in, args.check_out, today);
   if (!stay.ok) return no(stay.error);
   const hostId = String(host._id);
-  const all = await activeRooms(hostId);
-  const wants = args.room_wants?.trim() ? readRoomWords(all.map(forWords), args.room_wants) : null;
+  const [all, deals] = await Promise.all([activeRooms(hostId), dealsByRoom(hostId)]);
+  const dealsOf = (r: HouseRoom) => deals.get(r.id) ?? [];
+  const wants = args.room_wants?.trim()
+    ? readRoomWords(all.map((r) => forWords(r, stayCost(r, stay.nights, dealsOf(r)))), args.room_wants)
+    : null;
   const rooms = (wants?.read ? wants.rooms.map((w) => w.room) : all).filter((r) => {
     const max = getRoomFacts(r.airbnbUrl)?.maxGuests;
     return !args.guests || !max || args.guests <= max;
@@ -338,7 +405,7 @@ export const checkAvailabilityAction = async (args: { check_in: string; check_ou
   // "cheapest" / "biggest" put the best first rather than hiding the rest:
   // this is a list to choose from, not a choice.
   const ordered = wants?.prefer
-    ? [...whole].sort((a, b) => (wants.prefer === "cheapest" ? a.price - b.price : (getRoomFacts(b.airbnbUrl)?.maxGuests ?? 0) - (getRoomFacts(a.airbnbUrl)?.maxGuests ?? 0)))
+    ? [...whole].sort((a, b) => (wants.prefer === "cheapest" ? stayCost(a, stay.nights, dealsOf(a)) - stayCost(b, stay.nights, dealsOf(b)) : (getRoomFacts(b.airbnbUrl)?.maxGuests ?? 0) - (getRoomFacts(a.airbnbUrl)?.maxGuests ?? 0)))
     : whole;
   return ok({
     today_at_the_house: today,
@@ -356,7 +423,11 @@ export const checkAvailabilityAction = async (args: { check_in: string; check_ou
     // is answered from this list without a second call.
     // Numbers beside the words, so an assistant comparing this house with
     // another listing lines up a price and a date instead of parsing ours.
-    free_for_the_whole_stay: ordered.map((r) => ({ ...roomOption(r), price: stayPrice(r.price, stay.nights.length) })),
+    // Priced for these nights: a last-minute deal night at the deal.
+    free_for_the_whole_stay: ordered.map((r) => ({
+      ...roomOption(r, stay.nights, dealsOf(r), today),
+      price: stayPrice(r.price, stay.nights, dealsOf(r)),
+    })),
     free_for_some_nights: some,
     cancellation: stayCancellation(host, stay.nights[0], today),
     ...(whole.length === 0
@@ -419,7 +490,8 @@ export const prepareBookingRequestAction = async (
   const stay = readStay(args.check_in, args.check_out, today);
   if (!stay.ok) return no(stay.error);
   const hostId = String(host._id);
-  const rooms = await activeRooms(hostId);
+  const [rooms, deals] = await Promise.all([activeRooms(hostId), dealsByRoom(hostId)]);
+  const dealsOf = (r: HouseRoom) => deals.get(r.id) ?? [];
   const name = args.guest_name.trim();
   if (!name) return no("Send the guest's name.");
   if (!phoneLooksReal(args.guest_phone)) return no("Send the guest's phone number, with its area code.");
@@ -433,7 +505,7 @@ export const prepareBookingRequestAction = async (
   let room = findRoomByName(rooms, args.room);
   let chosenBecause: string[] | null = null;
   if (!room) {
-    const words = readRoomWords(rooms.map(forWords), args.room);
+    const words = readRoomWords(rooms.map((r) => forWords(r, stayCost(r, stay.nights, dealsOf(r)))), args.room);
     if (!words.read) return no(`There is no room called "${args.room}". ${roomsByKind(rooms)}`);
     if (words.rooms.length === 0) return no(`No room has ${words.understood.join(" and ")}. ${roomsByKind(rooms)}`);
     const fits = (r: HouseRoom) => (getRoomFacts(r.airbnbUrl)?.maxGuests ?? Infinity) >= args.guests;
@@ -453,7 +525,7 @@ export const prepareBookingRequestAction = async (
         need_room_choice: true,
         today_at_the_house: today,
         room_understood_as: words.understood,
-        free_rooms_that_fit: open.map(roomOption),
+        free_rooms_that_fit: open.map((r) => roomOption(r, stay.nights, dealsOf(r), today)),
         next: `Ask the guest which of these they want${open.some((r) => kindOf(r).bathroom_type === "shared") && open.some((r) => kindOf(r).bathroom_type === "private") ? " (the bathroom is the main difference)" : ""}, then call prepare_booking_request again with that room's name.`,
       });
     room = open[0];
@@ -510,10 +582,13 @@ export const prepareBookingRequestAction = async (
       guestPhone: args.guest_phone.trim(),
       hostFirstName: firstName(host.name),
       priceRange: priceText(room),
+      // The same deal nights the price below charges at the deal, so the
+      // guest hears what TiBook would show them.
+      deals: dealsOf(room).filter((d) => stay.nights.includes(d.night)),
       cancellation: cancellation ? cancellation.in_words.replace(/\.$/, "") : "",
     }),
     cancellation,
-    price: stayPrice(room.price, stay.nights.length),
+    price: stayPrice(room.price, stay.nights, dealsOf(room)),
     next: "Show the guest the read_back word for word. If they confirm, call send_booking_request with this confirmation_id within 30 minutes. If anything is wrong, prepare again with the corrected details.",
   });
 };
@@ -618,7 +693,7 @@ const buildServer = (ip: string) => {
     {
       title: "List the rooms",
       description:
-        "The house's rooms: room type (every room is a private room), bathroom type (own or shared), how many guests each fits, beds, amenities, photos and the nightly price range. Call this before choosing a room for a guest.",
+        "The house's rooms: room type (every room is a private room), bathroom type (own or shared), how many guests each fits, beds, amenities, photos, the nightly price range and any last-minute deal for tonight or the next two nights. Call this before choosing a room for a guest.",
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -629,7 +704,7 @@ const buildServer = (ip: string) => {
     "check_availability",
     {
       title: "Check availability",
-      description: `Which rooms are free for EVERY night of a stay, and which are free for only some of them. Give the check-in day and the check-out day (the morning the guest leaves). Up to ${MAX_NIGHTS} nights at a time.`,
+      description: `Which rooms are free for EVERY night of a stay, and which are free for only some of them, with each free room's price for those nights (a last-minute deal night at the deal). Give the check-in day and the check-out day (the morning the guest leaves). Up to ${MAX_NIGHTS} nights at a time.`,
       inputSchema: {
         check_in: dayKey.describe("The first night of the stay, yyyy-MM-dd. A guest arriving after midnight starts the night before."),
         check_out: dayKey.describe("The morning the guest leaves, yyyy-MM-dd. Not a night."),

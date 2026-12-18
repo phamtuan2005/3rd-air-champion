@@ -52,4 +52,31 @@ describe("the price of a stay", () => {
   it("is not given for a room with no rate", () => {
     expect(stayPrice(0, 2)).toBeNull();
   });
+
+  // TiBook priced Chill at its $55 deal tonight; this said $60–$70 (2026-12-18).
+  it("charges a last-minute deal night at the deal, as TiBook does for a guest with no rate", () => {
+    const deals = [{ night: "2026-12-18", price: 55 }];
+    expect(stayPrice(60, ["2026-12-18"], deals)).toMatchObject({
+      per_night: { min: 55, max: 55 },
+      whole_stay: { min: 55, max: 55, nights: 1 },
+      last_minute_deals: deals,
+      usual_per_night: { min: 60, max: 70 },
+      exact: true,
+    });
+    expect(stayPrice(60, ["2026-12-18", "2026-12-19"], deals)).toMatchObject({
+      per_night: { min: 55, max: 70 },
+      whole_stay: { min: 115, max: 125, nights: 2 },
+      exact: false,
+    });
+  });
+
+  it("leaves a stay with no deal nights at the range", () => {
+    expect(stayPrice(60, ["2026-12-25"], [{ night: "2026-12-18", price: 55 }])).toEqual(stayPrice(60, 1));
+  });
+
+  it("prices a room with no rate only when every night is a deal", () => {
+    const deals = [{ night: "2026-12-18", price: 55 }];
+    expect(stayPrice(0, ["2026-12-18"], deals)).toMatchObject({ whole_stay: { min: 55, max: 55 }, usual_per_night: null });
+    expect(stayPrice(0, ["2026-12-18", "2026-12-19"], deals)).toBeNull();
+  });
 });
