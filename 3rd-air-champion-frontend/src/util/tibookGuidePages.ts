@@ -83,11 +83,10 @@ const techDrive = () => {
   return range ? `typically ${range[0]} to ${range[1]} minutes by car` : "";
 };
 
-// The laundry, in the host's words, for guests staying a week or more. Null
-// until the host says how it really works (whether there is a washer and a
-// dryer, who may use them, when, and at what cost), because a long-stay guest
-// packs by it.
-export const HOUSE_LAUNDRY: string | null = null;
+// The laundry, for guests staying a week or more, because a long-stay guest
+// packs by it. The host's answer (Dec 18) is laundry on demand; nothing is
+// said about machines, times or cost because the host hasn't said it.
+export const HOUSE_LAUNDRY: string | null = "Laundry is available on request. Just ask your host.";
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
 
