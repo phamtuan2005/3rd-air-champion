@@ -40,4 +40,18 @@ export const pages: Record<string, string> = {
   "Private room with a private bathroom in Milpitas": "밀피타스의 전용 욕실이 있는 개인실",
   "Near the Great Mall and Milpitas BART": "Great Mall 및 Milpitas BART역 근처",
   "For engineers and nurses working in Silicon Valley": "실리콘밸리에서 일하는 엔지니어와 간호사를 위한 숙소",
+  // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);
+  // these lines are ready for when visitors show demand for this language.
+  "Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley": "실리콘밸리 Milpitas의 전용 욕실과 스마트 변기가 있는 개인실",
+  "Book direct with {host} on TiBook": "TiBook에서 {host} 님께 직접 예약하기",
+  "A private room with its own bathroom in Milpitas": "Milpitas의 전용 욕실이 있는 개인실",
+  "TT House is a house in {city}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door.": "TT House는 실리콘밸리 {city}에 있는 집으로, 호스트가 함께 살아요. 모든 객실은 문을 잠글 수 있는 개인실이에요.",
+  "{rooms} each have their own bathroom, attached to the room.": "{rooms} 객실에는 각각 방에 딸린 전용 욕실이 있어요.",
+  "Right now the bathrooms are shared.": "지금은 욕실을 함께 써요.",
+  "The bathroom": "욕실",
+  "{room}: {text}": "{room}: {text}",
+  "In these rooms and the house": "객실과 집에 있는 것",
+  "Book direct": "직접 예약하기",
+  "TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.": "TiBook은 이 집의 예약 페이지예요. 빈 날짜를 보고 {host} 님께 요청을 보내면, {host} 님이 문자로 확정해 드려요. 그전까지는 예약된 게 아니에요.",
+  "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "이 객실들은 1박에 {range}예요. {name} 님께 날짜를 알려 주시면 서로 맞는 가격을 정할 수 있어요.",
 };
