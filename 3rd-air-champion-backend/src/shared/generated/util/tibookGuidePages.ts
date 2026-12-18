@@ -233,7 +233,7 @@ const guideJsonLd = (origin: string, key: GuideKey, lang: PageLang, title: strin
         makesOffer: rooms.map((r) => offerOf(origin, r, house)).filter(Boolean),
         potentialAction: {
           "@type": "ReserveAction",
-          description: "Ask to book. Nothing is booked until the host confirms by text.",
+          description: "Ask to book. A room still free is booked straight away, and the confirmation is texted to the guest.",
           target: [
             { "@type": "EntryPoint", urlTemplate: `${origin}/book`, name: "TiBook" },
             { "@type": "EntryPoint", urlTemplate: connectorUrl(origin), httpMethod: "POST", contentType: "application/json", name: "TiBook connector for AI assistants (MCP)" },

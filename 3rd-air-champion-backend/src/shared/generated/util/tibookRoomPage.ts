@@ -223,7 +223,7 @@ export const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?:
       maxPrice: range.max,
       unitText: "night",
     },
-    description: "A nightly range; the host agrees the exact price with the guest by text. Nothing is booked until the host confirms.",
+    description: "A nightly range; the booking confirmation, texted to the guest, gives the exact price.",
     ...(dated
       ? {
           availabilityStarts: dated.checkIn,
@@ -263,7 +263,7 @@ export const roomJsonLd = (originIn: string, room: PageRoom, house: PageHouse, s
         ...(offer ? { makesOffer: [offer] } : {}),
         potentialAction: {
           "@type": "ReserveAction",
-          description: "Ask to book. Nothing is booked until the host confirms by text.",
+          description: "Ask to book. A room still free is booked straight away, and the confirmation is texted to the guest.",
           target: [
             { "@type": "EntryPoint", urlTemplate: `${origin}/book`, name: "TiBook" },
             { "@type": "EntryPoint", urlTemplate: connectorUrl(origin), httpMethod: "POST", contentType: "application/json", name: "TiBook connector for AI assistants (MCP)" },

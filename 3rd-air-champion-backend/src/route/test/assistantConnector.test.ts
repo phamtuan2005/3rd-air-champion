@@ -108,7 +108,7 @@ describe("an assistant connecting", () => {
     });
     expect(init.status).toBe(200);
     expect(init.body.result.serverInfo.name).toBe("tibook");
-    expect(init.body.result.instructions).toContain("A sent request is not a booking");
+    expect(init.body.result.instructions).toContain("is booked straight away");
     expect(init.body.result.instructions).toContain("1am on Tuesday is booked from Monday night");
 
     const list = await rpc("tools/list");
@@ -357,6 +357,10 @@ describe("sending a request", () => {
 
     const sent = await call("send_booking_request", { confirmation_id: prep.data.confirmation_id });
     expect(sent.data.sent).toBe(true);
+    // Booked as it arrived, and the answer says so rather than "nothing is
+    // booked until then" (2026-12-18).
+    expect(sent.data.booked).toBe(true);
+    expect(sent.data.message).toMatch(/^Booked: /);
     const saved: any = await BookingRequest.findOne({ host: s.host._id }).lean();
     expect(saved).toMatchObject({
       guestName: "Mai Tran",
