@@ -36,10 +36,16 @@ var OLD_NAMES = {
   "d1f5i4gx320d8t.cloudfront.net": true,
 };
 
-// TiBook's pages: "/" (TiBook since 2026-12-17), /book, every /rooms page
-// (the room pages and the guide pages under it), and the files that tell
-// search engines and assistants about the site.
-var TIBOOK_PAGE = /^\/(?:book\/?|rooms(?:\/.*)?|llms\.txt|robots\.txt|sitemap\.xml)?$/;
+// TiBook's pages: /book, every /rooms page (the room pages and the guide pages
+// under it), and the files that tell search engines and assistants about the
+// site.
+//
+// NOT "/". It is TiBook since 2026-12-17, but for years it was TiMag on the
+// old address, and TiMag icons installed then can still open it. Here nobody
+// can tell whether the visitor is signed in to TiMag, so a 301 would drop the
+// host on booktthouse.com signed out. index.html's own move covers "/" for
+// guests, since the page can see the sign-in and skip the host.
+var TIBOOK_PAGE = /^\/(?:book\/?|rooms(?:\/.*)?|llms\.txt|robots\.txt|sitemap\.xml)$/;
 
 // The query string as it arrived. CloudFront hands the values over still
 // encoded, so they are joined back as they are: encoding them again would

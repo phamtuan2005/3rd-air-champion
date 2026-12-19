@@ -590,12 +590,14 @@ browser's storage, which is kept per address. Now:
 
 - `cloudfront/tibook-domain-redirect.js` is a CloudFront Function (viewer
   request). On `www.booktthouse.com` and `d1f5i4gx320d8t.cloudfront.net` it
-  answers a GET or HEAD for `/`, `/book`, `/rooms` and everything under it,
+  answers a GET or HEAD for `/book`, `/rooms` and everything under it,
   `/llms.txt`, `/robots.txt` and `/sitemap.xml` with a 301 to
   `https://booktthouse.com`, same path, same query. It leaves `/api/*` and every
   POST alone, so assistants holding the old connector address keep working,
-  and `/mag`, `/login`, `/work` and the app's own files, because TiMag and
-  TiWork are signed in and installed at the old address. Its tests are
+  and `/`, `/mag`, `/login`, `/work` and the app's own files, because TiMag and
+  TiWork are signed in and installed at the old address. `/` was TiMag there
+  for years, and an old TiMag icon can still open it; CloudFront cannot see
+  the sign-in, so `/` is left to the page's own move below. Its tests are
   `src/util/tibookDomainRedirect.test.ts`.
 - A phone whose service worker answers `/book` from its cache never asks
   CloudFront, so `index.html`'s first script makes the same move from the page,

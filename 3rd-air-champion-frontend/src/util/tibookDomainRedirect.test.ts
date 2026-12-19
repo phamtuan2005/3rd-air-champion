@@ -41,7 +41,7 @@ describe("the CloudFront Function", () => {
   });
 
   it("moves every TiBook page, on www. too", () => {
-    for (const uri of ["/", "/book", "/book/", "/rooms", "/rooms/", "/rooms/near-great-mall-milpitas-bart", "/llms.txt", "/robots.txt", "/sitemap.xml"]) {
+    for (const uri of ["/book", "/book/", "/rooms", "/rooms/", "/rooms/near-great-mall-milpitas-bart", "/llms.txt", "/robots.txt", "/sitemap.xml"]) {
       for (const host of [OLD, "www.booktthouse.com", "WWW.booktthouse.com"]) {
         const { result } = viewerRequest(host, uri);
         expect(result.statusCode, `${host}${uri}`).toBe(301);
@@ -85,8 +85,10 @@ describe("the CloudFront Function", () => {
 
   // TiMag and TiWork are signed in and installed at the old address, and a
   // page loaded there must keep loading its own scripts from there.
+  // "/" too: TiMag icons installed when "/" was TiMag still open it, and only
+  // the page (index.html) can see the host is signed in and skip the move.
   it("leaves TiMag, TiWork and the app's own files where they are", () => {
-    for (const uri of ["/mag", "/login", "/work", "/assets/index-abc123.js", "/sw.js", "/manifest.webmanifest", "/index.html", "/booking", "/roomsx"]) {
+    for (const uri of ["/", "/mag", "/login", "/work", "/assets/index-abc123.js", "/sw.js", "/manifest.webmanifest", "/index.html", "/booking", "/roomsx"]) {
       const { request, result } = viewerRequest(OLD, uri);
       expect(result, uri).toBe(request);
     }
