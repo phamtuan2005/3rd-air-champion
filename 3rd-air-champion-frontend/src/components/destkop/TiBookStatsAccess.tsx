@@ -1,3 +1,4 @@
+import { TIBOOK_ORIGIN } from "../../util/tibookSite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { jwtDecode } from "jwt-decode";
@@ -122,7 +123,8 @@ const TiBookStatsAccess = () => {
   }, [guests, query]);
 
   const first = (name: string) => name.trim().split(/\s+/)[0];
-  const link = `${window.location.origin}/book?stats`;
+  // booktthouse.com, never the address TiMag happens to be open on: the host signs in on the old CloudFront address, and guests were sent links there (2026-12-18).
+  const link = `${TIBOOK_ORIGIN}/book?stats`;
 
   return (
     <section className="rounded-xl border border-gray-200 p-3">

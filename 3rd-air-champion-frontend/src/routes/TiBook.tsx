@@ -1,3 +1,4 @@
+import { TIBOOK_ORIGIN } from "../util/tibookSite";
 import { Deal } from "../util/lastMinuteDeal";
 import { fetchDeals } from "../util/lastMinuteDealOperations";
 import LastMinuteDealsStrip from "../components/tibook/LastMinuteDealsStrip";
@@ -248,13 +249,15 @@ const TiBookInner = () => {
   // The house and its rooms in schema.org terms, for AI assistants browsing
   // TiBook for a guest (util/tibookStructuredData). In <head> only while
   // TiBook is open: the same index.html serves TiMag and TiWork, which must
-  // not describe themselves as a place to stay.
+  // not describe themselves as a place to stay. Named at booktthouse.com
+  // whichever address the page was opened on, so a search engine reading the
+  // old CloudFront copy is pointed at the real one, not at itself.
   useEffect(() => {
     if (rooms.length === 0) return;
     const tag = document.createElement("script");
     tag.type = "application/ld+json";
     tag.id = STRUCTURED_DATA_ID;
-    tag.text = JSON.stringify(tibookStructuredData(currentHost, rooms, `${window.location.origin}/book`));
+    tag.text = JSON.stringify(tibookStructuredData(currentHost, rooms, `${TIBOOK_ORIGIN}/book`));
     document.getElementById(STRUCTURED_DATA_ID)?.remove();
     document.head.appendChild(tag);
     return () => tag.remove();
