@@ -126,6 +126,7 @@ export const booking: Record<string, string> = {
   // plural, and "đêm" is already short enough to fit.
   "{n}n": "{n} đêm",
   "~${amount} estimated": "~${amount} (ước tính)",
+  "~{range} estimated": "~{range} (ước tính)",
   "{n} separate stays — pick a room for each.": "{n} kỳ lưu trú riêng — chọn phòng cho từng kỳ.",
   "No room free for these nights": "Không còn phòng trống cho những đêm này",
   "Select a room": "Chọn phòng",

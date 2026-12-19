@@ -116,6 +116,7 @@ export const booking: Record<string, string> = {
   "Room summary": "房间概览",
   "{n}n": "{n}晚",
   "~${amount} estimated": "约 ${amount}（估算）",
+  "~{range} estimated": "约 {range}（估算）",
   "{n} separate stays — pick a room for each.": "{n}段独立的住宿，请为每段选择房间。",
   "No room free for these nights": "这几晚没有空房",
   "Select a room": "选择房间",

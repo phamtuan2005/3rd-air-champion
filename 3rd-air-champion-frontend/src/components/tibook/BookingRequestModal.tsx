@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { Deal, stayPriceWithDeals } from "../../util/lastMinuteDeal";
+import { PriceRange, priceRangeOf, priceRangeText } from "../../util/priceRange";
 import { useForm, SubmitHandler } from "react-hook-form";
 import AirbnbWelcome from "./AirbnbWelcome";
 import { withUsCodeDropped } from "../../util/formatPhone";
@@ -496,6 +497,46 @@ const BookingRequestModal = ({
     return total;
   };
 
+  // A guest with no rate of their own for a room sees the stay as that room's
+  // range (util/priceRange: its rate to $10 more), deal nights at the deal
+  // (host, 2026-12-19: "since the price is within the range, even a new guest
+  // reserve a room, we can already provide the range of the payment"). Before
+  // this the summary showed a new guest no money at all, while the room cards
+  // a step earlier showed them the nightly range. null where the guest has
+  // their own rate — that rate wins — or the room has none.
+  const stayRange = (roomId: string, start: string, nights: number): PriceRange | null => {
+    if (getRoomPrice(roomId) !== null) return null;
+    const r = priceRangeOf(activeRooms.find((x) => x.id === roomId)?.price);
+    if (!r) return null;
+    const lo = stayPriceWithDeals(deals, roomId, start, nights, r.min);
+    const hi = stayPriceWithDeals(deals, roomId, start, nights, r.max);
+    return lo && hi ? { min: lo.total, max: hi.total } : null;
+  };
+  const groupRange = (roomId: string, ranges: { start: string; nights: number }[]): PriceRange | null => {
+    let min = 0;
+    let max = 0;
+    for (const r of ranges) {
+      const c = stayRange(roomId, r.start, r.nights);
+      if (!c) return null;
+      min += c.min;
+      max += c.max;
+    }
+    return { min, max };
+  };
+  // Step 1's line under a stay, before any room is chosen for it: across the
+  // rooms it could go in, the cheapest stay to the dearest. One room (or one
+  // agreed price) reads as one figure.
+  const stayEstimate = (roomIds: string[], ranges: { start: string; nights: number }[]): PriceRange | null => {
+    let out: PriceRange | null = null;
+    for (const id of roomIds) {
+      const own = groupCost(id, ranges);
+      const r = own !== null ? { min: own, max: own } : groupRange(id, ranges);
+      if (!r) continue;
+      out = out ? { min: Math.min(out.min, r.min), max: Math.max(out.max, r.max) } : r;
+    }
+    return out;
+  };
+
   // What the guest typed, read as dates. The box has always invited a list of
   // dates and never looked at one — the text rode along as a note on a single
   // request built from the form's default day, and the host re-entered the real
@@ -913,6 +954,23 @@ const BookingRequestModal = ({
                             );
                           })}
                         </div>
+                        {/* What it will cost, from the first step (host,
+                            2026-12-19): the guest's own rate as one figure, a
+                            new guest's as the room's range (stayRange). A
+                            stay with no room picked yet spans the rooms free
+                            for it. */}
+                        {(() => {
+                          const ids = group.room ? [group.room.id] : availableRoomsForAnyGroup.map((r) => r.id);
+                          const est = stayEstimate(ids, group.ranges);
+                          if (!est) return null;
+                          return (
+                            <p className={`pl-1 mt-1 text-xs font-semibold ${theme.textPrimary}`}>
+                              {est.min === est.max
+                                ? t("~${amount} estimated", { amount: est.min })
+                                : t("~{range} estimated", { range: priceRangeText(est) })}
+                            </p>
+                          );
+                        })()}
                       </div>
                     ))}
                     <button
@@ -1181,6 +1239,11 @@ const BookingRequestModal = ({
                             {t("~${amount} estimated", { amount: groupCost(group.room.id, group.ranges)! })}
                           </p>
                         )}
+                        {group.room && groupRange(group.room.id, group.ranges) && (
+                          <p className={`text-xs font-semibold ${theme.textPrimary} mt-1`}>
+                            {t("~{range} estimated", { range: priceRangeText(groupRange(group.room.id, group.ranges)!) })}
+                          </p>
+                        )}
                       </div>
                     ))}
                     {hasAnyRoomGroup && (() => {
@@ -1264,6 +1327,11 @@ const BookingRequestModal = ({
                                     ~${price * range.nights} ({range.nights}n × ${price}/night)
                                   </p>
                                 )}
+                                {chosen && stayRange(chosen.id, range.start, range.nights) && (
+                                  <p className={`text-xs font-semibold ${theme.textPrimary} mt-1`}>
+                                    {t("~{range} estimated", { range: priceRangeText(stayRange(chosen.id, range.start, range.nights)!) })}
+                                  </p>
+                                )}
                               </div>
                             );
                           })}
@@ -1275,6 +1343,10 @@ const BookingRequestModal = ({
                     {(() => {
                       let total = 0;
                       let hasSomePricing = false;
+                      // A new guest's stays as a range (stayRange), summed the
+                      // same way, stay by stay.
+                      const span = { min: 0, max: 0 };
+                      let hasSomeRange = false;
                       for (const group of cartGroups) {
                         for (const range of group.ranges) {
                           // Per STAY, at that stay's own room rate — stays can
@@ -1283,10 +1355,26 @@ const BookingRequestModal = ({
                           const roomId = group.roomId ?? rangeRooms[rangeKey(range)] ?? null;
                           if (!roomId) continue;
                           const cost = stayCost(roomId, range.start, range.nights);
-                          if (!cost) continue;
+                          if (!cost) {
+                            const r = stayRange(roomId, range.start, range.nights);
+                            if (r) {
+                              hasSomeRange = true;
+                              span.min += r.min;
+                              span.max += r.max;
+                            }
+                            continue;
+                          }
                           hasSomePricing = true;
                           total += cost.total;
                         }
+                      }
+                      if (!hasSomePricing && hasSomeRange) {
+                        return (
+                          <div className={`flex justify-between items-center px-3 py-2 ${theme.tagBg} border ${theme.tagBorder} rounded-xl mt-1`}>
+                            <span className={`text-sm font-semibold ${theme.surfaceText2}`}>{t("Total estimate")}</span>
+                            <span className={`text-sm font-bold ${theme.textPrimary}`}>~{priceRangeText(span)}</span>
+                          </div>
+                        );
                       }
                       if (!hasSomePricing) return null;
                       return (
@@ -1352,7 +1440,17 @@ const BookingRequestModal = ({
                   {(() => {
                     if (!watchedRoom || !(watchedDuration > 0) || !watchedDate) return null;
                     const cost = stayCost(watchedRoom, String(watchedDate).slice(0, 10), watchedDuration);
-                    if (!cost) return null;
+                    if (!cost) {
+                      // A new guest: the stay as the room's range (stayRange).
+                      const r = stayRange(watchedRoom, String(watchedDate).slice(0, 10), watchedDuration);
+                      if (!r) return null;
+                      return (
+                        <div className={`flex justify-between items-center px-3 py-2 ${theme.tagBg} border ${theme.tagBorder} rounded-xl mt-2`}>
+                          <span className={`text-sm font-semibold ${theme.surfaceText2}`}>{t("Total estimate")}</span>
+                          <span className={`text-sm font-bold ${theme.textPrimary}`}>~{priceRangeText(r)}</span>
+                        </div>
+                      );
+                    }
                     const rate = getRoomPrice(watchedRoom);
                     return (
                       <>

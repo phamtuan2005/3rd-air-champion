@@ -136,6 +136,7 @@ export const booking: Record<string, string> = {
   // Short, like the German "N.": it sits beside a price in a tight row.
   "{n}n": "{n} n.",
   "~${amount} estimated": "~${amount} aprox.",
+  "~{range} estimated": "~{range} aprox.",
   "{n} separate stays — pick a room for each.": "{n} estadías separadas: elige una habitación para cada una.",
   "No room free for these nights": "No hay habitaciones libres para estas noches",
   "Select a room": "Elige una habitación",
