@@ -13,6 +13,7 @@ import RoomBadge from "../components/shared/RoomBadge";
 import GuestFigures from "../components/shared/GuestFigures";
 import SofaBedTag from "../components/shared/SofaBedTag";
 import EarlyCheckinTag from "../components/shared/EarlyCheckinTag";
+import { compareEarlyCheckin, earlyCheckinLabel } from "../util/earlyCheckin";
 import SpecialRequestTag from "../components/shared/SpecialRequestTag";
 import SnacksTag from "../components/shared/SnacksTag";
 import MonthlyBars from "../components/shared/MonthlyBars";
@@ -922,6 +923,8 @@ const TiWork = () => {
                             // arriving. TiMag's list orders it the same way.
                             const rank = (r: typeof a) => (r.lateCheckout ? 2 : r.earlyCheckin ? 0 : 1);
                             if (rank(a) !== rank(b)) return rank(a) - rank(b);
+                            // Two early rooms: the guest due first, first.
+                            if (rank(a) === 0) return compareEarlyCheckin(a.earlyCheckinAt, b.earlyCheckinAt);
                             if (!a.lateCheckout) return 0;
                             return (a.lateCheckoutMinutes ?? 24 * 60) - (b.lateCheckoutMinutes ?? 24 * 60);
                           })
@@ -962,7 +965,19 @@ const TiWork = () => {
                           </div>
                           {r.earlyCheckin && (
                             <div>
-                              <EarlyCheckinTag on wrap label="Early check-in · clean first" />
+                              {/* By when, the hour the host picked (host,
+                                  2026-12-19): the room is your first job AND
+                                  has a deadline. "clean first" alone when
+                                  nobody has said the hour. */}
+                              <EarlyCheckinTag
+                                on
+                                wrap
+                                label={
+                                  earlyCheckinLabel(r.earlyCheckinAt)
+                                    ? `Early check-in · ready by ${earlyCheckinLabel(r.earlyCheckinAt)}`
+                                    : "Early check-in · clean first"
+                                }
+                              />
                             </div>
                           )}
                           {/* Snacks for a returning guest, INSIDE the room's

@@ -40,6 +40,8 @@ export interface Arrival {
   specialRequest?: string;
   // The guest asked to get in before the usual check-in time.
   earlyCheckin?: boolean;
+  // When they arrive, "HH:mm", or "" if the host has not said.
+  earlyCheckinAt?: string;
   // The guest has stayed here before (util/returningGuests). Only filled in
   // where the caller asked loadArrivals for it.
   returning?: boolean;
@@ -55,6 +57,9 @@ export interface ArrivalNeed {
   // today, and a tag that is wrong most of the time is one cleaners stop
   // reading.
   earlyCheckin: boolean;
+  // The hour the early guest arrives, "HH:mm" — "" when unknown or when
+  // earlyCheckin is false. The cleaner's deadline for this room.
+  earlyCheckinAt: string;
   // A returning guest's stay: the cleaner puts out a treat. Same rule as the
   // sofa bed — it belongs to the next stay the room is made up for.
   returning: boolean;
@@ -80,6 +85,7 @@ export const arrivingNeeds = (
         sofaBed: !!a.sofaBed,
         specialRequest: a.specialRequest ?? "",
         earlyCheckin: !!a.earlyCheckin,
+        earlyCheckinAt: a.earlyCheckin ? a.earlyCheckinAt ?? "" : "",
         returning: !!a.returning,
       });
   }
@@ -91,7 +97,7 @@ export const arrivingNeeds = (
       // morning being cleaned, which is exactly when this matters most.
       const hit = byDayRoom.get(`${shiftKey(date, i)}|${roomId}`);
       if (hit != null) {
-        out.set(`${date}|${roomId}`, { ...hit, earlyCheckin: i === 0 && hit.earlyCheckin });
+        out.set(`${date}|${roomId}`, { ...hit, earlyCheckin: i === 0 && hit.earlyCheckin, earlyCheckinAt: i === 0 ? hit.earlyCheckinAt : "" });
         break;
       }
     }

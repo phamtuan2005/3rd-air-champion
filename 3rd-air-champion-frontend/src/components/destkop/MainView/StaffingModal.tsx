@@ -1207,7 +1207,7 @@ const StaffingModal = ({ hostId, token, onClose, senderName, focusId, initialTab
                               <RoomBadge room={{ name: r.name, color: r.color }} rooms={w.rooms!} />
                               <GuestFigures n={r.guests ?? 0} />
                               <SofaBedTag on={r.sofaBed} />
-                              <EarlyCheckinTag on={r.earlyCheckin} />
+                              <EarlyCheckinTag on={r.earlyCheckin} at={r.earlyCheckinAt} />
                             </div>
                             <SpecialRequestTag text={r.specialRequest} room={r.name} small />
                           </div>

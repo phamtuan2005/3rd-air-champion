@@ -291,7 +291,7 @@ const CustomCalendar = ({
     // day, where the early check-in actually happens. Shown in Clean mode too,
     // because whoever cleans that room is the one it affects most. TiBook's
     // calendar never passes resolveBarIcon, so guests don't see it.
-    const early = <EarlyCheckinTag on={booking.earlyCheckin} compact />;
+    const early = <EarlyCheckinTag on={booking.earlyCheckin} at={booking.earlyCheckinAt} compact />;
     if (!cleanMode) return early;
     const c = cleanerFor(booking);
     if (!c) return early;

@@ -32,6 +32,7 @@ router.get("/get", async (req: Request, res: any) => {
               }
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -162,6 +163,7 @@ router.post("/get/host", async (req: Request, res: any) => {
               }
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -443,6 +445,7 @@ router.post("/block/room", async (req: Request, res: any) => {
           }
           notes
           earlyCheckin
+          earlyCheckinAt
           lateCheckout
           sofaBed
           specialRequest
@@ -517,6 +520,7 @@ router.post("/unblock/room", async (req: Request, res: any) => {
           }
           notes
           earlyCheckin
+          earlyCheckinAt
           lateCheckout
           sofaBed
           specialRequest
@@ -621,6 +625,7 @@ router.post("/book/range", async (req: Request, res: any) => {
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -695,13 +700,14 @@ router.post("/update/booking/guest", async (req: Request, res: any) => {
   if (!("user" in req))
     return res.status(401).json({ error: "Invalid or expired token" });
 
-  const { id, alias, notes, earlyCheckin, lateCheckout, sofaBed, specialRequest, numberOfGuests, confirmationCode } = req.body;
+  const { id, alias, notes, earlyCheckin, earlyCheckinAt, lateCheckout, sofaBed, specialRequest, numberOfGuests, confirmationCode } = req.body;
 
   const variables: {
     id: string;
     alias?: string;
     notes?: string;
     earlyCheckin?: boolean;
+    earlyCheckinAt?: string;
     lateCheckout?: boolean;
     sofaBed?: boolean;
     specialRequest?: string;
@@ -713,14 +719,15 @@ router.post("/update/booking/guest", async (req: Request, res: any) => {
   if (alias) variables.alias = alias;
   if (notes) variables.notes = notes;
   if (earlyCheckin !== undefined) variables.earlyCheckin = earlyCheckin;
+  if (earlyCheckinAt !== undefined) variables.earlyCheckinAt = earlyCheckinAt;
   if (lateCheckout !== undefined) variables.lateCheckout = lateCheckout;
   if (sofaBed !== undefined) variables.sofaBed = sofaBed;
   if (specialRequest !== undefined) variables.specialRequest = String(specialRequest);
   if (numberOfGuests) variables.numberOfGuests = numberOfGuests;
 
   const query = `
-        mutation UpdateBookingGuest($id: String!, $alias: String, $notes: String, $earlyCheckin: Boolean, $lateCheckout: Boolean, $sofaBed: Boolean, $specialRequest: String, $numberOfGuests: Int, $confirmationCode: String) {
-          updateBookingGuest(_id: $id, alias: $alias, notes: $notes, earlyCheckin: $earlyCheckin, lateCheckout: $lateCheckout, sofaBed: $sofaBed, specialRequest: $specialRequest, numberOfGuests: $numberOfGuests, confirmationCode: $confirmationCode) {
+        mutation UpdateBookingGuest($id: String!, $alias: String, $notes: String, $earlyCheckin: Boolean, $earlyCheckinAt: String, $lateCheckout: Boolean, $sofaBed: Boolean, $specialRequest: String, $numberOfGuests: Int, $confirmationCode: String) {
+          updateBookingGuest(_id: $id, alias: $alias, notes: $notes, earlyCheckin: $earlyCheckin, earlyCheckinAt: $earlyCheckinAt, lateCheckout: $lateCheckout, sofaBed: $sofaBed, specialRequest: $specialRequest, numberOfGuests: $numberOfGuests, confirmationCode: $confirmationCode) {
             id
             calendar
             date
@@ -737,6 +744,7 @@ router.post("/update/booking/guest", async (req: Request, res: any) => {
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -821,6 +829,7 @@ router.post("/update/booking/airbnb-price", async (req: Request, res: any) => {
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -903,6 +912,7 @@ router.post("/update/booking/fees", async (req: Request, res: any) => {
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -985,6 +995,7 @@ router.post("/update/unbook/guest", async (req: Request, res: any) => {
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -1069,6 +1080,7 @@ router.post("/update/booking/airbnb-blocked", async (req: Request, res: any) => 
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -1153,6 +1165,7 @@ router.post("/update/booking/reserved", async (req: Request, res: any) => {
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -1240,6 +1253,7 @@ router.post("/update/booking/hold-nights", async (req: Request, res: any) => {
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest
@@ -1325,6 +1339,7 @@ router.post("/update/booking/expected-pay-date", async (req: Request, res: any) 
               alias
               notes
               earlyCheckin
+              earlyCheckinAt
               lateCheckout
               sofaBed
               specialRequest

@@ -2,6 +2,7 @@ import { addDays, startOfToday } from "date-fns";
 import { dayType } from "./types/dayType";
 import { bookingType } from "./types/bookingType";
 import { lateCheckoutTime } from "./lateCheckout";
+import { compareEarlyCheckin } from "./earlyCheckin";
 
 // How far back a vacated-but-never-cleaned room stays on the list.
 export const CLEANING_LOOKBACK_DAYS = 14;
@@ -176,7 +177,11 @@ export const getCleaningItems = (
     if (keyOf(a) !== keyOf(b)) return keyOf(a) < keyOf(b) ? -1 : 1;
     const prio = (it: CleaningItem) =>
       it.nextCheckIn?.earlyCheckin ? 0 : it.booking.lateCheckout ? 2 : 1;
-    return prio(a) - prio(b);
+    if (prio(a) !== prio(b)) return prio(a) - prio(b);
+    // Two early arrivals the same day: the one due first is ready first
+    // (util/earlyCheckin), so the cleaner never finishes the 3pm room while
+    // the noon guest waits at the door.
+    return prio(a) === 0 ? compareEarlyCheckin(a.nextCheckIn?.earlyCheckinAt, b.nextCheckIn?.earlyCheckinAt) : 0;
   });
 };
 

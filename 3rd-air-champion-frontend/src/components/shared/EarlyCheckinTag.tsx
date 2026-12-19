@@ -1,3 +1,5 @@
+import { earlyCheckinLabel } from "../../util/earlyCheckin";
+
 /**
  * The arriving guest asked to get in before the usual check-in time.
  *
@@ -23,25 +25,34 @@
  * the edge of a narrow phone. It ran out of TiWork's room box as a pill that
  * could not shrink. Rounded corners rather than a full pill, because a
  * two-line pill looks like a lozenge with the text crammed into it.
+ *
+ * `at` is the hour the guest arrives ("13:30", util/earlyCheckin), said after
+ * the label: "Early check-in · 1:30pm". It is the cleaner's deadline, so it
+ * rides on the one tag everyone already reads rather than a second line.
  */
+
 const EarlyCheckinTag = ({
   on,
   compact = false,
   label = "Early check-in",
   wrap = false,
+  at,
 }: {
   on?: boolean;
+  at?: string;
   compact?: boolean;
   label?: string;
   wrap?: boolean;
 }) => {
   if (!on) return null;
+  const hour = earlyCheckinLabel(at);
+  const words = hour ? `Early check-in at ${hour}` : "Early check-in requested";
   if (compact) {
     return (
       <span
         className="flex-shrink-0 rounded-full bg-orange-500 px-1 py-px text-[8px] font-bold leading-none text-white"
-        title="Early check-in requested"
-        aria-label="Early check-in requested"
+        title={words}
+        aria-label={words}
       >
         ⏰
       </span>
@@ -55,6 +66,7 @@ const EarlyCheckinTag = ({
     >
       <span aria-hidden>⏰</span>
       {label}
+      {hour && <span className="normal-case">· {hour}</span>}
     </span>
   );
 };

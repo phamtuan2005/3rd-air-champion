@@ -8,6 +8,7 @@ import { getRoomColor } from "../../../../util/getRoomColor";
 import { fetchAssignments, CleaningAssignmentType, CleanerType } from "../../../../util/cleanerOperations";
 import CleanerAvatar from "../../../shared/CleanerAvatar";
 import EarlyCheckinTag from "../../../shared/EarlyCheckinTag";
+import { compareEarlyCheckin, earlyCheckinText } from "../../../../util/earlyCheckin";
 import SpecialRequestTag from "../../../shared/SpecialRequestTag";
 import { cleanerSignoff } from "../../../../util/cleanerMessage";
 import {
@@ -121,7 +122,9 @@ const RoomsToClean = ({ selectedDate, monthMap, hostId, token, senderName }: Roo
         if (!!a.entry.probable !== !!b.entry.probable) return a.entry.probable ? 1 : -1;
         const pri = (it: { nextCheckIn: bookingType | null; booking: bookingType }) =>
           it.nextCheckIn?.earlyCheckin ? 0 : it.booking.lateCheckout ? 2 : 1;
-        return pri(a) - pri(b);
+        if (pri(a) !== pri(b)) return pri(a) - pri(b);
+        // Two early rooms: the earlier arrival first (util/earlyCheckin).
+        return pri(a) === 0 ? compareEarlyCheckin(a.nextCheckIn?.earlyCheckinAt, b.nextCheckIn?.earlyCheckinAt) : 0;
       });
   }, [monthMap, selKey, selectedDate]);
 
@@ -212,7 +215,7 @@ const RoomsToClean = ({ selectedDate, monthMap, hostId, token, senderName }: Roo
         const maybe = it.entry.probable ? " (likely — will confirm)" : "";
         // The same order words as the To Do list's text: why a room is first
         // or last, and from when a late room can be started.
-        const early = !it.entry.probable && it.nextCheckIn?.earlyCheckin ? " · ⏰ EARLY CHECK-IN, clean first" : "";
+        const early = !it.entry.probable && it.nextCheckIn?.earlyCheckin ? ` · ${earlyCheckinText(it.nextCheckIn.earlyCheckinAt)}` : "";
         const lateAt = lateCheckoutTime(it.booking);
         const late =
           !it.entry.probable && it.booking.lateCheckout
@@ -363,7 +366,7 @@ const RoomsToClean = ({ selectedDate, monthMap, hostId, token, senderName }: Roo
                   is the thing that puts this room first in the order. */}
               {nextCheckIn?.earlyCheckin && (
                 <p>
-                  <EarlyCheckinTag on />
+                  <EarlyCheckinTag on at={nextCheckIn.earlyCheckinAt} />
                 </p>
               )}
               {/* Read off the ARRIVING stay, like the headcount above it: the

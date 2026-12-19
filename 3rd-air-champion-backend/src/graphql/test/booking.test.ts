@@ -172,6 +172,46 @@ describe("bookDays resolver", () => {
     await setRequest("");
     expect(await requests()).toEqual(["", "", ""]);
   });
+
+  // How early an early check-in is (host, 2026-12-19: "12pm or 1pm or 1:30pm
+  // we cannot put and let the system know"). The hour is the cleaner's
+  // deadline, so it is kept only as "HH:mm", on every night, and goes when
+  // early check-in is turned off.
+  it("saves the early check-in hour on every night, refuses a garbled one, and clears it with the box", async () => {
+    await book({
+      calendar: calendarId,
+      date: "2027-11-01",
+      guest: guestId,
+      room: roomId,
+      duration: 2,
+      numberOfGuests: 1,
+      isAirBnB: false,
+    });
+    const stay = { calendar: calendarId, date: { $gte: new Date("2027-11-01T00:00:00Z"), $lt: new Date("2027-11-04T00:00:00Z") } };
+    const day: any = await Day.findOne(stay);
+    const set = (variables: object) =>
+      request(app)
+        .post("/graphql")
+        .send({
+          query: `mutation U($_id: String!, $earlyCheckin: Boolean, $earlyCheckinAt: String) {
+            updateBookingGuest(_id: $_id, earlyCheckin: $earlyCheckin, earlyCheckinAt: $earlyCheckinAt) { date }
+          }`,
+          variables: { _id: day.bookings[0].id, ...variables },
+        });
+    const hours = async () =>
+      (await Day.find(stay).sort({ date: 1 })).map((d: any) => [d.bookings[0].earlyCheckin, d.bookings[0].earlyCheckinAt]);
+
+    const res = await set({ earlyCheckin: true, earlyCheckinAt: "13:30" });
+    expect(res.body.errors).toBeUndefined();
+    expect(await hours()).toEqual([[true, "13:30"], [true, "13:30"]]);
+
+    await set({ earlyCheckin: true, earlyCheckinAt: "1:30pm" });
+    expect(await hours()).toEqual([[true, ""], [true, ""]]);
+
+    await set({ earlyCheckin: true, earlyCheckinAt: "12:00" });
+    await set({ earlyCheckin: false });
+    expect(await hours()).toEqual([[false, ""], [false, ""]]);
+  });
 });
 
 const BOOK_AIRBNB = `

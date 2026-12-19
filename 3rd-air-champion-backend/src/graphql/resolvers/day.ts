@@ -602,6 +602,7 @@ export const dayResolvers = {
             airbnbPrice: template.airbnbPrice ?? 0,
             fees: (template.fees ?? []).map((f: any) => ({ label: f.label, amount: f.amount })),
             earlyCheckin: !!template.earlyCheckin,
+            earlyCheckinAt: template.earlyCheckinAt ?? "",
             lateCheckout: !!template.lateCheckout,
             sofaBed: !!template.sofaBed,
             specialRequest: template.specialRequest ?? "",
@@ -684,12 +685,13 @@ export const dayResolvers = {
     },
     updateBookingGuest: async (
       _: unknown,
-      { _id, alias, notes, earlyCheckin, lateCheckout, sofaBed, specialRequest, numberOfGuests, confirmationCode }: any
+      { _id, alias, notes, earlyCheckin, earlyCheckinAt, lateCheckout, sofaBed, specialRequest, numberOfGuests, confirmationCode }: any
     ) => {
       const updateBody: {
         "bookings.$[matchingBooking].alias"?: string;
         "bookings.$[matchingBooking].notes"?: string;
         "bookings.$[matchingBooking].earlyCheckin"?: boolean;
+        "bookings.$[matchingBooking].earlyCheckinAt"?: string;
         "bookings.$[matchingBooking].lateCheckout"?: boolean;
         "bookings.$[matchingBooking].sofaBed"?: boolean;
         "bookings.$[matchingBooking].specialRequest"?: string;
@@ -699,6 +701,13 @@ export const dayResolvers = {
       if (alias) updateBody["bookings.$[matchingBooking].alias"] = alias;
       if (notes) updateBody["bookings.$[matchingBooking].notes"] = notes;
       if (earlyCheckin !== undefined) updateBody["bookings.$[matchingBooking].earlyCheckin"] = earlyCheckin;
+      // The hour only as "HH:mm", so every list can sort and say it; anything
+      // else is dropped rather than stored as a time nobody can read. Turning
+      // early check-in off clears the hour with it, so a stale "1pm" never
+      // comes back if the box is ticked again for another reason.
+      if (earlyCheckinAt !== undefined)
+        updateBody["bookings.$[matchingBooking].earlyCheckinAt"] = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(earlyCheckinAt)) ? String(earlyCheckinAt) : "";
+      if (earlyCheckin === false) updateBody["bookings.$[matchingBooking].earlyCheckinAt"] = "";
       if (lateCheckout !== undefined) updateBody["bookings.$[matchingBooking].lateCheckout"] = lateCheckout;
       if (sofaBed !== undefined) updateBody["bookings.$[matchingBooking].sofaBed"] = sofaBed;
       // Not truthiness: "" is the host clearing a request that no longer holds.

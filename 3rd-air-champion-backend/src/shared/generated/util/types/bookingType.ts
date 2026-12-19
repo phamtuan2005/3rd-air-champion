@@ -26,6 +26,8 @@ export interface bookingType {
   fees?: feeType[];
   notes: string;
   earlyCheckin: boolean;
+  // When the early guest arrives, "HH:mm" (util/earlyCheckin); "" if unsaid.
+  earlyCheckinAt?: string;
   lateCheckout: boolean;
   // A sofa bed to make up. Per booking, not per guest — the same guest may
   // want it one stay and not the next. It exists mainly so the CLEANER knows

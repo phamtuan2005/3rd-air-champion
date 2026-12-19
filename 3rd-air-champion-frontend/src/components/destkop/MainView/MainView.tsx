@@ -1298,6 +1298,7 @@ const MainView = ({
     numberOfGuests: number;
     notes?: string;
     earlyCheckin?: boolean;
+    earlyCheckinAt?: string;
     lateCheckout?: boolean;
     sofaBed?: boolean;
     specialRequest?: string;

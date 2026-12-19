@@ -35,7 +35,7 @@ export const loadArrivals = async (
     calendar: host.calendar,
     date: { $gte: from, $lte: to },
   }).select(
-    "date bookings.room bookings.startDate bookings.endDate bookings.numberOfGuests bookings.sofaBed bookings.specialRequest bookings.earlyCheckin bookings.guest bookings.alias bookings.description",
+    "date bookings.room bookings.startDate bookings.endDate bookings.numberOfGuests bookings.sofaBed bookings.specialRequest bookings.earlyCheckin bookings.earlyCheckinAt bookings.guest bookings.alias bookings.description",
   );
 
   // Arrivals only: a booking is written onto every night of its stay, and the
@@ -56,6 +56,7 @@ export const loadArrivals = async (
         sofaBed: !!b.sofaBed,
         specialRequest: String(b.specialRequest ?? "").trim(),
         earlyCheckin: !!b.earlyCheckin,
+        earlyCheckinAt: b.earlyCheckin ? String(b.earlyCheckinAt ?? "") : "",
       });
     }
   }

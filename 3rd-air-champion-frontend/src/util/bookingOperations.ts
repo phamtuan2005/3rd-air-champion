@@ -70,6 +70,7 @@ export const updateBookingGuest = async (
     id: string;
     notes?: string;
     earlyCheckin?: boolean;
+    earlyCheckinAt?: string;
     lateCheckout?: boolean;
     sofaBed?: boolean;
     specialRequest?: string;

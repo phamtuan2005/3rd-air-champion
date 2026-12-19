@@ -291,7 +291,7 @@ const BookingCard = ({
                   tags. The card used to say nothing about it, so the only place
                   to find out was the details sheet, which the host only opens
                   when they already have a reason to. */}
-              <EarlyCheckinTag on={booking.earlyCheckin} />
+              <EarlyCheckinTag on={booking.earlyCheckin} at={booking.earlyCheckinAt} />
             </p>
             <p className="mt-1 text-sm text-gray-500">
               {booking.room.name} · {dateRange}
