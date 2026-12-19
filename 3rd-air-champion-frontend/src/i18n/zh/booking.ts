@@ -102,10 +102,10 @@ export const booking: Record<string, string> = {
 
   // ── Step 2: about you / your booking ──
   "Your phone number": "您的电话号码",
-  "So we can reach you": "方便我们联系您",
+  "We'll text your price and confirmation here": "我们会把价格和确认短信发到这个号码",
   "Please enter your phone number": "请输入您的电话号码",
   "looking up...": "查询中…",
-  "We'll sort out pricing together after your request.": "收到申请后，我们再一起确定价格。",
+  "Send your request and we'll text you the price and your booking confirmation right away.": "提交申请后，我们会立即通过短信把价格和预订确认发给您。",
   "Your name": "您的姓名",
   "e.g. John Smith": "例如：张伟",
   "Please enter your name": "请输入您的姓名",

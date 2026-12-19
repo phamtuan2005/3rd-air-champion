@@ -109,10 +109,10 @@ export const booking: Record<string, string> = {
 
   // ── Step 2: about you / your booking ──
   "Your phone number": "Tu teléfono",
-  "So we can reach you": "Para poder contactarte",
+  "We'll text your price and confirmation here": "Aquí te enviaremos el precio y la confirmación por SMS",
   "Please enter your phone number": "Escribe tu número de teléfono",
   "looking up...": "buscando...",
-  "We'll sort out pricing together after your request.": "Acordaremos el precio contigo después de tu solicitud.",
+  "Send your request and we'll text you the price and your booking confirmation right away.": "Envía tu solicitud y te mandaremos por SMS el precio y la confirmación de tu reserva al momento.",
   "Your name": "Tu nombre",
   // A common Latin American placeholder name, as the other languages use one
   // of their own.

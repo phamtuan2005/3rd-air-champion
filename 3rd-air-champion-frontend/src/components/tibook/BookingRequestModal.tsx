@@ -1063,7 +1063,7 @@ const BookingRequestModal = ({
                   <input
                     type="tel"
                     className={`border ${theme.lineStrong} rounded-xl px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 ${theme.focusRing}`}
-                    placeholder={t("So we can reach you")}
+                    placeholder={t("We'll text your price and confirmation here")}
                     {...register("guestPhone", { required: t("Please enter your phone number") })}
                     onChange={withUsCodeDropped(register("guestPhone", { required: t("Please enter your phone number") }).onChange)}
                   />
@@ -1075,8 +1075,15 @@ const BookingRequestModal = ({
                 </div>
                 {errors.guestPhone && <span className={`${theme.alertText2} text-xs`}>{errors.guestPhone.message}</span>}
                 {!isLookingUp && watchedPhone?.trim().length >= 7 && (
+                  // A guest with no rate on file used to read "We'll sort out
+                  // pricing together after your request", which sounded like
+                  // haggling and a wait. Since 2026-12-17 the server books a
+                  // free room as the request lands, and the host's phone texts
+                  // the price (welcome with rates, then the confirmation) —
+                  // util/autoBookTexts in the backend. Host, 2026-12-19: tell
+                  // guests that sending with their phone gets them both at once.
                   guestPricing === null && (
-                    <p className={`text-xs ${theme.surfaceMuted2} mt-0.5`}>{t("We'll sort out pricing together after your request.")}</p>
+                    <p className={`text-xs ${theme.surfaceMuted2} mt-0.5`}>{t("Send your request and we'll text you the price and your booking confirmation right away.")}</p>
                   )
                 )}
               </div>
