@@ -112,10 +112,10 @@ export const booking: Record<string, string> = {
 
   // ── Step 2: about you / your booking ──
   "Your phone number": "Deine Telefonnummer",
-  "So we can reach you": "Damit wir dich erreichen können",
+  "We'll text your price and confirmation here": "Hierhin schicken wir dir Preis und Bestätigung per SMS",
   "Please enter your phone number": "Gib bitte deine Telefonnummer ein",
   "looking up...": "wird gesucht …",
-  "We'll sort out pricing together after your request.": "Den Preis klären wir nach deiner Anfrage gemeinsam.",
+  "Send your request and we'll text you the price and your booking confirmation right away.": "Schick deine Anfrage ab, und wir schicken dir den Preis und deine Buchungsbestätigung sofort per SMS.",
   "Your name": "Dein Name",
   "e.g. John Smith": "z. B. Max Mustermann",
   "Please enter your name": "Gib bitte deinen Namen ein",

@@ -108,10 +108,10 @@ export const booking: Record<string, string> = {
 
   // ── Step 2: about you / your booking ──
   "Your phone number": "Số điện thoại của bạn",
-  "So we can reach you": "Để chúng tôi liên lạc với bạn",
+  "We'll text your price and confirmation here": "Chúng tôi sẽ nhắn giá và xác nhận đến số này",
   "Please enter your phone number": "Nhập số điện thoại của bạn",
   "looking up...": "đang tìm...",
-  "We'll sort out pricing together after your request.": "Sau khi bạn gửi yêu cầu, chúng ta sẽ cùng thống nhất giá.",
+  "Send your request and we'll text you the price and your booking confirmation right away.": "Gửi yêu cầu, chúng tôi sẽ nhắn tin ngay cho bạn giá phòng và xác nhận đặt phòng.",
   "Your name": "Tên của bạn",
   // A common Vietnamese placeholder name, as the other languages use one of
   // their own.

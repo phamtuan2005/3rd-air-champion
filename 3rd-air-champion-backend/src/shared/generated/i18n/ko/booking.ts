@@ -112,10 +112,10 @@ export const booking: Record<string, string> = {
 
   // ── Step 2: about you / your booking ──
   "Your phone number": "전화번호",
-  "So we can reach you": "연락드릴 수 있도록",
+  "We'll text your price and confirmation here": "요금과 예약 확인을 이 번호로 문자로 보내드려요",
   "Please enter your phone number": "전화번호를 입력해 주세요",
   "looking up...": "찾는 중...",
-  "We'll sort out pricing together after your request.": "요금은 요청을 받은 뒤 함께 정해요.",
+  "Send your request and we'll text you the price and your booking confirmation right away.": "요청을 보내시면 요금과 예약 확인을 바로 문자로 보내드려요.",
   "Your name": "이름",
   "e.g. John Smith": "예: 김민준",
   "Please enter your name": "이름을 입력해 주세요",
