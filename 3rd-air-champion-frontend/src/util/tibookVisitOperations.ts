@@ -100,6 +100,19 @@ const readTimeZone = (): string => {
   }
 };
 
+// Which address the visit came in on: booktthouse.com, www.booktthouse.com or
+// the old CloudFront one. All three are the same site and the same counter,
+// and nothing said which until a phone seen on two of them counted as two
+// first looks (Anh-Tuan, 2026-12-18). Sent from the page because the backend
+// only sees CloudFront's own request to it, not the name the guest typed.
+const siteHost = (): string => {
+  try {
+    return window.location.host;
+  } catch {
+    return "";
+  }
+};
+
 const skippedHere = () =>
   !shouldCountVisit({
     dev: import.meta.env.DEV,
@@ -140,6 +153,7 @@ export const recordTiBookVisit = (hostId: string | undefined) => {
       host: hostId,
       visitorId: visitorIdFrom(safeStorage()),
       timeZone: readTimeZone(),
+      site: siteHost(),
       ...(phone ? { guestPhone: phone } : {}),
       // Still the same look: only keeping the row's latest moment fresh.
       ...(hit ? {} : { hit: false }),
@@ -162,6 +176,7 @@ export const linkTiBookVisitToGuest = (hostId: string | undefined, phone: string
       host: hostId,
       visitorId: visitorIdFrom(safeStorage()),
       timeZone: readTimeZone(),
+      site: siteHost(),
       guestPhone,
       hit: false, // naming the look already counted, not a new one
     })
@@ -177,6 +192,7 @@ export const unlinkTiBookVisitGuest = (hostId: string | undefined) => {
       host: hostId,
       visitorId: visitorIdFrom(safeStorage()),
       timeZone: readTimeZone(),
+      site: siteHost(),
       guestPhone: "",
       hit: false,
     })

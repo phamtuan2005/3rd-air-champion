@@ -114,6 +114,56 @@ describe("recording that someone opened TiBook", () => {
     ]);
   });
 
+  // Anh-Tuan, 2026-12-18: TiBook answered on booktthouse.com, www. and the old
+  // CloudFront address, every visit landed in one list, and nothing said which
+  // address. The spec's acceptance test: one visit is counted once, with the
+  // address it came in on.
+  it("counts one visit once and records the address it came in on", async () => {
+    const host = String((await createMockHost("site@example.com"))._id);
+    const res = await request(guestApp)
+      .post("/tibook-visit")
+      .send({ host, visitorId: "site-device-0001", timeZone: "", site: "booktthouse.com" });
+
+    expect(res.status).toBe(204);
+    const rows = await TiBookVisit.find({ host });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].site).toBe("booktthouse.com");
+    expect(Object.fromEntries(rows[0].hitHours ?? new Map())).toEqual({
+      [new Date().toISOString().slice(11, 13)]: 1,
+    });
+
+    const stats = await request(signedInAs({ hostId: host, role: "Host" })).get("/tibook-stats?tz=UTC");
+    const all = stats.body.spans.find((s: any) => s.key === "all");
+    expect(all.visitors).toBe(1);
+    expect(all.hits).toBe(1);
+  });
+
+  // A TiBook from before the page sent its address still says it: the browser
+  // puts an Origin on a POST. And a later call that names no address (an
+  // older tab) does not blank the one already recorded today.
+  it("falls back to the Origin header, and never blanks a known address", async () => {
+    const host = String((await createMockHost("site-origin@example.com"))._id);
+    const body = { host, visitorId: "site-device-0002", timeZone: "" };
+
+    await request(guestApp)
+      .post("/tibook-visit")
+      .set("Origin", "https://d1f5i4gx320d8t.cloudfront.net")
+      .send(body);
+    expect((await TiBookVisit.findOne({ host }))!.site).toBe("d1f5i4gx320d8t.cloudfront.net");
+
+    await request(guestApp).post("/tibook-visit").send({ ...body, hit: false });
+    expect((await TiBookVisit.findOne({ host }))!.site).toBe("d1f5i4gx320d8t.cloudfront.net");
+  });
+
+  it("stores nothing for an address that is not a host name", async () => {
+    const host = String((await createMockHost("site-junk@example.com"))._id);
+    const res = await request(guestApp)
+      .post("/tibook-visit")
+      .send({ host, visitorId: "site-device-0003", timeZone: "", site: "<script>alert(1)</script>" });
+    expect(res.status).toBe(204);
+    expect((await TiBookVisit.findOne({ host }))!.site).toBe("");
+  });
+
   it("refuses a made-up host or a visitor id that is not an id", async () => {
     const host = String((await createMockHost("refuse@example.com"))._id);
     const nobody = String(new mongoose.Types.ObjectId());

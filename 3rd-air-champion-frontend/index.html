@@ -11,6 +11,37 @@
     <meta name="apple-mobile-web-app-title" id="app-title" content="TiMag" />
     <meta name="theme-color" id="theme-color" content="#4f46e5" />
     <script>
+      // TiBook on an old address, moved to booktthouse.com from the page.
+      //
+      // CloudFront already answers /book and / on www. and the CloudFront
+      // address with a 301 (cloudfront/tibook-domain-redirect.js). But a phone
+      // that opened TiBook there before has a service worker, and the worker
+      // answers those pages from its cache without asking CloudFront, so the
+      // 301 never reaches it. This is the same move for that phone, once the
+      // worker has fetched this page.
+      //
+      // Not for a browser signed in to TiMag ("token"): "/" sends the host on
+      // to /mag (routes/Front), and the sign-in stays on the old address. Not
+      // for TiBook installed as an app either: leaving its own address would
+      // throw the guest out of the app into a browser tab.
+      (function () {
+        var HOME = 'booktthouse.com';
+        var OLD_NAMES = { 'www.booktthouse.com': true, 'd1f5i4gx320d8t.cloudfront.net': true };
+        var loc = window.location;
+        if (!OLD_NAMES[loc.hostname] || !/^\/(?:book\/?)?$/.test(loc.pathname)) return;
+        try {
+          if (window.localStorage.getItem('token')) return;
+        } catch (e) {}
+        var installed = false;
+        try {
+          installed = window.navigator.standalone === true ||
+            (!!window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        } catch (e) {}
+        if (installed) return;
+        loc.replace('https://' + HOME + loc.pathname + loc.search + loc.hash);
+      })();
+    </script>
+    <script>
       // Three apps, one build. The install icon, name and theme are chosen from
       // the path BEFORE React boots, because the browser reads them at load —
       // set later, the phone has already decided what to pin to the home screen.

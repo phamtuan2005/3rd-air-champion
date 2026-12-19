@@ -582,8 +582,53 @@ Guests who opened TiBook at the CloudFront address keep what TiBook saved on
 their phone there; on the domain it is a new site to the browser, so TiBook
 asks again (their number, language) and the host signs in to TiMag again.
 
-The old CloudFront address keeps working; every page names the domain as its
-canonical address, so search engines count one site, not two.
+**The other two names send TiBook's pages to the domain** (Anh-Tuan's spec,
+2026-12-18). Before this, `/book` answered on booktthouse.com, `www.` and the
+CloudFront address alike, so search engines saw copies and the visitor counter
+met one phone as a new visitor on each name: the visitor id lives in the
+browser's storage, which is kept per address. Now:
+
+- `cloudfront/tibook-domain-redirect.js` is a CloudFront Function (viewer
+  request). On `www.booktthouse.com` and `d1f5i4gx320d8t.cloudfront.net` it
+  answers a GET or HEAD for `/book`, `/rooms` and everything under it,
+  `/llms.txt`, `/robots.txt` and `/sitemap.xml` with a 301 to
+  `https://booktthouse.com`, same path, same query. It leaves `/api/*` and every
+  POST alone, so assistants holding the old connector address keep working,
+  and `/`, `/mag`, `/login`, `/work` and the app's own files, because TiMag and
+  TiWork are signed in and installed at the old address. `/` was TiMag there
+  for years, and an old TiMag icon can still open it; CloudFront cannot see
+  the sign-in, so `/` is left to the page's own move below. Its tests are
+  `src/util/tibookDomainRedirect.test.ts`.
+- A phone whose service worker answers `/book` from its cache never asks
+  CloudFront, so `index.html`'s first script makes the same move from the page,
+  except for a browser signed in to TiMag and TiBook installed as an app.
+- Each visit row records the address it came in on (`site`, backend
+  `util/visitSite.ts`), so the split can be read rather than guessed.
+
+**Putting the redirect live** (Anh-Tuan's to do, in this order):
+
+1. CloudFront, Functions, Create function: name `tibook-domain-redirect`,
+   runtime `cloudfront-js-2.0`, paste the file, Save. On the Test tab, try a
+   viewer request for `/book?lang=zh` with a `host` header of the CloudFront
+   name (expect 301 to `https://booktthouse.com/book?lang=zh`) and one with
+   `booktthouse.com` (expect the request back). Publish.
+2. Deploy the backend (it accepts `site`), then the frontend (it sends it,
+   and carries the page's own move).
+3. In the distribution, Behaviors: edit the Default behavior and the `/rooms`
+   ones; under Function associations, Viewer request, pick CloudFront
+   Functions and `tibook-domain-redirect`. If one already has a viewer-request
+   function, stop: a behavior takes one, so the two have to be merged first.
+   Leave `/api/*` without it. Save, and wait for Deploying to finish.
+4. Check: `https://d1f5i4gx320d8t.cloudfront.net/book?lang=zh` lands on
+   `https://booktthouse.com/book?lang=zh`, `/rooms/king` on the same room,
+   `https://booktthouse.com/api/assistant/mcp` still answers, and TiMag still
+   opens at the old `/mag`.
+
+To undo, remove the association in step 3. Browsers keep the 301 for a day
+(`max-age=86400`).
+
+Every page also names the domain as its canonical address, so search engines
+count one site, not two.
 
 The room names in `tibookForAgents.ts` are a copy (the live ones are in the
 database and can be renamed). Rename a room there too.

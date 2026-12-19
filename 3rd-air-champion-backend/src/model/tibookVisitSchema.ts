@@ -29,6 +29,14 @@ const tibookVisitSchema = new mongoose.Schema(
     // decides the continent (see continentOfCountry). Kept for the same reason
     // as the zone. "" for rows from before it was sent, or with no header.
     country: { type: String, default: "" },
+    // The address the device opened TiBook on: "booktthouse.com",
+    // "www.booktthouse.com" or the old CloudFront name. Not `host`, which is
+    // the house. Added 2026-12-19, after the domain went live and the same
+    // phone on two addresses counted as two first looks: the visitor id lives
+    // in the browser's storage, which is kept per address, so this says which
+    // address a row's id belongs to. "" for rows from before, or an address
+    // the page did not send.
+    site: { type: String, default: "" },
     // Normalised exactly as guest records are (normalizePhone), so TiMag can
     // look the name up by equality. "" when the visit is not tied to anyone.
     guestPhone: { type: String, default: "" },
