@@ -66,7 +66,6 @@ export const nextGuestText = async (host: HostForTexts, now: Date): Promise<Gues
   const guest: any = await Guest.findById(first.autoBook.guest).select("name phone pricing").lean();
   const name = guest?.name ?? first.guestName;
   const phone = textablePhone(guest?.phone ?? first.guestPhone);
-  const sender = host.name;
   const isNew = batch.some((r) => r.autoBook.newGuest);
 
   // Claimed as handed out, as /request-alert does: only rows still unclaimed
@@ -77,16 +76,9 @@ export const nextGuestText = async (host: HostForTexts, now: Date): Promise<Gues
       { $set: { "autoBook.welcomeTextedAt": now } },
     );
     if (claimed.modifiedCount > 0) {
-      // Their rates as written when they were added: each room's default, in
-      // the house's room order, as the host's own Add Guest welcome lists them.
-      const rooms: any[] = await Room.find({ host: host._id, active: true }).select("_id name").lean();
-      const rateOf = new Map((guest?.pricing ?? []).map((p: any) => [String(p.room), Number(p.price)]));
-      const rates = rooms
-        .filter((r) => rateOf.has(String(r._id)))
-        .map((r) => ({ room: r.name as string, price: rateOf.get(String(r._id)) as number }));
       return {
         phone,
-        message: welcomeMessage({ guestName: name, rates, bookUrl: `${tibookPublicOrigin()}/book`, sender, firstStay: true }),
+        message: await welcomeText(host, guest, name),
         // The confirmation is still to come.
         left: waiting.length,
       };
@@ -98,9 +90,27 @@ export const nextGuestText = async (host: HostForTexts, now: Date): Promise<Gues
     { $set: { "autoBook.confirmTextedAt": now } },
   );
   if (claimed.modifiedCount === 0) return null;
+  const message = await confirmationText(host, batch, name, isNew, now);
+  return { phone, message, left: waiting.length - batch.length };
+};
+
+// The welcome a guest new to the house is sent: their rates as written when
+// they were added, each room's default, in the house's room order, as the
+// host's own Add Guest welcome lists them.
+const welcomeText = async (host: HostForTexts, guest: any, name: string): Promise<string> => {
+  const rooms: any[] = await Room.find({ host: host._id, active: true }).select("_id name").lean();
+  const rateOf = new Map((guest?.pricing ?? []).map((p: any) => [String(p.room), Number(p.price)]));
+  const rates = rooms
+    .filter((r) => rateOf.has(String(r._id)))
+    .map((r) => ({ room: r.name as string, price: rateOf.get(String(r._id)) as number }));
+  return welcomeMessage({ guestName: name, rates, bookUrl: `${tibookPublicOrigin()}/book`, sender: host.name, firstStay: true });
+};
+
+// One confirmation for every stay sent together, from what was booked then.
+const confirmationText = async (host: HostForTexts, batch: any[], name: string, isNew: boolean, now: Date): Promise<string> => {
   const rooms: any[] = await Room.find({ _id: { $in: batch.map((r) => r.room) } }).select("name").lean();
   const roomName = new Map(rooms.map((r) => [String(r._id), r.name as string]));
-  const message = confirmationForBookings(
+  return confirmationForBookings(
     name,
     batch.map((r) => ({
       startDate: keyOf(r.date),
@@ -114,11 +124,38 @@ export const nextGuestText = async (host: HostForTexts, now: Date): Promise<Gues
       // TiMag's Book Rooms says "Your additional bookings"; a first-time guest
       // has no bookings for these to be additional to.
       lead: isNew ? "Your bookings" : "Your additional bookings",
-      sender,
+      sender: host.name,
       cancellationFullRefundDays: host.cancellationFullRefundDays,
       cancellationHalfRefundDays: host.cancellationHalfRefundDays,
       now,
     },
   );
-  return { phone, message, left: waiting.length - batch.length };
+};
+
+/**
+ * The same welcome and confirmation the host's phone texts, for the host to
+ * send again in the guest's chat app from TiMag (route/guestAppMessageRoute).
+ * Read only: nothing is claimed, so asking never stops or repeats a text.
+ * Null when the request was not booked by the server — the host booked it by
+ * hand, and TiMag's own Book Rooms gives the confirmation for those.
+ */
+export const appMessageForRequest = async (host: HostForTexts, requestId: string, now: Date): Promise<string | null> => {
+  const req: any = await BookingRequest.findOne({ _id: requestId, host: host._id }).lean();
+  if (!req?.autoBook?.at) return null;
+  // The stays sent with this one, so the guest gets one message for the cart.
+  const at = new Date(req.createdAt).getTime();
+  const batch: any[] = await BookingRequest.find({
+    host: host._id,
+    "autoBook.guest": req.autoBook.guest,
+    // A stay of the cart the host has since cancelled is not confirmed again.
+    status: { $ne: "cancelled" },
+    createdAt: { $gte: new Date(at - SAME_SEND_MS), $lte: new Date(at + SAME_SEND_MS) },
+  })
+    .sort({ createdAt: 1 })
+    .lean();
+  const guest: any = await Guest.findById(req.autoBook.guest).select("name phone pricing").lean();
+  const name = guest?.name ?? req.guestName;
+  const isNew = batch.some((r) => r.autoBook?.newGuest);
+  const confirmation = await confirmationText(host, batch, name, isNew, now);
+  return isNew ? `${await welcomeText(host, guest, name)}\n\n${confirmation}` : confirmation;
 };

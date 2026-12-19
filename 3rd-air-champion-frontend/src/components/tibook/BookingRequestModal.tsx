@@ -3,6 +3,7 @@ import { Deal, stayPriceWithDeals } from "../../util/lastMinuteDeal";
 import { useForm, SubmitHandler } from "react-hook-form";
 import AirbnbWelcome from "./AirbnbWelcome";
 import { withUsCodeDropped } from "../../util/formatPhone";
+import { MESSAGING_APPS, MessagingApp, appNeedsId } from "../../util/messagingApps";
 import { roomType } from "../../util/types/roomType";
 import { dayType } from "../../util/types/dayType";
 import { createBookingRequest, fetchBookingRequestsByGuest, fetchCalendarBookingsByGuest } from "../../util/bookingRequestOperations";
@@ -205,6 +206,9 @@ const BookingRequestModal = ({
   const [guestTotalNights, setGuestTotalNights] = useState(0);
   const [guestMemberSince, setGuestMemberSince] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  // The chat app the guest is also on, optional (util/messagingApps). "" = text only.
+  const [messagingApp, setMessagingApp] = useState<MessagingApp | "">("");
+  const [messagingId, setMessagingId] = useState("");
   const [datesError, setDatesError] = useState("");
   // US holiday nights the guest has said, on the card below, they mean to stay.
   // Held by night, so a holiday added later is asked about in its own right.
@@ -588,8 +592,10 @@ const BookingRequestModal = ({
     try {
       const requests: Promise<unknown>[] = [];
       const created: { status?: string }[] = [];
+      // Every stay carries the guest's chat app, so TiMag shows it on whichever
+      // stay the host opens.
       const sendOne = (req: Parameters<typeof createBookingRequest>[0]) =>
-        createBookingRequest(req).then((saved) => {
+        createBookingRequest({ ...req, messagingApp, messagingId: appNeedsId(messagingApp) ? messagingId.trim() : "" }).then((saved) => {
           created.push(saved);
         });
 
@@ -1085,6 +1091,46 @@ const BookingRequestModal = ({
                   guestPricing === null && (
                     <p className={`text-xs ${theme.surfaceMuted2} mt-0.5`}>{t("Send your request and we'll text you the price and your booking confirmation right away.")}</p>
                   )
+                )}
+              </div>
+
+              {/* Chat app, optional — host, 2026-12-19: a text to a number
+                  abroad often never arrives, so a guest can name the app
+                  they read. Offered to every guest: a US number can be a
+                  visitor's too. Tapping the chosen app again clears it. */}
+              <div>
+                <label className="block text-sm font-medium mb-1">{t("Also on a chat app? (optional)")}</label>
+                <div className="flex flex-wrap gap-2">
+                  {MESSAGING_APPS.map(({ app, label }) => (
+                    <button
+                      key={app}
+                      type="button"
+                      aria-pressed={messagingApp === app}
+                      onClick={() => setMessagingApp((cur) => (cur === app ? "" : app))}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        messagingApp === app ? theme.chipOn : `${theme.surface} ${theme.surfaceText} ring-1 ${theme.ringLine2}`
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {messagingApp && appNeedsId(messagingApp) && (
+                  <input
+                    type="text"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    maxLength={64}
+                    value={messagingId}
+                    onChange={(e) => setMessagingId(e.target.value)}
+                    placeholder={messagingApp === "wechat" ? t("Your WeChat ID") : t("Your Messenger username")}
+                    className={`mt-2 border ${theme.lineStrong} rounded-xl px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 ${theme.focusRing}`}
+                  />
+                )}
+                {messagingApp && (
+                  <p className={`text-xs ${theme.surfaceMuted2} mt-1`}>
+                    {t("We'll also send your confirmation on {app}.", { app: MESSAGING_APPS.find((a) => a.app === messagingApp)?.label ?? "" })}
+                  </p>
                 )}
               </div>
 

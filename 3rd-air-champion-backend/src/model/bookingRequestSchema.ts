@@ -16,6 +16,14 @@ const bookingRequestSchema = new mongoose.Schema(
     // (route/assistantRoute). Set by the server, so the host can trust it when
     // counting how many guests now book through assistants.
     source: { type: String, default: "" },
+    // A chat app the guest is also on, chosen on TiBook's form (host,
+    // 2026-12-19): a text to a number abroad often never arrives, so the
+    // host's phone still texts, and TiMag offers the same welcome and
+    // confirmation in that app with one tap (route/guestAppMessageRoute).
+    // WhatsApp and Zalo find the guest by their phone; WeChat and Messenger
+    // cannot, so for those `messagingId` is the ID or username they typed.
+    messagingApp: { type: String, default: "", enum: ["", "whatsapp", "zalo", "wechat", "messenger"] },
+    messagingId: { type: String, default: "" },
     // When the host's own phone was handed this request to text the host about
     // it (route/reminderPhoneRoute, /request-alert). Claimed as it is handed
     // out, so two runs of the phone's macro never text the same request twice.

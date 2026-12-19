@@ -10,6 +10,9 @@ export const createBookingRequest = async (request: {
   duration: number;
   numberOfGuests: number;
   notes?: string;
+  // A chat app the guest is also on (util/messagingApps).
+  messagingApp?: string;
+  messagingId?: string;
 }) => {
   const response = await axios.post(
     `${BACKEND_ENDPOINT}/booking-request/create`,
@@ -100,4 +103,14 @@ export const fetchAirbnbHistory = async (
     headers: { Authorization: `Bearer ${token}` },
   });
   return Array.isArray(response.data) ? response.data : [];
+};
+
+// The welcome and confirmation an auto-booked guest was texted, for the host to
+// send again in the guest's chat app (backend route/guestAppMessageRoute).
+// null when the server did not book the request itself.
+export const fetchGuestAppMessage = async (requestId: string, token: string): Promise<string | null> => {
+  const response = await axios.get(`${BACKEND_ENDPOINT}/guest-app-message/${requestId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return typeof response.data?.message === "string" ? response.data.message : null;
 };

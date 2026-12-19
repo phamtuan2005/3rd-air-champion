@@ -112,6 +112,10 @@ export const booking: Record<string, string> = {
   "Please enter your phone number": "Nhập số điện thoại của bạn",
   "looking up...": "đang tìm...",
   "Send your request and we'll text you the price and your booking confirmation right away.": "Gửi yêu cầu, chúng tôi sẽ nhắn tin ngay cho bạn giá phòng và xác nhận đặt phòng.",
+  "Also on a chat app? (optional)": "Bạn có dùng ứng dụng nhắn tin không? (không bắt buộc)",
+  "Your WeChat ID": "WeChat ID của bạn",
+  "Your Messenger username": "Tên người dùng Messenger của bạn",
+  "We'll also send your confirmation on {app}.": "Chúng tôi cũng sẽ gửi xác nhận qua {app}.",
   "Your name": "Tên của bạn",
   // A common Vietnamese placeholder name, as the other languages use one of
   // their own.

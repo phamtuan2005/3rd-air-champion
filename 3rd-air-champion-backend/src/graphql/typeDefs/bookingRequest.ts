@@ -15,6 +15,10 @@ export const bookingRequestDefs = gql`
     # "" for TiBook, "assistant" for the AI-assistant connector. Read only:
     # the server sets it, so no mutation takes it.
     source: String
+    # A chat app the guest is also on: "", "whatsapp", "zalo", "wechat" or
+    # "messenger"; messagingId is their WeChat ID or Messenger username.
+    messagingApp: String
+    messagingId: String
     createdAt: String!
     updatedAt: String!
   }
@@ -27,7 +31,7 @@ export const bookingRequestDefs = gql`
   }
 
   type Mutation {
-    createBookingRequest(host: String!, guestName: String!, guestPhone: String!, date: Date!, room: String!, duration: Int!, numberOfGuests: Int!, notes: String): BookingRequest!
+    createBookingRequest(host: String!, guestName: String!, guestPhone: String!, date: Date!, room: String!, duration: Int!, numberOfGuests: Int!, notes: String, messagingApp: String, messagingId: String): BookingRequest!
     updateBookingRequest(_id: String!, status: String!): BookingRequest!
     deleteBookingRequest(_id: String!): Boolean!
   }

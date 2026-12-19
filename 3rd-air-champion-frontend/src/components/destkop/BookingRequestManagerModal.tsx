@@ -13,6 +13,7 @@ import {
 import { getRoomColor } from "../../util/getRoomColor";
 import RoomBadge from "../shared/RoomBadge";
 import AirbnbHistoryLine from "./AirbnbHistoryLine";
+import GuestAppMessageButton from "./GuestAppMessageButton";
 import { format, toZonedTime } from "date-fns-tz";
 import { format as formatLocal, addDays } from "date-fns";
 import { DANGER_BUTTON, SWIPE_DELETE } from "../shared/dangerButton";
@@ -92,6 +93,9 @@ export interface BookingRequest {
   numberOfGuests: number;
   status: "pending" | "confirmed" | "cancelled" | "expired";
   notes?: string;
+  // A chat app the guest is also on, from TiBook's form (util/messagingApps).
+  messagingApp?: string;
+  messagingId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -173,7 +177,24 @@ interface HistoryDetailSheetProps {
   onUnbookGroup?: (bookingIds: string[], requestIds: string[]) => void;
   onRebookGroup?: (group: BookingRequest[]) => void;
   onClose: () => void;
+  token: string;
 }
+
+// The guest's chat app, from the first stay that names one: every stay sent
+// together carries the same choice.
+const GuestAppLine = ({ group, token }: { group: BookingRequest[]; token: string }) => {
+  const withApp = group.find((r) => r.messagingApp);
+  if (!withApp) return null;
+  return (
+    <GuestAppMessageButton
+      requestId={withApp.id}
+      app={withApp.messagingApp ?? ""}
+      id={withApp.messagingId ?? ""}
+      phone={withApp.guestPhone}
+      token={token}
+    />
+  );
+};
 
 const DISMISS_HEIGHT = 100; // px — close when dragged below this
 
@@ -187,6 +208,7 @@ const HistoryDetailSheet = ({
   onUnbookGroup,
   onRebookGroup,
   onClose,
+  token,
 }: HistoryDetailSheetProps) => {
   const backdropRef = useRef<HTMLDivElement>(null);
   const mountedAtRef = useRef(Date.now());
@@ -300,6 +322,7 @@ const HistoryDetailSheet = ({
             <div>
               <p className="text-base font-bold text-gray-800">{displayName}</p>
               <p className="text-sm text-gray-400">{formatPhone(first.guestPhone)}</p>
+              <div className="mt-1"><GuestAppLine group={group} token={token} /></div>
             </div>
             <span className={`text-sm font-semibold ${allUnbooked ? "text-amber-600" : statusColor(overallStatus)}`}>
               {allUnbooked ? "Unbooked" : statusLabel(overallStatus)}
@@ -1094,6 +1117,8 @@ const BookingRequestManagerModal = ({
             <span className="text-[10px] text-gray-400 ml-auto">{formatPhone(first.guestPhone)}</span>
           </div>
 
+          <GuestAppLine group={group} token={token} />
+
           {/* Not in the guest list: perhaps a guest coming back from AirBnB. */}
           {!matched && (
             <AirbnbHistoryLine name={first.guestName} phone={first.guestPhone} token={token} rooms={rooms} />
@@ -1389,6 +1414,7 @@ const BookingRequestManagerModal = ({
       {selectedHistoryGroup && (
         <HistoryDetailSheet
           group={selectedHistoryGroup}
+          token={token}
           rooms={rooms}
           guests={guests}
           timeZone={timeZone}
@@ -1406,6 +1432,7 @@ const BookingRequestManagerModal = ({
       {selectedPendingGroup && (
         <HistoryDetailSheet
           group={selectedPendingGroup}
+          token={token}
           rooms={rooms}
           guests={guests}
           timeZone={timeZone}

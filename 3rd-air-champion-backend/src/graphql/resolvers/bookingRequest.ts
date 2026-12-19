@@ -24,11 +24,11 @@ export const bookingRequestResolvers = {
   Mutation: {
     createBookingRequest: async (
       _: unknown,
-      { host, guestName, guestPhone: typedPhone, date, room, duration, numberOfGuests, notes }: any
+      { host, guestName, guestPhone: typedPhone, date, room, duration, numberOfGuests, notes, messagingApp, messagingId }: any
     ) => {
       // Written by util/createBookingRequest, which the assistant connector
       // also uses, so a request reads the same whichever door it came in by.
-      return await createBookingRequest({ host, guestName, guestPhone: typedPhone, date, room, duration, numberOfGuests, notes });
+      return await createBookingRequest({ host, guestName, guestPhone: typedPhone, date, room, duration, numberOfGuests, notes, messagingApp, messagingId });
     },
     updateBookingRequest: async (_: unknown, { _id, status }: any) => {
       return await BookingRequest.findByIdAndUpdate(
