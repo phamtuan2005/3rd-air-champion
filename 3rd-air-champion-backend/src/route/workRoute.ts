@@ -400,6 +400,8 @@ router.post("/schedule", async (req: Request, res: any) => {
           // set when that guest arrives on the day of this clean (see
           // ArrivalNeed), so TiWork can tell the cleaner to do this room first.
           earlyCheckin: estimating ? false : !!need?.earlyCheckin,
+          // By when: the cleaner's deadline for this room (util/earlyCheckin).
+          earlyCheckinAt: estimating ? "" : need?.earlyCheckinAt ?? "",
           // Same rule again: the request is the arriving stay's. This is the
           // line the cleaner reads it on (host, 2026-11-24).
           specialRequest: estimating ? "" : need?.specialRequest ?? "",

@@ -107,6 +107,16 @@ describe("arrivingNeeds — early check-in", () => {
     expect(needs.get(`2026-08-20|${R1}`)?.earlyCheckin).toBe(true);
   });
 
+  // The hour is the cleaner's deadline (host, 2026-12-19), so it travels with
+  // the flag, and only on the morning the flag holds.
+  it("carries the early guest's hour to that morning's clean only", () => {
+    const arrivals = [{ date: "2026-08-20", roomId: R1, guests: 2, earlyCheckin: true, earlyCheckinAt: "13:30" }];
+    const same = arrivingNeeds(arrivals, [{ date: "2026-08-20", roomId: R1 }]);
+    expect(same.get(`2026-08-20|${R1}`)?.earlyCheckinAt).toBe("13:30");
+    const before = arrivingNeeds(arrivals, [{ date: "2026-08-18", roomId: R1 }]);
+    expect(before.get(`2026-08-18|${R1}`)?.earlyCheckinAt).toBe("");
+  });
+
   it("does not flag a clean days before the early guest arrives", () => {
     const needs = arrivingNeeds(
       [{ date: "2026-08-23", roomId: R1, guests: 2, earlyCheckin: true }],

@@ -11,6 +11,7 @@ import { CLEANING_LOOKBACK_DAYS, cleaningTaskId, getCleaningCounts, getCleaningI
 import { fetchAssignments, fetchCleaningExtras, CleaningAssignmentType, CleaningExtraType, CleanerType } from "../../../util/cleanerOperations";
 import CleanerAvatar from "../../shared/CleanerAvatar";
 import EarlyCheckinTag from "../../shared/EarlyCheckinTag";
+import { earlyCheckinText } from "../../../util/earlyCheckin";
 import SpecialRequestTag from "../../shared/SpecialRequestTag";
 import { cleanerSignoff } from "../../../util/cleanerMessage";
 import { fetchSentReminders, markReminderSent, unmarkReminderSent } from "../../../util/reminderOperations";
@@ -299,7 +300,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
         // Said in words for the same reason, and first on the line: the To Do
         // card shows it as a tag and TiWork tells the cleaner to clean this
         // room first, so the text has to say it too.
-        const early = it.nextCheckIn?.earlyCheckin ? " · ⏰ EARLY CHECK-IN, clean first" : "";
+        const early = it.nextCheckIn?.earlyCheckin ? ` · ${earlyCheckinText(it.nextCheckIn.earlyCheckinAt)}` : "";
         // The host's own words for the arriving stay, so the text carries what
         // TiWork shows under the room.
         const req = it.nextCheckIn?.specialRequest?.trim() ? ` · 📝 ${it.nextCheckIn.specialRequest.trim()}` : "";
@@ -767,7 +768,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
                         though it is the thing that puts this room first. */}
                     {nextCheckIn?.earlyCheckin && (
                       <p>
-                        <EarlyCheckinTag on />
+                        <EarlyCheckinTag on at={nextCheckIn.earlyCheckinAt} />
                       </p>
                     )}
                     {/* Off the ARRIVING stay, like the headcount above — the

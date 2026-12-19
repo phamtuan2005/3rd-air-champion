@@ -24,6 +24,7 @@ export const dayDefs = gql`
     guest: Guest
     notes: String
     earlyCheckin: Boolean
+    earlyCheckinAt: String
     lateCheckout: Boolean
     sofaBed: Boolean
     specialRequest: String
@@ -148,6 +149,7 @@ export const dayDefs = gql`
       alias: String
       notes: String
       earlyCheckin: Boolean
+      earlyCheckinAt: String
       lateCheckout: Boolean
       sofaBed: Boolean
       specialRequest: String

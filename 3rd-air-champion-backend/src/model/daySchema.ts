@@ -17,6 +17,12 @@ const daySchema = new mongoose.Schema(
         alias: { type: String, default: "" },
         notes: { type: String, default: "" },
         earlyCheckin: { type: Boolean, default: false },
+        // The hour the early guest arrives, "HH:mm" in 24-hour time ("13:30"),
+        // or "" when the host has not said. The yes/no alone told the cleaner
+        // to go first but not by when (host, 2026-12-19: "12pm or 1pm or
+        // 1:30pm we cannot put and let the system know"). Per stay, like
+        // earlyCheckin, and cleared with it.
+        earlyCheckinAt: { type: String, default: "" },
         lateCheckout: { type: Boolean, default: false },
         // A third special request beside the two check-in ones. Stored per
         // booking rather than per guest: the same guest may want it one stay

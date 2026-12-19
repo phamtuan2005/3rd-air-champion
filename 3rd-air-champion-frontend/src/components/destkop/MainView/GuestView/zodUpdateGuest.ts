@@ -9,6 +9,8 @@ export const guestUpdateZodObject = z.object({
     }),
   notes: z.string().optional(),
   earlyCheckin: z.boolean().optional(),
+  // "HH:mm" or "" (util/earlyCheckin).
+  earlyCheckinAt: z.string().optional(),
   lateCheckout: z.boolean().optional(),
   sofaBed: z.boolean().optional(),
   specialRequest: z.string().max(300, "Keep it under 300 characters").optional(),

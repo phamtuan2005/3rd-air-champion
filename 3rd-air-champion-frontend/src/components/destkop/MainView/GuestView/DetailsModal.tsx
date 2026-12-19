@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AirbnbHistoryLine from "../../AirbnbHistoryLine";
 import { getToken } from "../../../../util/authSession";
 import { useAirbnbPastStays, withAirbnbStays } from "../../../../util/airbnbPastStays";
@@ -27,6 +27,7 @@ import Pricing from "./Pricing";
 import { getLoyaltyTier } from "../../../tibook/GuestLoyaltyBanner";
 import { DANGER_BUTTON } from "../../../shared/dangerButton";
 import SpecialRequestTag from "../../../shared/SpecialRequestTag";
+import { EARLY_CHECKIN_TIMES, earlyCheckinLabel } from "../../../../util/earlyCheckin";
 
 interface DetailsModalProps {
   booking: bookingType;
@@ -41,6 +42,7 @@ interface DetailsModalProps {
     numberOfGuests: number;
     notes?: string;
     earlyCheckin?: boolean;
+    earlyCheckinAt?: string;
     lateCheckout?: boolean;
     sofaBed?: boolean;
     specialRequest?: string;
@@ -199,6 +201,7 @@ const DetailsModal = ({
       alias: booking.alias || booking.guest.name,
       notes: booking.notes || "",
       earlyCheckin: booking.earlyCheckin || false,
+      earlyCheckinAt: booking.earlyCheckinAt || "",
       lateCheckout: booking.lateCheckout || false,
       sofaBed: booking.sofaBed || false,
       numberOfGuests: booking.numberOfGuests || 1,
@@ -215,6 +218,7 @@ const DetailsModal = ({
   // same open form where it can be undone in one tap.
   const watchedGuests = watch("numberOfGuests");
   const watchedSofaBed = watch("sofaBed");
+  const watchedEarly = watch("earlyCheckin");
   const crossedRef = useRef(false);
   useEffect(() => {
     const guests = Number(watchedGuests) || 0;
@@ -854,12 +858,34 @@ const DetailsModal = ({
                     />
                   )}
                 />
+              ) : null}
+              {/* By when — the cleaner's deadline (host, 2026-12-19: "12pm or
+                  1pm or 1:30pm we cannot put"). Shown once the box is ticked;
+                  "" is a real answer, the guest has not said yet. */}
+              {isWriting ? (
+                watchedEarly && <Controller
+                  name="earlyCheckinAt"
+                  control={control}
+                  render={({ field }) => (
+                    <select
+                      aria-label="Early check-in time"
+                      value={field.value ?? ""}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      className="ml-2 rounded-lg border border-gray-300 px-2 py-0.5 text-xs"
+                    >
+                      <option value="">Time?</option>
+                      {EARLY_CHECKIN_TIMES.map((t) => (
+                        <option key={t} value={t}>{earlyCheckinLabel(t)}</option>
+                      ))}
+                    </select>
+                  )}
+                />
               ) : (
                 /* Solid orange "Yes" to match the Early check-in tag on the
                    card and the cleaning lists. A pale green "Yes" looked the
                    same as the late checkout and sofa bed answers next to it. */
                 <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${booking.earlyCheckin ? "bg-orange-500 font-bold text-white" : "bg-gray-100 text-gray-500"}`}>
-                  {booking.earlyCheckin ? "⏰ Yes" : "No"}
+                  {booking.earlyCheckin ? (earlyCheckinLabel(booking.earlyCheckinAt) ? `⏰ ${earlyCheckinLabel(booking.earlyCheckinAt)}` : "⏰ Yes") : "No"}
                 </span>
               )}
             </div>

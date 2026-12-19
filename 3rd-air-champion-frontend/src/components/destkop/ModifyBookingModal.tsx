@@ -185,7 +185,9 @@ const ModifyBookingModal = ({
         // from three guests) answers it.
         // The special request carries over as it is: it is about the guest's
         // needs, which a new date or room does not change.
-        const { earlyCheckin, lateCheckout, sofaBed, specialRequest } = selectedModifyBooking;
+        // The early check-in hour goes with it: the guest's arrival time is
+        // theirs, not the room's.
+        const { earlyCheckin, earlyCheckinAt, lateCheckout, sofaBed, specialRequest } = selectedModifyBooking;
         const keepSofaBed =
           sofaBed !== undefined &&
           data.numberOfGuests === (selectedModifyBooking.numberOfGuests || 1);
@@ -193,7 +195,7 @@ const ModifyBookingModal = ({
           result = await updateBookingGuest(
             {
               id: newBookingId,
-              ...(earlyCheckin ? { earlyCheckin } : {}),
+              ...(earlyCheckin ? { earlyCheckin, earlyCheckinAt: earlyCheckinAt ?? "" } : {}),
               ...(lateCheckout ? { lateCheckout } : {}),
               ...(keepSofaBed ? { sofaBed } : {}),
               ...(specialRequest ? { specialRequest } : {}),

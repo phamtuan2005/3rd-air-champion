@@ -171,6 +171,8 @@ export interface HostWorkEntry {
     guests?: number | null;
     sofaBed?: boolean;
     earlyCheckin?: boolean;
+    // When that guest arrives, "HH:mm" (util/earlyCheckin); "" if unsaid.
+    earlyCheckinAt?: string;
     specialRequest?: string;
   }[];
   // Extra jobs on the cleaner's visit (windows, "Clean floor"), which the hours

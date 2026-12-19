@@ -42,6 +42,9 @@ export interface WorkShift {
     // for an early guest arriving on a later day; it changes nothing that
     // morning.
     earlyCheckin?: boolean;
+    // When that guest arrives, "HH:mm" (util/earlyCheckin): the room must be
+    // ready by then. "" if the host has not said.
+    earlyCheckinAt?: string;
     // The arriving stay's special request, in the host's words. "" or absent
     // when there is none, or when the headcount is only an estimate.
     specialRequest?: string;
