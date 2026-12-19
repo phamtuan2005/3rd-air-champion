@@ -5,6 +5,7 @@ import TiBookVisit from "../model/tibookVisitSchema";
 import { continentOfCountry, countryCode } from "../util/continentOfCountry";
 import { normalizePhone } from "../model/guestSchema";
 import { utcDay } from "../util/tibookVisitorStats";
+import { visitSite } from "../util/visitSite";
 
 // TiBook saying "someone is looking". PUBLIC, because the someone is a guest
 // with no login. The host's side — reading the numbers — is tibookStatsRoute,
@@ -26,7 +27,7 @@ const router = express.Router();
 const VISITOR_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 router.post("/", async (req: Request, res: any) => {
-  const { host, visitorId, timeZone, guestPhone, hit } = req.body ?? {};
+  const { host, visitorId, timeZone, guestPhone, hit, site } = req.body ?? {};
 
   if (!mongoose.isValidObjectId(host) || typeof visitorId !== "string" || !VISITOR_ID.test(visitorId)) {
     return res.status(400).json({ error: "host and visitorId are required" });
@@ -59,6 +60,12 @@ router.post("/", async (req: Request, res: any) => {
       country,
       continent: continentOfCountry(country),
     };
+
+    // Which address it came in on (booktthouse.com, www., the CloudFront
+    // name). Only written when known, so a phone still running a TiBook from
+    // before this was sent does not blank a row another tab already named.
+    const address = visitSite(site, req.get("Origin"));
+    if (address) set.site = address;
 
     // Who this visit belongs to, in three states that must not be confused:
     //   absent       -- the look says nothing about the guest; leave any link

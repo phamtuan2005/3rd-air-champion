@@ -12,9 +12,10 @@
 // says nothing about the house, and nothing on it could be read as a page
 // about a room. Moving to a domain of the house's own is ONE line: set
 // TIBOOK_ORIGIN below to "https://<the domain>", then build and deploy both
-// apps. The CloudFront address keeps working beside it, and every page names
-// the domain as the real one (the canonical link), so search engines merge the
-// two rather than counting a copy.
+// apps. Every page names the domain as the real one (the canonical link), and
+// since 2026-12-19 the CloudFront address and www. send TiBook's pages to it
+// (cloudfront/tibook-domain-redirect.js, which writes the domain out again and
+// is tested against this one).
 //
 // Written here rather than left to a build variable, because the build that
 // ships is `npm run deploy` on the host's machine, and a forgotten variable
