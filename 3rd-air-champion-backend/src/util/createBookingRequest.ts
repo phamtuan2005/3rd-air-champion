@@ -15,7 +15,27 @@ export interface NewBookingRequest {
   duration: number;
   numberOfGuests: number;
   notes?: string;
+  /** A chat app the guest is also on (model/bookingRequestSchema). */
+  messagingApp?: string;
+  messagingId?: string;
 }
+
+export const MESSAGING_APPS = ["whatsapp", "zalo", "wechat", "messenger"] as const;
+// The apps that cannot find a guest by phone number, so need an ID.
+const APPS_NEEDING_ID = new Set(["wechat", "messenger"]);
+
+/**
+ * The guest's chat app as it is stored: an app the form does not offer is
+ * dropped rather than refusing the booking — the request matters more than
+ * the app — and an ID is kept only where the app needs one, trimmed and
+ * capped, since it comes straight from a public form.
+ */
+export const cleanMessagingApp = (app: unknown, id: unknown): { messagingApp: string; messagingId: string } => {
+  const a = typeof app === "string" ? app.trim().toLowerCase() : "";
+  if (!(MESSAGING_APPS as readonly string[]).includes(a)) return { messagingApp: "", messagingId: "" };
+  const handle = APPS_NEEDING_ID.has(a) && typeof id === "string" ? id.trim().replace(/^@/, "").slice(0, 64) : "";
+  return { messagingApp: a, messagingId: handle };
+};
 
 // The one way a booking request is written, whoever sends it: TiBook's form
 // and TT (through the createBookingRequest mutation) and the connector AI
@@ -62,6 +82,7 @@ export const createBookingRequest = async (r: NewBookingRequest, source = "") =>
     status: "pending",
     notes,
     source,
+    ...cleanMessagingApp(r.messagingApp, r.messagingId),
   }).save();
 
   // Booked straight away when the room is free (util/autoBookRequest, host

@@ -8,11 +8,11 @@ import { sendGraphQLRequest } from "./util/sendToGraphQL";
 const router = express.Router();
 
 router.post("/create", async (req: Request, res: any) => {
-  const { host, guestName, guestPhone, date, room, duration, numberOfGuests, notes } = req.body;
+  const { host, guestName, guestPhone, date, room, duration, numberOfGuests, notes, messagingApp, messagingId } = req.body;
 
   const query = `
-    mutation CreateBookingRequest($host: String!, $guestName: String!, $guestPhone: String!, $date: Date!, $room: String!, $duration: Int!, $numberOfGuests: Int!, $notes: String) {
-      createBookingRequest(host: $host, guestName: $guestName, guestPhone: $guestPhone, date: $date, room: $room, duration: $duration, numberOfGuests: $numberOfGuests, notes: $notes) {
+    mutation CreateBookingRequest($host: String!, $guestName: String!, $guestPhone: String!, $date: Date!, $room: String!, $duration: Int!, $numberOfGuests: Int!, $notes: String, $messagingApp: String, $messagingId: String) {
+      createBookingRequest(host: $host, guestName: $guestName, guestPhone: $guestPhone, date: $date, room: $room, duration: $duration, numberOfGuests: $numberOfGuests, notes: $notes, messagingApp: $messagingApp, messagingId: $messagingId) {
         id
         host
         guestName
@@ -28,7 +28,7 @@ router.post("/create", async (req: Request, res: any) => {
       }
     }`;
 
-  sendGraphQLRequest(query, { host, guestName, guestPhone, date, room, duration, numberOfGuests, notes })
+  sendGraphQLRequest(query, { host, guestName, guestPhone, date, room, duration, numberOfGuests, notes, messagingApp, messagingId })
     .then((result: any) => {
       if (result.errors) {
         return res.status(400).json({ errors: result.errors[0].message });
@@ -56,6 +56,8 @@ router.post("/get/host", async (req: Request, res: any) => {
         numberOfGuests
         status
         notes
+        messagingApp
+        messagingId
         createdAt
         updatedAt
       }

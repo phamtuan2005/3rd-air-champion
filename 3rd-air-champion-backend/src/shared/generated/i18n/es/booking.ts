@@ -123,6 +123,10 @@ export const booking: Record<string, string> = {
   "Please enter your phone number": "Escribe tu número de teléfono",
   "looking up...": "buscando...",
   "Send your request and we'll text you the price and your booking confirmation right away.": "Envía tu solicitud y te mandaremos por SMS el precio y la confirmación de tu reserva al momento.",
+  "Also on a chat app? (optional)": "¿También en una app de chat? (opcional)",
+  "Your WeChat ID": "Tu ID de WeChat",
+  "Your Messenger username": "Tu usuario de Messenger",
+  "We'll also send your confirmation on {app}.": "También te enviaremos la confirmación por {app}.",
   "Your name": "Tu nombre",
   // A common Latin American placeholder name, as the other languages use one
   // of their own.

@@ -42,6 +42,7 @@ import publicApiRoute from "./route/publicApiRoute";
 import roomPagesRoute, { guidePagesRouter } from "./route/roomPagesRoute";
 import stayChangeRoute from "./route/stayChangeRoute";
 import stayChangeHostRoute from "./route/stayChangeHostRoute";
+import guestAppMessageRoute from "./route/guestAppMessageRoute";
 import { phoneRouter as reminderPhoneRoute, hostRouter as reminderPhoneHostRoute } from "./route/reminderPhoneRoute";
 import lastMinuteDealRoute from "./route/lastMinuteDealRoute";
 import pushRoute from "./route/pushRoute";
@@ -201,6 +202,7 @@ const startServer = async () => {
     apiRouter.use("/tibook-stats-access", tibookStatsAccessRoute);
     apiRouter.use("/tt-host", ttHostRoute);
     apiRouter.use("/stay-change-host", stayChangeHostRoute);
+    apiRouter.use("/guest-app-message", guestAppMessageRoute);
     apiRouter.use("/reminder-phone-host", reminderPhoneHostRoute);
     apiRouter.use("/last-minute-deal", lastMinuteDealRoute);
     // Phone alerts for new booking requests (util/pushAlert).
