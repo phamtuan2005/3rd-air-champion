@@ -1,3 +1,4 @@
+import { TIBOOK_ORIGIN } from "../../../../util/tibookSite";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useForm, SubmitHandler } from "react-hook-form";
@@ -290,7 +291,8 @@ const ManageGuestModal = ({
             const text = welcomeMessage({
               guestName: added.name,
               rates,
-              bookUrl: `${window.location.origin}/book`,
+              // booktthouse.com, never the address TiMag happens to be open on: the host signs in on the old CloudFront address, and guests were sent links there (2026-12-18).
+              bookUrl: `${TIBOOK_ORIGIN}/book`,
               sender: senderName,
             });
             return (
