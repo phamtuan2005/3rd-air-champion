@@ -126,6 +126,7 @@ export const booking: Record<string, string> = {
   "Room summary": "Zimmerübersicht",
   "{n}n": "{n} N.",
   "~${amount} estimated": "ca. ${amount} (geschätzt)",
+  "~{range} estimated": "ca. {range} (geschätzt)",
   "{n} separate stays — pick a room for each.": "{n} getrennte Aufenthalte – wähl für jeden ein Zimmer.",
   "No room free for these nights": "Für diese Nächte ist kein Zimmer frei",
   "Select a room": "Zimmer wählen",
