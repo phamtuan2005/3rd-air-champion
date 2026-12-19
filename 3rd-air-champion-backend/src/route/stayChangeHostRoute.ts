@@ -2,6 +2,8 @@ import express, { Request } from "express";
 import mongoose from "mongoose";
 import StayChangeRequest from "../model/stayChangeRequestSchema";
 import { requireManager } from "../middleware/requireManager";
+import { findGuestStay } from "../util/stayChange";
+import { dayResolvers } from "../graphql/resolvers/day";
 
 // The host's side of a guest's change or cancel request (route/stayChangeRoute
 // is the guest's). Behind the JWT gate AND requireManager: TiBook holds a valid
@@ -47,9 +49,17 @@ router.get("/", async (req: Request, res: any) => {
   }
 });
 
-// The host marking a request answered. "done" once they have moved or
-// cancelled the stay in the calendar themselves; "declined" when they cannot.
-// This changes nothing on the calendar — the host does that, as for any stay.
+// The host marking a request answered: "done", or "declined" when they cannot.
+//
+// A CANCEL marked done takes the stay off the calendar here. It used to change
+// nothing, on the idea that the host cancels on the calendar first — but the
+// button read "Cancelled — done", the host pressed it as the cancel, and the
+// stay stayed booked, holding the room, until they noticed and unbooked it by
+// hand (2026-12-18). The stay is found the way the guest's request found it
+// (their phone, first night, room) and removed with the calendar's own Unbook.
+// If it is no longer there, the host already cancelled it, and only the marking
+// is left. A MOVE is still the host's to do on the calendar: the new nights may
+// need another room or another guest moved.
 router.patch("/status", async (req: Request, res: any) => {
   const hostId = (req as any).user.hostId;
   const id = String(req.body?.id ?? "");
@@ -58,6 +68,15 @@ router.patch("/status", async (req: Request, res: any) => {
   if (!["pending", "done", "declined"].includes(status))
     return res.status(400).json({ error: "status must be pending, done or declined" });
   try {
+    if (status === "done") {
+      const open: any = await StayChangeRequest.findOne({ _id: id, host: hostId, status: "pending" }).lean();
+      if (open?.kind === "cancel") {
+        const stay = await findGuestStay(String(hostId), open.guestPhone, open.stayDate, String(open.room));
+        // Before the status, so a failed unbook leaves the request open
+        // rather than "Done" over a stay that is still booked.
+        if (stay?.bookingId) await (dayResolvers.Mutation.unbookGuest as any)(null, { _id: stay.bookingId });
+      }
+    }
     // A withdrawn request is the guest's decision, so it cannot be reopened here.
     const row = await StayChangeRequest.findOneAndUpdate(
       { _id: id, host: hostId, status: { $ne: "withdrawn" } },

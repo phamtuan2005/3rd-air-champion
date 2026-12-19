@@ -1916,6 +1916,7 @@ const MainView = ({
             }}
             onAddGuest={openGuestPrefill}
             onUnbook={onUnbook}
+            onCalendarChanged={() => setIsCalendarLoading(true)}
           />
         ) : (
           <>
@@ -2123,6 +2124,7 @@ const MainView = ({
             }}
             onAddGuest={openGuestPrefill}
             onUnbook={onUnbook}
+            onCalendarChanged={() => setIsCalendarLoading(true)}
           />
         )}
       </MobilePanel>
