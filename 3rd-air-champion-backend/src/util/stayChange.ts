@@ -140,7 +140,7 @@ export const findGuestStay = async (
   phone: string,
   stayDate: string,
   room: string
-): Promise<{ guestName: string; duration: number; total: number | null } | null> => {
+): Promise<{ guestName: string; duration: number; total: number | null; bookingId: string } | null> => {
   const calendar = await Calendar.findOne({ host });
   if (!calendar) return null;
   const stays: any[] = await (dayResolvers.Query.calendarBookingsByGuest as any)(null, {
@@ -153,6 +153,9 @@ export const findGuestStay = async (
         guestName: String(stay.guestName ?? ""),
         duration: Number(stay.duration) || 0,
         total: Number.isFinite(Number(stay.total)) ? Number(stay.total) : null,
+        // The first night's booking, which the calendar's own Unbook takes to
+        // remove the whole stay (route/stayChangeHostRoute, a cancel marked done).
+        bookingId: String(stay.id ?? ""),
       }
     : null;
 };

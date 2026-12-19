@@ -11,10 +11,13 @@ import RoomBadge from "../shared/RoomBadge";
 // list to work through, with what the chat cannot tell at a glance — whether
 // the new nights are free, and whether the old stay is still on the calendar.
 //
-// Marking one done or declined changes nothing on the calendar. The host moves
-// or cancels the stay there as with any stay, refunds as they see fit, and
-// replies in the chat — a decline here only tells TiBook to stop showing the
-// guest "requested".
+// A CANCEL marked done takes the stay off the calendar (the backend does it,
+// route/stayChangeHostRoute). It used to only mark the request: the host
+// pressed "Cancelled — done" as the cancel, and the stay stayed booked until
+// they unbooked it by hand (2026-12-18). A MOVE is still done on the calendar
+// by the host, since the new nights may need another room. Refunds and the
+// reply in the chat stay the host's; a decline only tells TiBook to stop
+// showing the guest "requested".
 
 const span = (first: string, nights: number) =>
   `${format(parseISO(first), "EEE MMM d")} – ${format(addDays(parseISO(first), nights), "EEE MMM d")} · ${nights} night${nights === 1 ? "" : "s"}`;
@@ -28,9 +31,11 @@ interface Props {
   rooms: roomType[];
   monthMap: Map<string, dayType>;
   onChanged: (id: string, status: HostStayChangeRequest["status"]) => void;
+  // A cancel marked done has just unbooked the stay: the calendar must reload.
+  onCalendarChanged?: () => void;
 }
 
-const StayChangeRequestsPanel = ({ token, requests, loading, rooms, monthMap, onChanged }: Props) => {
+const StayChangeRequestsPanel = ({ token, requests, loading, rooms, monthMap, onChanged, onCalendarChanged }: Props) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -60,6 +65,7 @@ const StayChangeRequestsPanel = ({ token, requests, loading, rooms, monthMap, on
     try {
       await setHostStayChangeStatus(r.id, status, token);
       onChanged(r.id, status);
+      if (status === "done" && r.kind === "cancel") onCalendarChanged?.();
     } catch {
       setError("Could not save that. Please try again.");
     } finally {
@@ -128,7 +134,7 @@ const StayChangeRequestsPanel = ({ token, requests, loading, rooms, monthMap, on
                 onClick={() => mark(r, "done")}
                 className="rounded bg-green-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
               >
-                {r.kind === "cancel" ? "Cancelled — done" : "Moved — done"}
+                {r.kind === "cancel" ? (onCalendar ? "Cancel the stay" : "Cancelled — done") : "Moved — done"}
               </button>
               <button
                 type="button"
@@ -162,8 +168,8 @@ const StayChangeRequestsPanel = ({ token, requests, loading, rooms, monthMap, on
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-gray-500">
-        Move or cancel the stay on the calendar and reply in the guest's chat, then mark the request here. TiBook shows the
-        guest "requested" until you do.
+        Cancel the stay here and it comes off the calendar. Move a stay on the calendar, then mark it moved here. Reply in
+        the guest's chat either way — TiBook shows the guest "requested" until you answer.
       </p>
       {error && <p className="text-xs text-red-500">{error}</p>}
       {pending.length > 0 && (

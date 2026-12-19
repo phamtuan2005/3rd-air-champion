@@ -117,6 +117,9 @@ interface BookingRequestManagerModalProps {
   ) => void;
   onAddGuest: (guest: { name: string; phone: string }) => void;
   onUnbook?: (ids: string[]) => void;
+  // Reload the calendar without closing anything: a cancel request marked done
+  // has unbooked the stay on the server.
+  onCalendarChanged?: () => void;
 }
 
 // 80: the 72px Delete behind the row plus its 4px inset on each side (shared/dangerButton).
@@ -688,6 +691,7 @@ const BookingRequestManagerModal = ({
   onAccept,
   onAddGuest,
   onUnbook,
+  onCalendarChanged,
 }: BookingRequestManagerModalProps) => {
   const [requests, setRequests] = useState<BookingRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1210,6 +1214,7 @@ const BookingRequestManagerModal = ({
             rooms={rooms}
             monthMap={monthMap}
             onChanged={(id, status) => setStayChanges((prev) => prev.map((c) => (c.id === id ? { ...c, status } : c)))}
+            onCalendarChanged={onCalendarChanged}
           />
         ) : activeTab === "wishlist" ? (
           <>

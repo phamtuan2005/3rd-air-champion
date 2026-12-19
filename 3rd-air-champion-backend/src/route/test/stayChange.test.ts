@@ -37,11 +37,20 @@ const setup = async () => {
     await new Day({
       calendar: calendar._id,
       date: new Date(`${d}T00:00:00.000Z`),
-      bookings: [{ room: room._id, guest: guest._id, price: 90, duration: 3 }],
+      bookings: [
+        {
+          room: room._id,
+          guest: guest._id,
+          price: 90,
+          duration: 3,
+          startDate: new Date("2099-03-01T00:00:00.000Z"),
+          endDate: new Date("2099-03-03T00:00:00.000Z"),
+        },
+      ],
     }).save();
   }
   user = { hostId: String(host._id), role: "host" };
-  return { host: String(host._id), room: String(room._id) };
+  return { host: String(host._id), room: String(room._id), calendar: String(calendar._id), guest: String(guest._id) };
 };
 
 const ask = (s: { host: string; room: string }, body: object = {}) =>
@@ -165,6 +174,53 @@ describe("the host answering", () => {
     await ask(s);
     user = { hostId: s.host, role: "TiBook" };
     expect((await request(app).get("/stay-change-host")).status).toBe(403);
+  });
+
+  // The host pressed "Cancelled — done" as the cancel itself, and the stay
+  // stayed booked, holding the room, until they unbooked it by hand (2026-12-18).
+  it("takes a cancelled stay off the calendar when it is marked done, and only that stay", async () => {
+    const s = await setup();
+    // The same guest back in the same room later on: not part of this request.
+    await new Day({
+      calendar: s.calendar,
+      date: new Date("2099-03-10T00:00:00.000Z"),
+      bookings: [
+        {
+          room: s.room,
+          guest: s.guest,
+          price: 90,
+          duration: 1,
+          startDate: new Date("2099-03-10T00:00:00.000Z"),
+          endDate: new Date("2099-03-10T00:00:00.000Z"),
+        },
+      ],
+    }).save();
+    const { body } = await ask(s);
+    const res = await request(app).patch("/stay-change-host/status").send({ id: body.id, status: "done" });
+    expect(res.status).toBe(200);
+    const left = await Day.find({ calendar: s.calendar, "bookings.0": { $exists: true } }).sort({ date: 1 });
+    expect(left.map((d: any) => d.date.toISOString().slice(0, 10))).toEqual(["2099-03-10"]);
+    expect((await StayChangeRequest.findById(body.id))?.status).toBe("done");
+  });
+
+  // Already cancelled on the calendar by hand: only the marking is left.
+  it("still marks a cancel done when the stay is already gone", async () => {
+    const s = await setup();
+    const { body } = await ask(s);
+    await Day.updateMany({ calendar: s.calendar }, { $set: { bookings: [] } });
+    const res = await request(app).patch("/stay-change-host/status").send({ id: body.id, status: "done" });
+    expect(res.status).toBe(200);
+    expect((await StayChangeRequest.findById(body.id))?.status).toBe("done");
+  });
+
+  // A move may need another room or another guest moved: the host does it.
+  it("leaves the calendar alone when a move or a decline is marked", async () => {
+    const s = await setup();
+    const move = await ask(s, { kind: "reschedule", newDate: "2099-04-01", newDuration: 3 });
+    await request(app).patch("/stay-change-host/status").send({ id: move.body.id, status: "done" });
+    const cancel = await ask(s);
+    await request(app).patch("/stay-change-host/status").send({ id: cancel.body.id, status: "declined" });
+    expect(await Day.countDocuments({ calendar: s.calendar, "bookings.0": { $exists: true } })).toBe(3);
   });
 
   it("cannot answer another house's request", async () => {
