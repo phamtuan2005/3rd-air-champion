@@ -21,9 +21,24 @@ import { SECRET_TOKEN } from "../middleware/authenticateJWT";
 
 export const INTERNAL_GRAPHQL_HEADER = "x-timag-internal";
 
+//
+// Without SECRET_TOKEN in the .env, the JWT secret is the fallback written in
+// middleware/authenticateJWT, which anyone can read in the repository, so a
+// key derived from it would be anyone's. Then each copy of the server makes up
+// its own key instead, and a query from this machine itself (loopback, not
+// forwarded by a proxy) is let through too, so copies still answer each other.
+const secretIsSet = () => !!process.env.SECRET_TOKEN;
+const ownKey = crypto.randomBytes(32).toString("hex");
+
 export const internalGraphQLKey = (): string =>
   process.env.GRAPHQL_INTERNAL_KEY ||
-  crypto.createHmac("sha256", SECRET_TOKEN).update("timag-internal-graphql").digest("hex");
+  (secretIsSet()
+    ? crypto.createHmac("sha256", SECRET_TOKEN).update("timag-internal-graphql").digest("hex")
+    : ownKey);
+
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+const fromThisMachine = (req: Request) =>
+  LOOPBACK.has(String(req.socket?.remoteAddress ?? "")) && !req.get("x-forwarded-for") && !req.get("via");
 
 const sameKey = (given: string, expected: string): boolean => {
   const a = Buffer.from(given);
@@ -35,6 +50,7 @@ const sameKey = (given: string, expected: string): boolean => {
 export const requireInternalGraphQL = (req: Request, res: Response, next: NextFunction) => {
   const given = req.get(INTERNAL_GRAPHQL_HEADER) ?? "";
   if (given && sameKey(given, internalGraphQLKey())) return next();
+  if (!process.env.GRAPHQL_INTERNAL_KEY && !secretIsSet() && fromThisMachine(req)) return next();
   // 401 for the reason authenticateJWT gives: CloudFront turns a 403 into a
   // page of HTML with a 200.
   return res.status(401).json({ error: "Not available" });

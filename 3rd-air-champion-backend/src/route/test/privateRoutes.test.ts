@@ -43,6 +43,16 @@ const HOUSE = "64b000000000000000000001";
 const OTHER = "64b000000000000000000002";
 
 describe("/graphql", () => {
+  // As on the server, where the .env sets SECRET_TOKEN.
+  const OLD = process.env.SECRET_TOKEN;
+  beforeEach(() => {
+    process.env.SECRET_TOKEN = OLD || "set-for-this-test";
+  });
+  afterEach(() => {
+    if (OLD === undefined) delete process.env.SECRET_TOKEN;
+    else process.env.SECRET_TOKEN = OLD;
+  });
+
   it("turns away a query with no key", async () => {
     const res = await request(app()).post("/graphql").send({ query: "{ hosts { doorCode } }" });
     expect(res.status).toBe(401);
@@ -62,6 +72,14 @@ describe("/graphql", () => {
   it("answers this server's own key", async () => {
     const res = await request(app()).post("/graphql").set(INTERNAL_GRAPHQL_HEADER, internalGraphQLKey()).send({});
     expect(res.status).toBe(200);
+  });
+
+  // With no SECRET_TOKEN the key cannot come from the secret, which is written
+  // in the repository; this machine's own queries still get through.
+  it("with no secret set, answers this machine and not a forwarded request", async () => {
+    delete process.env.SECRET_TOKEN;
+    expect((await request(app()).post("/graphql").send({})).status).toBe(200);
+    expect((await request(app()).post("/graphql").set("X-Forwarded-For", "203.0.113.9").send({})).status).toBe(401);
   });
 });
 
