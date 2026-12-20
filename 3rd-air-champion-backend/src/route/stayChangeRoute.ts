@@ -5,7 +5,7 @@ import StayChangeRequest from "../model/stayChangeRequestSchema";
 import GuestMessage from "../model/guestMessageSchema";
 import Room from "../model/roomSchema";
 import Host from "../model/hostSchema";
-import { dropUsCountryCode, phoneRegex } from "../util/usPhone";
+import { dropUsCountryCode, isFullPhone, phoneRegex } from "../util/usPhone";
 import { findGuestStay, hostMessageFor, readStayChange, refundFor } from "../util/stayChange";
 
 // TiBook: a guest asking to move or cancel a stay they have. PUBLIC, like
@@ -66,6 +66,8 @@ router.post("/create", async (req: Request, res: any) => {
   const host = String(req.body?.host ?? "");
   const guestPhone = dropUsCountryCode(String(req.body?.guestPhone ?? "")).trim();
   if (!mongoose.isValidObjectId(host) || !guestPhone) return res.status(400).json({ error: "host and guestPhone are required" });
+  // A whole number (util/usPhone, isFullPhone): a few digits find somebody.
+  if (!isFullPhone(guestPhone)) return res.status(400).json({ error: "Please enter your whole phone number" });
   if (!mongoose.isValidObjectId(String(req.body?.room ?? ""))) return res.status(400).json({ error: "Which stay is this about?" });
 
   const read = readStayChange(req.body, todayKey());
@@ -114,7 +116,7 @@ router.post("/create", async (req: Request, res: any) => {
 router.post("/guest", async (req: Request, res: any) => {
   const host = String(req.body?.host ?? "");
   const phone = String(req.body?.phone ?? "").trim();
-  if (!mongoose.isValidObjectId(host) || !phone) return res.status(200).json([]);
+  if (!mongoose.isValidObjectId(host) || !isFullPhone(phone)) return res.status(200).json([]);
   try {
     const since = new Date(Date.now() - DECLINED_SHOWN_DAYS * 24 * 60 * 60 * 1000);
     const rows = await StayChangeRequest.find({
@@ -136,7 +138,7 @@ router.post("/withdraw", async (req: Request, res: any) => {
   const host = String(req.body?.host ?? "");
   const phone = String(req.body?.phone ?? "").trim();
   const id = String(req.body?.id ?? "");
-  if (!mongoose.isValidObjectId(host) || !mongoose.isValidObjectId(id) || !phone)
+  if (!mongoose.isValidObjectId(host) || !mongoose.isValidObjectId(id) || !isFullPhone(phone))
     return res.status(400).json({ error: "host, phone and id are required" });
   try {
     const row: any = await StayChangeRequest.findOneAndUpdate(

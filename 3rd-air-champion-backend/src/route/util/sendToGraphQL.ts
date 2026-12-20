@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import axios from "axios";
+import { INTERNAL_GRAPHQL_HEADER, internalGraphQLKey } from "../../util/internalGraphQL";
 
 dotenv.config();
 
@@ -18,6 +19,8 @@ export const sendGraphQLRequest = async (
       {
         headers: {
           "Content-Type": "application/json",
+          // /graphql answers only this server (util/internalGraphQL).
+          [INTERNAL_GRAPHQL_HEADER]: internalGraphQLKey(),
         },
       }
     )

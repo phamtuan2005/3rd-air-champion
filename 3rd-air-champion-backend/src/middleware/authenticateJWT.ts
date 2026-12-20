@@ -4,7 +4,9 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const SECRET_TOKEN =
+// Exported for util/internalGraphQL, which derives the server's own /graphql
+// key from it so a deploy needs no new setting.
+export const SECRET_TOKEN =
   process.env.SECRET_TOKEN ||
   "509ea5f1fd64b855c9c372453b8f114593d1aabdb02653e880b4432f661d0eaee73bc06d631064b0ec8c0ecb4b77656b4fa0390dc0805812c365a7f15891efa1";
 

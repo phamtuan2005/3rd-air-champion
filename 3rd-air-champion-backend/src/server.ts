@@ -49,6 +49,8 @@ import pushRoute from "./route/pushRoute";
 import { authenticateToken } from "./middleware/authenticateJWT";
 import cors from "cors";
 import { isTibookOrigin } from "./util/tibookPublicOrigin";
+import { requireInternalGraphQL } from "./util/internalGraphQL";
+import { tibookScope } from "./middleware/tibookScope";
 
 dotenv.config();
 
@@ -123,10 +125,12 @@ const startServer = async () => {
     app.use(guidePagesRouter);
     app.use("/rooms", roomPagesRoute);
     app.use(cors(corsOptions));
-    // Use Apollo Server Middleware
+    // Use Apollo Server Middleware. Only this server's own REST routes may
+    // query it: it has no sign-in of its own (util/internalGraphQL).
     app.use(
       "/graphql",
       cors<cors.CorsRequest>(corsOptions),
+      requireInternalGraphQL,
       expressMiddleware(server) as any
     );
 
@@ -183,6 +187,10 @@ const startServer = async () => {
 
     // Authenticate all paths from now on
     apiRouter.use(authenticateToken as any);
+    // The host and cohosts past this point, and TiBook's own login only for
+    // the few reads TiBook makes, with the codes and guests taken out
+    // (middleware/tibookScope).
+    apiRouter.use(tibookScope as any);
 
     // Protected Routes
     apiRouter.use("/host", hostRoute);

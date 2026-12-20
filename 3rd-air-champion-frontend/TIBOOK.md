@@ -230,7 +230,9 @@ server, whose `/api` reaches production. To test counting against a **local**
 backend, put `VITE_COUNT_TIBOOK_VISITS_IN_DEV=true` in `.env.development.local`.
 
 The numbers are read only through `/api/tibook-stats`, behind the JWT gate and
-`requireManager`. Keep them out of GraphQL: `/graphql` has no login in front of it.
+`requireManager`. Keep them out of GraphQL: `/graphql` answers only the
+backend itself (backend `util/internalGraphQL`), and nothing private should
+depend on that one key.
 
 ### What guests ask TT, and what guests say
 
@@ -648,6 +650,19 @@ understanding which case it was protecting.
 
 These were each learned the hard way. The reasons are in the comments beside
 them; this is the index.
+
+0. **TiBook's login is public, so it reads nothing private.** Its email and
+   password are in the bundle (`VITE_TI_BOOK_PASSWORD`), so its token is in
+   every visitor's browser, and until 2026-12-20 that token read every door
+   code, the address and every guest's name and phone. Behind the JWT gate it
+   now reaches only the reads TiBook makes, and those come back scrubbed
+   (backend `middleware/tibookScope`, `util/tibookScrub`, allowlists). The
+   door code, the room codes, the check-in instructions and the address come
+   only with a guest's own stay, from `/booking-request/get/guest/calendar`
+   (backend `util/stayCodes`): the address on a stay that has not ended, the
+   rest from three days before check-in. A new read for TiBook goes into
+   `tibookReadScrubber` with its own allowlist; never read a private field
+   through TiBook's token and hide it in the page.
 
 1. **Availability must subtract per-room blocks, not just whole-day blocks.** A
    room can be blocked while the day is open. Ask `roomsFreeOn` / the helpers in

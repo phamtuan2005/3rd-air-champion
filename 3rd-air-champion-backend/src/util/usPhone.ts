@@ -30,3 +30,20 @@ export const phoneKey = (raw: string): string => dropUsCountryCode(raw).replace(
  * is still found by "4083062219".
  */
 export const phoneRegex = (raw: string): RegExp => new RegExp(phoneKey(raw).split("").join("\\D*"));
+
+/**
+ * Enough digits to be one person's whole number (2026-12-20).
+ *
+ * phoneRegex is unanchored on purpose (see above), which also means a few
+ * digits match somebody: "408" found the first guest whose number holds 408,
+ * and TiBook's public lookups answered with that guest's stays, rates and
+ * credit. The public routes that answer to a phone now ask for ten digits
+ * first — a US number without its +1, or any number abroad with its country
+ * code — before they look anyone up.
+ */
+//
+// Ten digits after any leading 1: "+1 408 306 221" is nine digits of a number
+// with a country code in front, and it found "+1 408 306 2219" all the same.
+// A Chinese mobile starts with 1 and still has ten after it.
+export const isFullPhone = (raw: unknown): boolean =>
+  phoneKey(String(raw ?? "")).replace(/^1/, "").length >= 10;
