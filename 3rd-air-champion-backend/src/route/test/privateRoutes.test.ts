@@ -25,7 +25,9 @@ import { createMockHost } from "../../model/test/util/mockHost";
 const app = () => {
   const a = express();
   a.use(express.json());
-  a.use("/graphql", requireInternalGraphQL, (_req, res) => res.status(200).json({ data: { ok: true } }));
+  a.use("/graphql", requireInternalGraphQL, (_req, res) => {
+    res.status(200).json({ data: { ok: true } });
+  });
   const api = express.Router();
   api.use("/auth", authenticationRoute);
   api.use("/booking-request", bookingRequestRoute);
@@ -33,7 +35,9 @@ const app = () => {
   api.use(authenticateToken as any);
   api.use(tibookScope as any);
   api.use("/host", hostRoute);
-  api.use("/room", (_req, res) => res.status(200).json({ reached: true }));
+  api.use("/room", (_req, res) => {
+    res.status(200).json({ reached: true });
+  });
   a.use("/api", api);
   return a;
 };

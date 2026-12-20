@@ -47,11 +47,11 @@ const sameKey = (given: string, expected: string): boolean => {
 };
 
 /** In front of /graphql: only a request carrying this server's own key gets through. */
-export const requireInternalGraphQL = (req: Request, res: Response, next: NextFunction) => {
+export const requireInternalGraphQL = (req: Request, res: Response, next: NextFunction): void => {
   const given = req.get(INTERNAL_GRAPHQL_HEADER) ?? "";
   if (given && sameKey(given, internalGraphQLKey())) return next();
   if (!process.env.GRAPHQL_INTERNAL_KEY && !secretIsSet() && fromThisMachine(req)) return next();
   // 401 for the reason authenticateJWT gives: CloudFront turns a 403 into a
   // page of HTML with a 200.
-  return res.status(401).json({ error: "Not available" });
+  res.status(401).json({ error: "Not available" });
 };
