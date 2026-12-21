@@ -17,6 +17,8 @@ import { cleanerSignoff } from "../../../util/cleanerMessage";
 import { fetchSentReminders, markReminderSent, unmarkReminderSent } from "../../../util/reminderOperations";
 import { getTodaySummary } from "../../../util/todaySummary";
 import PhoneRemindersModal from "./PhoneRemindersModal";
+import PaymentsReceived from "./PaymentsReceived";
+import { PaymentsWaiting, fetchPayments } from "../../../util/paymentOperations";
 import LastMinuteDealRow from "./LastMinuteDealRow";
 import { Deal, dealKey } from "../../../util/lastMinuteDeal";
 import { fetchDeals } from "../../../util/lastMinuteDealOperations";
@@ -32,11 +34,13 @@ interface ToDoListProps {
   hostId?: string;
   token?: string | null;
   senderName?: string; // who's logged in — signs the cleaner text
+  /** A payment was confirmed: the stays are paid, so read the calendar again. */
+  onPaid?: () => void;
 }
 
 type TabKey = "reminders" | "cleaning" | "payments";
 
-const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName }: ToDoListProps) => {
+const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid }: ToDoListProps) => {
   // Reminders / Cleaning = today's actionable tasks.
   const [activeTab, setActiveTab] = useState<TabKey>("reminders");
   const [isPhoneOpen, setIsPhoneOpen] = useState(false);
@@ -61,6 +65,34 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
   }, [hostId, token]);
 
 
+
+  // Payments the bank texted about, waiting for the host. Read again when the
+  // app comes back, because that is how an alert opens it.
+  const [received, setReceived] = useState<PaymentsWaiting>({ payments: [], guests: [] });
+  const [paymentsTick, setPaymentsTick] = useState(0);
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    const load = () =>
+      fetchPayments(token)
+        .then((d) => { if (live) setReceived(d); })
+        .catch(() => {});
+    load();
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", load);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", load);
+    };
+  }, [token, paymentsTick]);
+  // A payment newly on the list brings its tab to the front, once.
+  const paymentsSeen = useRef(0);
+  useEffect(() => {
+    if (received.payments.length > paymentsSeen.current) setActiveTab("payments");
+    paymentsSeen.current = received.payments.length;
+  }, [received]);
 
   // Every To Do tick — reminders AND cleanings — for the ACCOUNT rather than
   // this browser. Cindy needs to see that Anh-Tuan already texted a guest or
@@ -329,7 +361,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
   useEffect(() => {
     if (autoTabDone.current || monthMap.size === 0) return;
     autoTabDone.current = true;
-    if (reminderBookings.length === 0 && cleaningItems.length > 0) setActiveTab("cleaning");
+    if (reminderBookings.length === 0 && cleaningItems.length > 0 && paymentsSeen.current === 0) setActiveTab("cleaning");
   }, [monthMap, reminderBookings, cleaningItems]);
 
 
@@ -377,8 +409,9 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     // host asked for the tab to go (2026-11-21): it sat there saying "No
     // payments overdue". Hidden rather than removed, so the one late payment
     // that does happen still turns up with its own tab and count.
-    ...(overdueHolds.length > 0
-      ? [{ key: "payments" as const, label: "Payments", count: overdueHolds.length }]
+    // Also there while a payment that arrived is waiting to be confirmed.
+    ...(overdueHolds.length + received.payments.length > 0
+      ? [{ key: "payments" as const, label: "Payments", count: overdueHolds.length + received.payments.length }]
       : []),
   ];
   // The tab being read can vanish under it — the last late stay gets marked
@@ -605,6 +638,18 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
       )}
       {isPhoneOpen && token && <PhoneRemindersModal token={token} onClose={() => setIsPhoneOpen(false)} />}
 
+      {shownTab === "payments" && token && received.payments.length > 0 && (
+        <PaymentsReceived
+          data={received}
+          token={token}
+          senderName={senderName}
+          onChanged={(paid) => {
+            setPaymentsTick((t) => t + 1);
+            if (paid) onPaid?.();
+          }}
+        />
+      )}
+
       {shownTab === "payments" &&
         (overdueHolds.length > 0 ? (
           <div className="flex flex-col gap-2">
@@ -652,7 +697,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
             ))}
           </div>
         ) : (
-          emptyState("No payments overdue")
+          received.payments.length === 0 && emptyState("No payments overdue")
         ))}
 
       {shownTab === "cleaning" &&

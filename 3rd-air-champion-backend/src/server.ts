@@ -42,6 +42,7 @@ import publicApiRoute from "./route/publicApiRoute";
 import roomPagesRoute, { guidePagesRouter } from "./route/roomPagesRoute";
 import stayChangeRoute from "./route/stayChangeRoute";
 import stayChangeHostRoute from "./route/stayChangeHostRoute";
+import paymentHostRoute from "./route/paymentHostRoute";
 import guestAppMessageRoute from "./route/guestAppMessageRoute";
 import { phoneRouter as reminderPhoneRoute, hostRouter as reminderPhoneHostRoute } from "./route/reminderPhoneRoute";
 import lastMinuteDealRoute from "./route/lastMinuteDealRoute";
@@ -211,6 +212,8 @@ const startServer = async () => {
     apiRouter.use("/tt-host", ttHostRoute);
     apiRouter.use("/stay-change-host", stayChangeHostRoute);
     apiRouter.use("/guest-app-message", guestAppMessageRoute);
+    // Payments received, read from the bank's texts by the host's phone.
+    apiRouter.use("/payment-host", paymentHostRoute);
     apiRouter.use("/reminder-phone-host", reminderPhoneHostRoute);
     apiRouter.use("/last-minute-deal", lastMinuteDealRoute);
     // Phone alerts for new booking requests (util/pushAlert).

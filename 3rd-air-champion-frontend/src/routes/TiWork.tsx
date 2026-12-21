@@ -951,6 +951,10 @@ const TiWork = () => {
                             {sh.rooms.length > 1 && (
                               <span className="text-sm font-bold tabular-nums text-gray-500">{i + 1}.</span>
                             )}
+                            {/* No line around the name, on any room. TiMag
+                                dashes a room whose night is not booked yet; the
+                                cleaner is not to be told that, it only confused
+                                them (host, 2026-12-20). */}
                             <RoomBadge room={{ name: r.name, color: r.color }} rooms={sh.rooms} />
                             {/* How many people arrive after this clean — asked
                                 for by a cleaner, who sets out beds and towels for

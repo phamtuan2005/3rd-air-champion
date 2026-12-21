@@ -4,6 +4,7 @@ import {
   getRoomOccupancyOdds,
 } from "../shared/generated/util/cleaningTasks";
 import { shouldListRoom } from "./cleaningDays";
+import { houseToday } from "./houseNights";
 
 // The cleaning plan, as TT tells it.
 //
@@ -104,6 +105,9 @@ export const cleaningPlan = ({
   // for every morning in the range.
   const occupancyOdds = getRoomOccupancyOdds(dayMap);
   const roomIds = new Set<string>();
+  // The house's day, not the server's UTC one — otherwise TT drops tomorrow's
+  // likely rooms every evening after 4pm Pacific (see getCleaningEntriesFor).
+  const todayKey = houseToday();
   dayMap.forEach((day) => day.bookings.forEach((b) => b.room && roomIds.add(b.room.id)));
 
   const byDate = new Map<string, PlanAssignment[]>();
@@ -112,7 +116,7 @@ export const cleaningPlan = ({
   const out: PlanDay[] = [];
   for (let date = from; date <= to; date = nextKey(date)) {
     const entries = calendarKnown
-      ? getCleaningEntriesFor(dayMap, date, { occupancyOdds, roomIds })
+      ? getCleaningEntriesFor(dayMap, date, { occupancyOdds, roomIds, todayKey })
       : [];
     const entryByRoom = new Map(entries.map((e) => [e.checkoutBooking.room.id, e]));
     const turnsOver = calendarKnown ? new Set(entryByRoom.keys()) : undefined;

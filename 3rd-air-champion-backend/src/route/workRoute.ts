@@ -22,6 +22,7 @@ import {
 } from "../shared/generated/util/cleaningTasks";
 import { lateCheckoutTime } from "../shared/generated/util/lateCheckout";
 import { alertHoursReported } from "../util/pushAlert";
+import { houseToday } from "../util/houseNights";
 
 // TiWork — the staff-facing app. Mounted PUBLIC, before the JWT middleware:
 // staff have no TiMag login, the same way guests have none for TiBook.
@@ -332,8 +333,11 @@ router.post("/schedule", async (req: Request, res: any) => {
     // date|roomId, with the hour if the host wrote one. Only a real checkout:
     // on a "probable" entry the booking is the ARRIVING stay.
     const lateOut = new Map<string, { at: string; minutes: number | null }>();
+    // Today at the HOUSE, not on the server's UTC clock — see todayKey in
+    // getCleaningEntriesFor for the evening this dropped tomorrow's rooms.
+    const entryCtx = { todayKey: houseToday() };
     for (const date of dates) {
-      for (const e of getCleaningEntriesFor(dayMap, date) as any[]) {
+      for (const e of getCleaningEntriesFor(dayMap, date, entryCtx) as any[]) {
         if (e.probable || !e.checkoutBooking?.lateCheckout) continue;
         const t = lateCheckoutTime(e.checkoutBooking);
         lateOut.set(`${date}|${e.checkoutBooking.room.id}`, {
@@ -342,11 +346,11 @@ router.post("/schedule", async (req: Request, res: any) => {
         });
       }
     }
+    // Whether a room's night is booked yet is NOT sent: the cleaner is not to
+    // be told a room is unbooked (host, 2026-12-20). TiMag shows it to the host.
     for (const date of dates) {
-      turnsOver.set(
-        date,
-        new Set(getCleaningEntriesFor(dayMap, date).map((e: any) => e.checkoutBooking.room.id)),
-      );
+      const entries = getCleaningEntriesFor(dayMap, date, entryCtx) as any[];
+      turnsOver.set(date, new Set(entries.map((e: any) => e.checkoutBooking.room.id)));
     }
 
     // When the turnover answer is applied, and when it must not be — see

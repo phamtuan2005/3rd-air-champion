@@ -71,6 +71,33 @@ describe("what needs cleaning on a morning", () => {
   });
 });
 
+describe("whose clock says what today is", () => {
+  // Host, 2026-12-20: TiMag's Plan listed tomorrow's likely Queen clean and
+  // TiWork did not. The server runs on UTC; after 4pm Pacific its "today" was
+  // already tomorrow, so tonight's unsold night read as a fact. The caller now
+  // says which day today is at the house.
+  const today = key(startOfToday());
+  const tomorrow = key(addDays(startOfToday(), 1));
+  const arrival = key(addDays(startOfToday(), 3));
+  const map = new Map<string, dayType>();
+  map.set(arrival, {
+    date: arrival,
+    bookings: [booking("queen", "Queen", arrival, arrival)],
+    blockedRooms: [],
+  } as unknown as dayType);
+  const queen = (todayKey: string) =>
+    getCleaningEntriesFor(map, tomorrow, { todayKey }).filter((e) => e.checkoutBooking.room.id === "queen");
+
+  it("forecasts tomorrow's likely clean while tonight is still to sell", () => {
+    expect(queen(today)).toHaveLength(1);
+    expect(queen(today)[0].probable).toBe(true);
+  });
+
+  it("drops it once that morning has come and the night stayed empty", () => {
+    expect(queen(tomorrow)).toHaveLength(0);
+  });
+});
+
 describe("which of two stays on one night is the live one", () => {
   // The real case: an AirBnB guest cancels, another books the same night, and
   // the cancelled stay is KEPT in the day's record on purpose. The house is

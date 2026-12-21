@@ -377,6 +377,12 @@ export const isStaleCleaning = (
 interface ForecastContext {
   occupancyOdds?: Map<string, number>;
   roomIds?: Set<string>;
+  // Today AT THE HOUSE, yyyy-MM-dd. A browser in TiMag knows it (its clock is
+  // the host's), the server does not: EC2 runs on UTC, so from 4pm Pacific it
+  // thought tomorrow was already today, read tomorrow's unsold rooms as a
+  // FACT ("empty last night") and dropped them from TiWork while TiMag's Plan
+  // still listed them (host, 2026-12-20). The backend passes houseToday().
+  todayKey?: string;
 }
 
 // Every room ONE morning turns over: confirmed checkouts plus probable gap
@@ -487,7 +493,7 @@ export const getCleaningEntriesFor = (
   //    Forecasting a probable clean there would put phantom rooms in the lists
   //    that have to be exact — the ones you work from when re-arranging a
   //    cleaner at short notice, or when reviewing what actually got done.
-  if (morningKey > dateKey(startOfToday())) {
+  if (morningKey > (ctx.todayKey ?? dateKey(startOfToday()))) {
     for (const roomId of roomIds) {
       if (covered.has(roomId)) continue;
       if (isOccupied(roomId, lastNightKey)) continue; // slept in → not a turnover

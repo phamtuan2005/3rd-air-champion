@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FaBell, FaBroom, FaCalendarCheck, FaCheck } from "react-icons/fa";
+import { FaBell, FaBroom, FaCalendarCheck, FaCheck, FaDollarSign } from "react-icons/fa";
 import { getToken } from "../../util/authSession";
 import {
   AlertTopic,
@@ -40,6 +40,7 @@ const deviceLabel = () => {
 const ROWS: { topic: AlertTopic; label: string; hint: string; Icon: typeof FaBell; accent: string }[] = [
   { topic: "requests", label: "Booking requests", hint: "When a guest asks to book", Icon: FaCalendarCheck, accent: "bg-sky-500" },
   { topic: "hours", label: "Cleaner hours", hint: "When a cleaner reports their hours", Icon: FaBroom, accent: "bg-teal-600" },
+  { topic: "payments", label: "Payments received", hint: "When the bank says a guest paid", Icon: FaDollarSign, accent: "bg-emerald-600" },
 ];
 
 const PhoneAlertsWindow = ({ onClose }: { onClose: () => void }) => {

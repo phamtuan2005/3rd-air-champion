@@ -1,7 +1,7 @@
 import express, { Request } from "express";
 import PushSubscription from "../model/pushSubscriptionSchema";
 import { requireManager } from "../middleware/requireManager";
-import { cleanTopics, pushConfigured, pushToHost, topicsOf, vapidPublicKey } from "../util/pushAlert";
+import { PUSH_TOPICS, cleanTopics, pushConfigured, pushToHost, topicsOf, vapidPublicKey } from "../util/pushAlert";
 
 // TiMag's "Phone alerts" switch (see util/pushAlert for how the alert is sent).
 //
@@ -64,7 +64,7 @@ router.post("/subscribe", safe(async (req: Request, res: any) => {
     { endpoint: sub.endpoint },
     {
       $set: { host: hostOf(req), keys: { p256dh, auth }, who, ...(topics ? { topics } : {}) },
-      ...(topics ? {} : { $setOnInsert: { topics: ["requests", "hours"] } }),
+      ...(topics ? {} : { $setOnInsert: { topics: [...PUSH_TOPICS] } }),
     },
     { upsert: true, new: true },
   ).lean();
