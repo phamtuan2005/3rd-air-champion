@@ -22,6 +22,7 @@ import {
 } from "../shared/generated/util/cleaningTasks";
 import { lateCheckoutTime } from "../shared/generated/util/lateCheckout";
 import { alertHoursReported } from "../util/pushAlert";
+import { houseToday } from "../util/houseNights";
 
 // TiWork — the staff-facing app. Mounted PUBLIC, before the JWT middleware:
 // staff have no TiMag login, the same way guests have none for TiBook.
@@ -332,8 +333,11 @@ router.post("/schedule", async (req: Request, res: any) => {
     // date|roomId, with the hour if the host wrote one. Only a real checkout:
     // on a "probable" entry the booking is the ARRIVING stay.
     const lateOut = new Map<string, { at: string; minutes: number | null }>();
+    // Today at the HOUSE, not on the server's UTC clock — see todayKey in
+    // getCleaningEntriesFor for the evening this dropped tomorrow's rooms.
+    const entryCtx = { todayKey: houseToday() };
     for (const date of dates) {
-      for (const e of getCleaningEntriesFor(dayMap, date) as any[]) {
+      for (const e of getCleaningEntriesFor(dayMap, date, entryCtx) as any[]) {
         if (e.probable || !e.checkoutBooking?.lateCheckout) continue;
         const t = lateCheckoutTime(e.checkoutBooking);
         lateOut.set(`${date}|${e.checkoutBooking.room.id}`, {
@@ -342,11 +346,13 @@ router.post("/schedule", async (req: Request, res: any) => {
         });
       }
     }
+    // Rooms that turn over only if tonight sells (TiMag's dashed chip), keyed
+    // date|roomId, so TiWork can draw them the same way the Plan does.
+    const likely = new Set<string>();
     for (const date of dates) {
-      turnsOver.set(
-        date,
-        new Set(getCleaningEntriesFor(dayMap, date).map((e: any) => e.checkoutBooking.room.id)),
-      );
+      const entries = getCleaningEntriesFor(dayMap, date, entryCtx) as any[];
+      turnsOver.set(date, new Set(entries.map((e: any) => e.checkoutBooking.room.id)));
+      for (const e of entries) if (e.probable) likely.add(`${date}|${e.checkoutBooking.room.id}`);
     }
 
     // When the turnover answer is applied, and when it must not be — see
@@ -417,6 +423,9 @@ router.post("/schedule", async (req: Request, res: any) => {
           lateCheckout: lateOut.has(key),
           lateCheckoutAt: lateOut.get(key)?.at ?? "",
           lateCheckoutMinutes: lateOut.get(key)?.minutes ?? null,
+          // Nobody is booked in it tonight yet: the clean happens only if the
+          // night sells. Work with hours on it happened, so it is never "likely".
+          likely: a.hours == null && likely.has(key),
         });
       if (a.hours != null) {
         g.recordedHours += a.hours;

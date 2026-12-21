@@ -951,7 +951,17 @@ const TiWork = () => {
                             {sh.rooms.length > 1 && (
                               <span className="text-sm font-bold tabular-nums text-gray-500">{i + 1}.</span>
                             )}
-                            <RoomBadge room={{ name: r.name, color: r.color }} rooms={sh.rooms} />
+                            {/* Dashed red, as in TiMag's Plan: nobody is
+                                booked in it tonight yet, so it is cleaned only
+                                if the night sells. The server used to drop these
+                                after 4pm Pacific, and TiWork showed fewer rooms
+                                than TiMag (host, 2026-12-20). */}
+                            <span className={r.likely ? "rounded-md outline-2 outline-dashed outline-red-500" : ""}>
+                              <RoomBadge room={{ name: r.name, color: r.color }} rooms={sh.rooms} />
+                            </span>
+                            {r.likely && (
+                              <span className="text-xs font-semibold text-red-500">if the night before books</span>
+                            )}
                             {/* How many people arrive after this clean — asked
                                 for by a cleaner, who sets out beds and towels for
                                 a headcount and was otherwise texting to ask.
