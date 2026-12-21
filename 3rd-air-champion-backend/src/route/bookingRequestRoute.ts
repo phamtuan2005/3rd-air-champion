@@ -4,8 +4,29 @@ import Room from "../model/roomSchema";
 import { lookupAirbnbHistory } from "../util/airbnbHistory";
 import { guestCreditsOf, unusedCredit } from "../util/guestCredit";
 import { sendGraphQLRequest } from "./util/sendToGraphQL";
+import BookingRequest from "../model/bookingRequestSchema";
+import { authenticateToken } from "../middleware/authenticateJWT";
+import { isManager, isTiBook, requireManager } from "../middleware/requireManager";
+import { scrubBookingRequests } from "../util/tibookScrub";
+import { isFullPhone } from "../util/usPhone";
+import { withStayCodes } from "../util/stayCodes";
 
 const router = express.Router();
+
+// This router sits in front of the JWT gate so a guest with no login can send a
+// request. Three of its routes are the host's, though, and they were in front
+// of the gate too: every request's name, phone and notes, and changing or
+// deleting any request, for anyone who sent a host id (2026-12-20). They sign
+// in now, and each acts on the signed-in host's own requests only.
+const signedIn = authenticateToken as any;
+const managerOnly = requireManager as any;
+
+/** The request, if it is this host's; null otherwise. */
+const ownRequest = async (req: Request, id: unknown) => {
+  if (!mongoose.isValidObjectId(id)) return null;
+  const hostId = (req as any).user?.hostId;
+  return BookingRequest.findOne({ _id: String(id), host: hostId }).select("_id").lean();
+};
 
 router.post("/create", async (req: Request, res: any) => {
   const { host, guestName, guestPhone, date, room, duration, numberOfGuests, notes, messagingApp, messagingId } = req.body;
@@ -40,8 +61,14 @@ router.post("/create", async (req: Request, res: any) => {
     });
 });
 
-router.post("/get/host", async (req: Request, res: any) => {
+// The host's list in TiMag, and TiBook's login for the holds it paints as
+// taken — with nobody's name or phone (util/tibookScrub).
+router.post("/get/host", signedIn, async (req: Request, res: any) => {
   const { hostId } = req.body;
+  const user = (req as any).user;
+  const tibook = isTiBook(user);
+  if (!tibook && !(isManager(user) && String(hostId) === String(user.hostId)))
+    return res.status(401).json({ error: "This is for the host's account only" });
 
   const query = `
     query BookingRequestsByHost($hostId: String!) {
@@ -68,15 +95,17 @@ router.post("/get/host", async (req: Request, res: any) => {
       if (result.errors) {
         return res.status(400).json({ errors: result.errors[0].message });
       }
-      res.status(200).json(result.data.bookingRequestsByHost);
+      const list = result.data.bookingRequestsByHost;
+      res.status(200).json(tibook ? scrubBookingRequests(list) : list);
     })
     .catch((error: any) => {
       res.status(500).json({ error: error.message });
     });
 });
 
-router.put("/update/status", async (req: Request, res: any) => {
+router.put("/update/status", signedIn, managerOnly, async (req: Request, res: any) => {
   const { id, status } = req.body;
+  if (!(await ownRequest(req, id))) return res.status(404).json({ error: "No such request" });
 
   const query = `
     mutation UpdateBookingRequest($id: String!, $status: String!) {
@@ -110,6 +139,8 @@ router.put("/update/status", async (req: Request, res: any) => {
 
 router.post("/get/guest", async (req: Request, res: any) => {
   const { hostId, phone } = req.body;
+  // A whole number, or nothing (util/usPhone, isFullPhone).
+  if (!isFullPhone(phone)) return res.status(200).json([]);
 
   const query = `
     query BookingRequestsByGuest($hostId: String!, $phone: String!) {
@@ -141,6 +172,7 @@ router.post("/get/guest", async (req: Request, res: any) => {
 
 router.post("/guest-by-phone", async (req: Request, res: any) => {
   const { host, phone } = req.body;
+  if (!isFullPhone(phone)) return res.status(200).json(null);
 
   const query = `
     query GuestByPhone($host: String!, $phone: String!) {
@@ -214,6 +246,7 @@ router.post("/airbnb-welcome", async (req: Request, res: any) => {
 
 router.post("/get/guest/calendar", async (req: Request, res: any) => {
   const { calendarId, phone } = req.body;
+  if (!isFullPhone(phone)) return res.status(200).json([]);
 
   const query = `
     query CalendarBookingsByGuest($calendarId: String!, $phone: String!) {
@@ -236,19 +269,23 @@ router.post("/get/guest/calendar", async (req: Request, res: any) => {
     }`;
 
   sendGraphQLRequest(query, { calendarId, phone })
-    .then((result: any) => {
+    .then(async (result: any) => {
       if (result.errors) {
         return res.status(400).json({ errors: result.errors[0].message });
       }
-      res.status(200).json(result.data.calendarBookingsByGuest);
+      // The address and, near the date, the door and room codes, on this
+      // guest's own stays: TiBook no longer gets them with the house
+      // (util/stayCodes).
+      res.status(200).json(await withStayCodes(calendarId, phone, result.data.calendarBookingsByGuest ?? []));
     })
     .catch((error: any) => {
       res.status(500).json({ error: error.message });
     });
 });
 
-router.post("/delete", async (req: Request, res: any) => {
+router.post("/delete", signedIn, managerOnly, async (req: Request, res: any) => {
   const { id } = req.body;
+  if (!(await ownRequest(req, id))) return res.status(404).json({ error: "No such request" });
 
   const query = `
     mutation DeleteBookingRequest($id: String!) {

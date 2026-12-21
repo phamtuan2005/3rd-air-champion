@@ -78,8 +78,40 @@ router.post("/login", async (req: Request, res: Response) => {
 });
 
 // Register route
+//
+// Closed to strangers (2026-12-20). It answered anyone:
+//   - with `host`, it made a cohost of that house and handed back a cohost's
+//     token — the whole of TiMag, door code included — to whoever knew the
+//     host's id, which TiBook's public bundle carries (VITE_TI_BOOK_HOST_ID);
+//   - without, it made a new host, whose real token then read other houses
+//     through every route that took the house from the body.
+// A cohost is now added only by that house's own host, signed in. A new host
+// account only while ALLOW_HOST_SIGNUP=on is set in the server's .env — the
+// house has its host, and TiMag has no one else to sign up.
+const hostSignupOpen = () => process.env.ALLOW_HOST_SIGNUP === "on";
+
+const signedInHostOf = (req: Request): string | null => {
+  const token = String(req.headers.authorization ?? "").split(" ")[1];
+  if (!token) return null;
+  try {
+    const user: any = jwt.verify(token, SECRET_TOKEN);
+    return String(user?.role ?? "").toLowerCase() === "host" && user?.hostId ? String(user.hostId) : null;
+  } catch (error) {
+    return null;
+  }
+};
+
 router.post("/register", async (req: Request, res: Response) => {
   const { email, password, name, host } = req.body;
+
+  if (host ? signedInHostOf(req) !== String(host) : !hostSignupOpen()) {
+    res.status(400).json({
+      errors: host
+        ? "Only this house's host can add a cohost, signed in to TiMag."
+        : "New TiMag accounts are closed. Sign in with your account.",
+    });
+    return;
+  }
 
   let query = ``;
   let variables: Record<string, any> = { email, password, name };

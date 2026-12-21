@@ -33,14 +33,20 @@ export interface GuestBooking {
   // Absent from a backend that predates it — treat absent as unknown, never
   // as 0, which for a family stay is a real and different answer.
   total?: number;
+  // The house's address, and from three days before check-in the door code,
+  // the room's code and its check-in instructions. The server puts them on the
+  // guest's own stays and nowhere else (backend util/stayCodes): TiBook used
+  // to read them with the house, so every visitor's browser held every code.
+  address?: string;
+  doorCode?: string;
+  roomCode?: string;
+  checkInInstructions?: string;
   _source?: "calendar" | "tibook";
 }
 
 interface MyBookingsSheetProps {
   hostId: string;
   calendarId: string;
-  doorCode?: string;
-  airbnbAddress?: string;
   initialPhone: string;
   initialName?: string;
   focusKey?: string; // `${checkInDate}${roomId}` of a booking to scroll to + highlight
@@ -152,7 +158,7 @@ const statusLabel: Record<string, { label: string; color: string }> = {
   reserved:  { label: "Reserved",  color: "text-amber-700 bg-amber-100 border-amber-300" },
 };
 
-const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialPhone, initialName, focusKey, openChangeForFocus, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, roomFreeOn, onClose, onPhoneConfirmed, onClear, onOpenStats }: MyBookingsSheetProps) => {
+const MyBookingsSheet = ({ hostId, calendarId, initialPhone, initialName, focusKey, openChangeForFocus, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, roomFreeOn, onClose, onPhoneConfirmed, onClear, onOpenStats }: MyBookingsSheetProps) => {
   const { theme } = useTiBookTheme();
   const { t, fmtDate } = useTiBookLang();
   const roomChip = useRoomChip();
@@ -344,7 +350,7 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
         `DTEND;TZID=${tz}:${fmt(checkOut, 11)}`,
         `SUMMARY:${t("Stay at {room}", { room: roomName })}`,
         `DESCRIPTION:${t(b.duration !== 1 ? "{n} nights at {room}" : "{n} night at {room}", { n: b.duration, room: roomName })}`,
-        ...(airbnbAddress ? [`LOCATION:${airbnbAddress.split("\n").join(", ")}`] : []),
+        ...(b.address ? [`LOCATION:${b.address.split("\n").join(", ")}`] : []),
         "END:VEVENT",
       ].join("\r\n");
     });
@@ -512,6 +518,7 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
     const checkIn  = parseISO(dateKey(b));
     const checkOut = addDays(checkIn, Number(b.duration) || 1);
     const room     = roomMap.get(b.room);
+    const airbnbAddress = b.address;
     const st        = statusLabel[b.status] ?? { label: b.status, color: `${theme.surfaceMuted} ${theme.surfaceSubtle} ${theme.line}` };
     const nightRate = guestPricing.get(b.room);
     const feeSum    = (b.fees ?? []).reduce((s, f) => s + (Number(f.amount) || 0), 0);
@@ -621,16 +628,16 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
             </svg>
           </a>
         )}
-        {isNext && room?.checkInInstructions && (
+        {isNext && room && b.checkInInstructions && (
           // Kept English: the instructions are the host's own English text, and
           // a German date dropped into his English sentence would read as a
           // mistake. The guest reads them as he wrote them.
           <CheckInInstructionsPanel
-            instructions={resolveInstructions(room.checkInInstructions, {
+            instructions={resolveInstructions(b.checkInInstructions, {
               guestName:    b.guestName.split(" ")[0],
               roomName:     room.name,
-              roomCode:     room.roomCode ?? "",
-              doorCode:     doorCode ?? "",
+              roomCode:     b.roomCode ?? "",
+              doorCode:     b.doorCode ?? "",
               checkInDate:  format(checkIn, "MMMM d, yyyy"),
               checkOutDate: format(checkOut, "MMMM d, yyyy"),
               duration:     String(b.duration),
@@ -638,14 +645,14 @@ const MyBookingsSheet = ({ hostId, calendarId, doorCode, airbnbAddress, initialP
             theme={theme}
           />
         )}
-        {isNext && room?.roomCode && (
+        {isNext && b.roomCode && (
           <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border ${theme.tagBg} ${theme.tagBorder}`}>
             <svg className={`w-4 h-4 shrink-0 ${theme.textPrimary}`} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
             </svg>
             <div className="flex flex-col">
               <span className={`text-[10px] ${theme.surfaceMuted2} font-medium uppercase tracking-wide leading-none mb-0.5`}>{t("Room code")}</span>
-              <span className={`text-lg font-bold tracking-widest ${theme.textPrimaryDark} leading-none`}>{room.roomCode}</span>
+              <span className={`text-lg font-bold tracking-widest ${theme.textPrimaryDark} leading-none`}>{b.roomCode}</span>
             </div>
           </div>
         )}

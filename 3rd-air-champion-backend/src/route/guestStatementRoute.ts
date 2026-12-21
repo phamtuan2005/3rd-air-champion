@@ -1,7 +1,7 @@
 import express, { Request } from "express";
 import mongoose from "mongoose";
 import Guest from "../model/guestSchema";
-import { phoneKey, phoneRegex } from "../util/usPhone";
+import { isFullPhone, phoneRegex } from "../util/usPhone";
 import { loadGuestStatement, statementYear } from "../util/guestStatement";
 
 // TiBook: a guest reading their own year with the house — every stay, charge
@@ -25,8 +25,10 @@ router.post("/mine", async (req: Request, res: any) => {
   if (!mongoose.isValidObjectId(host)) return res.status(400).json({ error: "Which house?" });
   if (year == null) return res.status(400).json({ error: "Which year?" });
   // Seven digits at least: a shorter fragment would match somebody's number
-  // by its middle, since the phone match is unanchored (util/usPhone).
-  if (phoneKey(phone).length < 7) return res.status(200).json(null);
+  // by its middle, since the phone match is unanchored (util/usPhone). Seven
+  // still matched a number by its last seven, so a whole number now
+  // (isFullPhone, 2026-12-20).
+  if (!isFullPhone(phone)) return res.status(200).json(null);
   try {
     const guest: any = await Guest.findOne({ host, phone: { $regex: phoneRegex(phone) } })
       .select("_id")

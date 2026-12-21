@@ -1767,8 +1767,6 @@ const TiBookInner = () => {
         <MyBookingsSheet
           hostId={currentHost.id}
           calendarId={currentHost.calendar}
-          doorCode={currentHost.doorCode}
-          airbnbAddress={currentHost.airbnbAddress}
           initialPhone={guestPhone}
           initialName={guestName}
           focusKey={bookingsFocusKey ?? undefined}
@@ -1865,13 +1863,15 @@ const TiBookInner = () => {
           <StayDetailPopup
             roomName={room?.name ?? ""}
             roomColor={room?.color}
-            roomCode={room?.roomCode}
+            // The codes and the address come with the guest's own stay, near
+            // the date (backend util/stayCodes), never with the house.
+            roomCode={b.roomCode}
             checkIn={checkIn}
             checkOut={addDays(checkIn, b.duration)}
             nights={b.duration}
             guests={b.numberOfGuests}
-            address={currentHost.airbnbAddress}
-            doorCode={currentHost.doorCode}
+            address={b.address}
+            doorCode={b.doorCode}
             hostPhone={currentHost.phone}
             hostName={currentHost.name}
             onViewDetails={() => openStayDetails(stayPopupId)}

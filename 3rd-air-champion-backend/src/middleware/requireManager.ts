@@ -22,12 +22,19 @@ import { Request, Response, NextFunction } from "express";
 // was not meant to get an answer.
 const MANAGER_ROLES = new Set(["host", "cohost"]);
 
+/** The host or a cohost: everything in TiMag. */
+export const isManager = (user: any): boolean =>
+  !!user?.hostId && MANAGER_ROLES.has(String(user?.role ?? "").toLowerCase());
+
+/** TiBook's own login, whose password every TiBook visitor's browser holds. */
+export const isTiBook = (user: any): boolean => String(user?.role ?? "").toLowerCase() === "tibook";
+
 export const requireManager = (req: Request, res: Response, next: NextFunction) => {
   const user = (req as any).user;
   if (!user?.hostId) {
     return res.status(401).json({ error: "Authorization token missing" });
   }
-  if (!MANAGER_ROLES.has(String(user.role ?? "").toLowerCase())) {
+  if (!isManager(user)) {
     return res.status(403).json({ error: "This is for the host's account only" });
   }
   return next();

@@ -1,7 +1,23 @@
 import express, { Request, Response } from "express";
 import { sendGraphQLRequest } from "./util/sendToGraphQL";
+import { isManager } from "../middleware/requireManager";
 
 const router = express.Router();
+
+// A host's own record and nobody else's (2026-12-20). Every route here takes the
+// host from the body, and the only check in front of them was "is the token
+// real?" — so any account's token read any host's door code, or changed it.
+// The host and cohosts reach their own house. TiBook's login, which reads the
+// house it books for rather than its own account, gets /get/one only, scrubbed
+// of the codes (middleware/tibookScope).
+router.use((req: Request, res: any, next) => {
+  const user = (req as any).user;
+  if (!isManager(user)) return next();
+  const id = req.body?.id;
+  if (id !== undefined && String(id) !== String(user.hostId))
+    return res.status(401).json({ error: "This is another house's record" });
+  return next();
+});
 
 router.post("/get", async (req: Request, res: any) => {
     const query = `
