@@ -152,6 +152,7 @@ export const shell: Record<string, string> = {
   "Air conditioning": "Aire acondicionado",
   "Central air conditioning": "Aire acondicionado central",
   "Heating": "Calefacción",
+  "Modern Wall Heater": "Calefactor de pared moderno",
   "Dedicated workspace": "Espacio de trabajo exclusivo",
   "65-inch QLED AI smart TV": "Smart TV QLED con IA de 65 pulgadas",
   "43-inch smart TV": "Smart TV de 43 pulgadas",
