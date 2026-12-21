@@ -1,0 +1,146 @@
+import express from "express";
+import request from "supertest";
+import { phoneRouter, hostRouter, resetPhoneMisses, setPhoneClock } from "../reminderPhoneRoute";
+import paymentHostRoute from "../paymentHostRoute";
+import Host from "../../model/hostSchema";
+import Calendar from "../../model/calendarSchema";
+import Room from "../../model/roomSchema";
+import Guest from "../../model/guestSchema";
+import Day from "../../model/daySchema";
+import Payment from "../../model/paymentSchema";
+import PushSubscription from "../../model/pushSubscriptionSchema";
+import { createMockHost } from "../../model/test/util/mockHost";
+import { dayResolvers } from "../../graphql/resolvers/day";
+import { addNights, houseToday, keyOf } from "../../util/houseNights";
+import { setPushSender } from "../../util/pushAlert";
+
+// Host, 2026-12-20: the bank texts the phone, the phone tells TiMag, the host
+// taps once, the stay is paid and the guest gets the final confirmation.
+
+let user: any = null;
+const app = express();
+app.use(express.json());
+app.use("/reminder-phone", phoneRouter);
+app.use((req: any, _res, next) => {
+  if (user) req.user = user;
+  next();
+});
+app.use("/reminder-phone-host", hostRouter);
+app.use("/payment-host", paymentHostRoute);
+
+const arrival = addNights(houseToday(), 5);
+let seq = 0;
+const house = async (from = arrival) => {
+  seq += 1;
+  const host: any = await createMockHost(`payments-${seq}-${Date.now()}@example.com`);
+  const calendar: any = await new Calendar({ host: host._id }).save();
+  await Host.updateOne({ _id: host._id }, { $set: { calendar: calendar._id } });
+  const room: any = await new Room({ host: host._id, name: "King", price: 75, roomCode: "K1" }).save();
+  const guest: any = await new Guest({ name: "Jane Roe", phone: "(408) 555-0101", host: host._id, numberOfGuests: 1, pricing: [{ room: room._id, price: 75 }] }).save();
+  await dayResolvers.Mutation.bookDays(null, {
+    calendar: calendar._id, date: `${from}T00:00:00`, guest: guest._id, isAirBnB: false, numberOfGuests: 1, room: room._id, duration: 2, reserved: true,
+  } as any);
+  user = { hostId: String(host._id), role: "host" };
+  const key = (await request(app).post("/reminder-phone-host/key").send({ confirm: true })).body.key as string;
+  return { host: String(host._id), calendar: calendar._id, guest: String(guest._id), key };
+};
+const text = (key: string, body: string, at = "2026-12-20 17:59") =>
+  request(app).post("/reminder-phone/payment").query({ at }).set("Authorization", `Bearer ${key}`).set("Content-Type", "text/plain").send(body);
+const next = (key: string) => request(app).post("/reminder-phone/next").set("Authorization", `Bearer ${key}`);
+const list = () => request(app).get("/payment-host");
+const held = async (calendar: any) =>
+  (await Day.find({ calendar }).lean()).flatMap((d: any) => d.bookings).map((b: any) => b.reserved);
+
+beforeEach(() => {
+  resetPhoneMisses();
+  setPhoneClock(() => new Date());
+  user = null;
+});
+afterEach(() => setPushSender(null));
+
+const PAID = 'BofA: Jane Roe sent you $150.00 for "TT HOUSE". STOP to end account texts';
+
+it("goes from the bank's text to a paid stay and one confirmation", async () => {
+  const h = await house();
+  const alerts: any[] = [];
+  setPushSender(async (_t, p) => alerts.push(JSON.parse(p)));
+  await PushSubscription.create({ host: h.host, endpoint: `https://push.example/${seq}`, keys: { p256dh: "a", auth: "b" }, topics: ["payments"] });
+
+  expect((await text(h.key, PAID)).body).toEqual({ saved: true });
+  expect(alerts).toHaveLength(1);
+  expect(alerts[0]).toMatchObject({ title: "$150 from Jane Roe", url: "/mag?open=payments" });
+  // The text alone marks nothing paid.
+  expect(await held(h.calendar)).toEqual([true, true]);
+  expect((await next(h.key)).body.due).toBe(false);
+
+  const { payments, guests } = (await list()).body;
+  expect(payments[0].suggestion).toMatchObject({ guestId: h.guest, why: "name", fit: "exact" });
+  expect(guests[0].stays).toHaveLength(1);
+  expect(guests[0].stays[0]).toMatchObject({ room: "King", start: arrival, nights: 2, owed: 150 });
+
+  const tap = () => request(app).post(`/payment-host/${payments[0].id}/confirm`).send({ guestId: h.guest, stayIds: payments[0].suggestion.stayIds });
+  const [a, b] = await Promise.all([tap(), tap()]);
+  expect([a.status, b.status].sort()).toEqual([200, 409]); // a double tap confirms once
+  expect(await held(h.calendar)).toEqual([false, false]);
+
+  const sent = (await next(h.key)).body;
+  expect(sent).toMatchObject({ due: true, phone: "+14085550101" });
+  expect(sent.message).toContain("Hi Jane Roe,");
+  expect(sent.message).toContain("I received your payment of $150");
+  expect(sent.message).toContain("2 nights, King");
+  expect(sent.message).toContain("the day before you arrive");
+  expect(sent.message).not.toContain("Still to pay");
+  expect((await next(h.key)).body.due).toBe(false);
+});
+
+it("counts the same text once, and stores nothing that is not a payment", async () => {
+  const h = await house();
+  await text(h.key, PAID);
+  expect((await text(h.key, PAID)).body).toEqual({ saved: true, already: true });
+  expect((await text(h.key, "BofA: Your verification code is 482910")).body.saved).toBe(false);
+  expect(await Payment.countDocuments({ host: h.host })).toBe(1);
+});
+
+it("keeps a part payment and adds it to the next", async () => {
+  const h = await house();
+  await text(h.key, "BofA: Jane Roe sent you $50.00. STOP to end account texts", "1");
+  const first = (await list()).body.payments[0];
+  expect(first.suggestion.fit).toBe("short");
+  expect((await request(app).post(`/payment-host/${first.id}/part`).send({ guestId: h.guest })).status).toBe(200);
+  expect(await held(h.calendar)).toEqual([true, true]);
+
+  await text(h.key, "BofA: Jane Roe sent you $100.00. STOP to end account texts", "2");
+  const { payments, guests } = (await list()).body;
+  expect(guests[0].partPaid).toBe(50);
+  expect(payments).toHaveLength(1);
+  expect(payments[0].suggestion.fit).toBe("exact");
+  await request(app).post(`/payment-host/${payments[0].id}/confirm`).send({ guestId: h.guest, stayIds: payments[0].suggestion.stayIds });
+  expect((await next(h.key)).body.message).toContain("I received your payment of $150");
+});
+
+it("can mark paid without texting, and remembers a payer with another name", async () => {
+  const h = await house();
+  await text(h.key, "BofA: Carla Diaz sent you $150.00. STOP to end account texts");
+  const p = (await list()).body.payments[0];
+  expect(p.suggestion.why).toBe("amount");
+  await request(app).post(`/payment-host/${p.id}/confirm`).send({ guestId: h.guest, stayIds: p.suggestion.stayIds, textGuest: false });
+  expect((await next(h.key)).body.due).toBe(false);
+
+  const day: any = await Day.findOne({ calendar: h.calendar }).sort({ date: 1 }).lean();
+  await dayResolvers.Mutation.setBookingReserved(null, { _id: String(day.bookings[0]._id), reserved: true });
+  expect(keyOf(day.date)).toBe(arrival);
+  await text(h.key, "BofA: CARLA DIAZ sent you $20.00. STOP to end account texts", "later");
+  expect((await list()).body.payments[0].suggestion).toMatchObject({ guestId: h.guest, why: "remembered", fit: "short" });
+});
+
+it("refuses a wrong key, another house's payment, and TiBook's login", async () => {
+  const h = await house();
+  expect((await text(`ttr_${"x".repeat(43)}`, PAID)).status).toBe(401);
+  await text(h.key, PAID);
+  const p = (await list()).body.payments[0];
+  await house(addNights(arrival, 10)); // now signed in as somebody else
+  expect((await list()).body.payments).toEqual([]);
+  expect((await request(app).post(`/payment-host/${p.id}/dismiss`)).status).toBe(409);
+  user = { hostId: h.host, role: "guest" };
+  expect((await list()).status).toBe(403);
+});

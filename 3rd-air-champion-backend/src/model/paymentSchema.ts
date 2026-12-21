@@ -1,0 +1,38 @@
+import mongoose from "mongoose";
+
+// A payment a guest sent, as the bank or Venmo told the host's phone by text
+// (host, 2026-12-20: "using MacroDroid reading the text message from the bank
+// to me about the amount and name"). No bank login, no payment service: the
+// phone passes the text on (route/reminderPhoneRoute, /payment).
+//
+// status:
+//   new        waiting for the host
+//   part       the host said whose it is, but it does not cover a stay yet; it
+//              is added to that guest's next payment
+//   confirming claimed by a tap that is still being carried out
+//   confirmed  stays marked paid
+//   dismissed  not a guest's payment
+const paymentSchema = new mongoose.Schema(
+  {
+    host: { type: mongoose.Schema.ObjectId, ref: "Host", required: true },
+    // One text, one row, however often the phone sends it (util/paymentText).
+    dedupeKey: { type: String, required: true },
+    text: { type: String, default: "" },
+    payer: { type: String, default: "" },
+    amount: { type: Number, required: true, min: 0 },
+    note: { type: String, default: "" },
+    status: { type: String, enum: ["new", "part", "confirming", "confirmed", "dismissed"], default: "new" },
+    guest: { type: mongoose.Schema.ObjectId, ref: "Guest", default: null },
+    confirmedAt: { type: Date, default: null },
+    // The final confirmation for the guest. Written when the host confirms and
+    // claimed as the phone is handed it, so it goes out once.
+    message: { type: String, default: "" },
+    phone: { type: String, default: "" },
+    textedAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+paymentSchema.index({ host: 1, dedupeKey: 1 }, { unique: true });
+paymentSchema.index({ host: 1, status: 1, createdAt: -1 });
+
+export default mongoose.model("Payment", paymentSchema);

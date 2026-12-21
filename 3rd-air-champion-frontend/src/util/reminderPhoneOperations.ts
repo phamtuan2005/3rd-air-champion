@@ -16,6 +16,11 @@ export const phoneNextUrl = () => new URL(`${BACKEND_ENDPOINT}/reminder-phone/ne
 export const phoneRequestAlertUrl = () =>
   new URL(`${BACKEND_ENDPOINT}/reminder-phone/request-alert`, window.location.origin).toString();
 
+// The third macro: passes on the bank's "sent you $75.00" text. Same key again
+// (backend route/reminderPhoneRoute, /payment).
+export const phonePaymentUrl = () =>
+  new URL(`${BACKEND_ENDPOINT}/reminder-phone/payment`, window.location.origin).toString();
+
 export const fetchPhoneStatus = async (token: string): Promise<{ on: boolean; since: string | null }> =>
   (await axios.get(`${BACKEND_ENDPOINT}/reminder-phone-host/status`, auth(token))).data;
 

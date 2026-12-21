@@ -25,8 +25,9 @@ export const pushConfigured = () =>
   !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT);
 
 // What a phone can choose to be told about. "requests": a guest's booking
-// request. "hours": a cleaner reporting their hours in TiWork.
-export const PUSH_TOPICS = ["requests", "hours"] as const;
+// request. "hours": a cleaner reporting their hours in TiWork. "payments":
+// money arriving from a guest (route/reminderPhoneRoute, /payment).
+export const PUSH_TOPICS = ["requests", "hours", "payments"] as const;
 export type PushTopic = (typeof PUSH_TOPICS)[number];
 
 /** The topics a stored row hears; a row from before topics hears requests. */
