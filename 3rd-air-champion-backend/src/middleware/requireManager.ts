@@ -26,7 +26,7 @@ const MANAGER_ROLES = new Set(["host", "cohost"]);
 export const isManager = (user: any): boolean =>
   !!user?.hostId && MANAGER_ROLES.has(String(user?.role ?? "").toLowerCase());
 
-/** TiBook's own login, whose password every TiBook visitor's browser holds. */
+/** TiBook's own token, which any visitor's browser is given (/auth/tibook). */
 export const isTiBook = (user: any): boolean => String(user?.role ?? "").toLowerCase() === "tibook";
 
 export const requireManager = (req: Request, res: Response, next: NextFunction) => {

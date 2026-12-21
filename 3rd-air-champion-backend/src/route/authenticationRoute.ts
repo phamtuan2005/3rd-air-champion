@@ -77,6 +77,27 @@ router.post("/login", async (req: Request, res: Response) => {
     });
 });
 
+// TiBook's pass: no email, no password (2026-12-20).
+//
+// TiBook used to sign in with an account whose email and password were compiled
+// into its public page. The page that went out held the HOST's own, so every
+// visitor's browser carried the login to TiMag, and the server, seeing a host,
+// scrubbed nothing. A page anyone can open cannot keep a secret, so TiBook no
+// longer has one: it asks, and gets a token that is only ever "TiBook" and only
+// ever reaches the scrubbed reads (middleware/tibookScope).
+//
+// Thirty days, not the hour TiMag's has: guests leave TiBook open for days, and
+// the token opens nothing that this route does not hand to anyone who asks.
+router.post("/tibook", (req: Request, res: Response) => {
+  const host = req.body?.host;
+  if (typeof host !== "string" || !/^[a-f0-9]{24}$/i.test(host)) {
+    res.status(400).json({ error: "Which house?" });
+    return;
+  }
+  const token = jwt.sign(accountClaims({ hostId: host, role: "TiBook" }), SECRET_TOKEN, { expiresIn: "30d" });
+  res.status(200).json({ token });
+});
+
 // Register route
 //
 // Closed to strangers (2026-12-20). It answered anyone:

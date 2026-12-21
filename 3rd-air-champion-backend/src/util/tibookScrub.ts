@@ -1,9 +1,8 @@
 // What TiBook's own login may read, and nothing more (2026-12-20).
 //
-// TiBook signs in as its own account (tibook@mock.com) and reads the house
-// through the same routes TiMag uses. That login's email and password are
-// compiled into TiBook's public bundle (VITE_TI_BOOK_PASSWORD), so its token is
-// in every visitor's browser. Before this, what those routes sent back went to
+// TiBook reads the house through the same routes TiMag uses, on a token the
+// server gives to anyone who asks (/auth/tibook), so its token is in every
+// visitor's browser. Before this, what those routes sent back went to
 // every visitor too: the main door code, each room's code, the street address,
 // every guest's name, phone, email, notes and price, and every booking
 // request's name and phone. TiBook draws none of that; it needs which rooms
