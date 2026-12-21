@@ -252,6 +252,9 @@ const factsByListing: Record<string, roomFacts> = {
       "Wifi",
       "Air conditioning",
       "Heating",
+      // A wall heater in every room but Cozy (house, 2026-12-20). On top of the
+      // mini split or central air, so "Heating" stays: Cozy has that too.
+      "Modern Wall Heater",
       "Dedicated workspace",
       // Every room has a TV now (house, 2026-10-16); King and Queen have the
       // big ones. Sized, because the size is what tells them apart.
@@ -290,6 +293,7 @@ const factsByListing: Record<string, roomFacts> = {
       "Wifi",
       "Air conditioning",
       "Heating",
+      "Modern Wall Heater",
       "Dedicated workspace",
       "65-inch QLED AI smart TV",
       "Mini fridge",
@@ -325,6 +329,7 @@ const factsByListing: Record<string, roomFacts> = {
       // central, whatever the listing says (house, 2026-12-06).
       "Air conditioning",
       "Heating",
+      "Modern Wall Heater",
       "Dedicated workspace",
       "43-inch smart TV",
       "Mini fridge",
@@ -356,6 +361,7 @@ const factsByListing: Record<string, roomFacts> = {
       // Central air, not a mini split (house, 2026-12-06).
       "Central air conditioning",
       "Heating",
+      "Modern Wall Heater",
       "Dedicated workspace",
       "43-inch smart TV",
       "Mini fridge",
