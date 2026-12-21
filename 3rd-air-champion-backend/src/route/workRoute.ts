@@ -346,13 +346,11 @@ router.post("/schedule", async (req: Request, res: any) => {
         });
       }
     }
-    // Rooms that turn over only if tonight sells (TiMag's dashed chip), keyed
-    // date|roomId, so TiWork can draw them the same way the Plan does.
-    const likely = new Set<string>();
+    // Whether a room's night is booked yet is NOT sent: the cleaner is not to
+    // be told a room is unbooked (host, 2026-12-20). TiMag shows it to the host.
     for (const date of dates) {
       const entries = getCleaningEntriesFor(dayMap, date, entryCtx) as any[];
       turnsOver.set(date, new Set(entries.map((e: any) => e.checkoutBooking.room.id)));
-      for (const e of entries) if (e.probable) likely.add(`${date}|${e.checkoutBooking.room.id}`);
     }
 
     // When the turnover answer is applied, and when it must not be — see
@@ -423,9 +421,6 @@ router.post("/schedule", async (req: Request, res: any) => {
           lateCheckout: lateOut.has(key),
           lateCheckoutAt: lateOut.get(key)?.at ?? "",
           lateCheckoutMinutes: lateOut.get(key)?.minutes ?? null,
-          // Nobody is booked in it tonight yet: the clean happens only if the
-          // night sells. Work with hours on it happened, so it is never "likely".
-          likely: a.hours == null && likely.has(key),
         });
       if (a.hours != null) {
         g.recordedHours += a.hours;
