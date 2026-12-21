@@ -9,7 +9,7 @@ import NavBarDesktop from "../components/tibook/NavBarDesktop";
 import { TiBookThemeProvider, useTiBookTheme } from "../contexts/TiBookThemeContext";
 import { TiBookLanguageProvider, useTiBookLang } from "../contexts/TiBookLanguageContext";
 import { fetchHost } from "../util/hostOperations";
-import { authorizeUser } from "../util/authorizeUser";
+import { fetchTiBookToken } from "../util/authorizeUser";
 import { hostType } from "../util/types/hostType";
 import { roomType } from "../util/types/roomType";
 import GuestCalendar from "../components/tibook/Calendar/GuestCalendar";
@@ -378,10 +378,7 @@ const TiBookInner = () => {
   }, [days]);
 
   const authorizeTiBook = async () => {
-    const tiBookEmail = import.meta.env.VITE_TI_BOOK_EMAIL;
-    const tiBookPassword = import.meta.env.VITE_TI_BOOK_PASSWORD;
-    return authorizeUser({ email: tiBookEmail, password: tiBookPassword })
-      .then((result) => result.token)
+    return fetchTiBookToken(import.meta.env.VITE_TI_BOOK_HOST_ID)
       .catch((err) => { console.error("Error authorizing user:", err); });
   };
 

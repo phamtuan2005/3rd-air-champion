@@ -158,6 +158,34 @@ describe("a host's own record", () => {
   });
 });
 
+// The live page signed in with the host's own email and password, so "TiBook"
+// was a Host to the server and every test above passed while it read everything.
+describe("the token TiBook is given", () => {
+  const ask = (a: any, body: any) => request(a).post("/api/auth/tibook").send(body);
+
+  it("needs no password, and is TiBook's and never the host's", async () => {
+    const res = await ask(app(), { host: HOUSE, role: "Host", cohostId: OTHER });
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body)).toEqual(["token"]);
+    expect(jwt.verify(res.body.token, SECRET_TOKEN)).toMatchObject({ hostId: HOUSE, role: "TiBook" });
+    expect((jwt.verify(res.body.token, SECRET_TOKEN) as any).cohostId).toBeUndefined();
+  });
+
+  it("reads what TiBook reads and cannot touch the house", async () => {
+    const a = app();
+    const auth = `Bearer ${(await ask(a, { host: HOUSE })).body.token}`;
+    expect((await request(a).post("/api/room/get/host").set("Authorization", auth).send({ host: HOUSE })).status).toBe(200);
+    expect((await request(a).put("/api/host/update/doorcode").set("Authorization", auth).send({ id: HOUSE, doorCode: "0000" })).status).toBe(401);
+    expect((await request(a).post("/api/booking-request/delete").set("Authorization", auth).send({ id: OTHER })).status).not.toBe(200);
+    expect((await request(a).get("/api/wish-list/get/host").query({ hostId: HOUSE }).set("Authorization", auth)).status).not.toBe(200);
+  });
+
+  it("asks which house", async () => {
+    expect((await ask(app(), {})).status).toBe(400);
+    expect((await ask(app(), { host: { $ne: null } })).status).toBe(400);
+  });
+});
+
 describe("signing up", () => {
   const OLD = process.env.ALLOW_HOST_SIGNUP;
   afterEach(() => {

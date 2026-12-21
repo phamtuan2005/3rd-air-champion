@@ -5,7 +5,7 @@ import { tibookReadScrubber } from "../util/tibookScrub";
 // Behind the JWT gate, who gets what (2026-12-20).
 //
 // authenticateToken only asks "is the token real?", and TiBook's token is real
-// and public: its login is in TiBook's bundle (util/tibookScrub). Most routes
+// and public: any visitor is given one (/auth/tibook). Most routes
 // behind the gate never asked anything more, so a TiBook visitor with devtools
 // could read every guest and change the door code, delete a room or rewrite a
 // booking. Now:

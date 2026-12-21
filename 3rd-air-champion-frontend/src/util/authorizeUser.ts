@@ -26,6 +26,14 @@ export const authorizeUser = async ({
     });
 };
 
+// TiBook's token, asked for without a password. It used to sign in with an email
+// and password read from VITE_ names, which are compiled into the public page:
+// the live page carried the host's own TiMag login (2026-12-20). Never give
+// TiBook a password again; the server hands it a read-only token instead
+// (backend route/authenticationRoute, "/tibook").
+export const fetchTiBookToken = async (host: string): Promise<string> =>
+  (await axios.post(`${BACKEND_ENDPOINT}/auth/tibook`, { host })).data.token;
+
 export const registerUser = async ({
   email,
   name,

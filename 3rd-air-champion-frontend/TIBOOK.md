@@ -651,10 +651,12 @@ understanding which case it was protecting.
 These were each learned the hard way. The reasons are in the comments beside
 them; this is the index.
 
-0. **TiBook's login is public, so it reads nothing private.** Its email and
-   password are in the bundle (`VITE_TI_BOOK_PASSWORD`), so its token is in
-   every visitor's browser, and until 2026-12-20 that token read every door
-   code, the address and every guest's name and phone. Behind the JWT gate it
+0. **TiBook's login is public, so it reads nothing private.** It has no
+   email or password: `/auth/tibook` gives any visitor a token that is only
+   ever "TiBook". Until 2026-12-20 it signed in with a password compiled into
+   the page (`VITE_TI_BOOK_PASSWORD`), and the live page held the host's own,
+   which read every door code, the address and every guest's name and phone.
+   Never give TiBook a password again. Behind the JWT gate it
    now reaches only the reads TiBook makes, and those come back scrubbed
    (backend `middleware/tibookScope`, `util/tibookScrub`, allowlists). The
    door code, the room codes, the check-in instructions and the address come
