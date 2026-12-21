@@ -1889,6 +1889,7 @@ const MainView = ({
             hostId={hostId}
             token={token}
             senderName={senderName}
+            onPaid={() => setIsCalendarLoading(true)}
           />
         ) : isGuestInboxOpen ? (
           <GuestInboxModal
@@ -2038,6 +2039,7 @@ const MainView = ({
           hostId={hostId}
           token={token}
           senderName={senderName}
+          onPaid={() => setIsCalendarLoading(true)}
         />
       </MobilePanel>
 

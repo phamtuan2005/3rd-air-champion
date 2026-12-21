@@ -91,10 +91,11 @@ export const serverSaidOn = (data: unknown): boolean =>
 // What a phone can choose to hear (backend util/pushAlert PUSH_TOPICS), in
 // the order the ticks show them. Each phone picks for itself (host,
 // 2026-12-14): Cindy wants the cleaners' hours, Anh-Tuan the requests.
-export type AlertTopic = "requests" | "hours";
+export type AlertTopic = "requests" | "hours" | "payments";
 export const ALERT_TOPICS: { topic: AlertTopic; label: string }[] = [
   { topic: "requests", label: "Booking requests" },
   { topic: "hours", label: "Cleaner hours" },
+  { topic: "payments", label: "Payments received" },
 ];
 
 /** The topics in the server's answer; anything else is none. */
