@@ -1,6 +1,7 @@
 import Host from "../model/hostSchema";
 import Day from "../model/daySchema";
 import { dayType } from "../shared/generated/util/types/dayType";
+import { joinBackToBackStays } from "../shared/generated/util/joinStays";
 
 // The calendar, in the shape TiMag's cleaning rule reads.
 //
@@ -106,8 +107,8 @@ export const loadCleaningDays = async (
     // leaves late at the END of the visit and says from what time, read
     // from the host's words (util/lateCheckout, host 2026-12-05).
     "date isBlocked blockedRooms bookings.room bookings.startDate bookings.endDate bookings.reserved " +
-      "bookings.lateCheckout bookings.notes bookings.specialRequest",
-  );
+      "bookings.lateCheckout bookings.notes bookings.specialRequest bookings.guest",
+  ).populate("bookings.guest", "name");
 
   for (const day of days) {
     map.set(dayKey(day.date), {
@@ -121,6 +122,9 @@ export const loadCleaningDays = async (
         .filter((b: any) => b.room)
         .map((b: any) => ({
           room: { id: String(b.room) },
+          // Only to join back-to-back nights below. A booking whose guest is
+          // gone is treated like AirBnB: never joined, so its clean is kept.
+          guest: { id: String(b.guest?._id ?? ""), name: String(b.guest?.name ?? "AirBnB") },
           startDate: new Date(b.startDate).toISOString(),
           endDate: new Date(b.endDate).toISOString(),
           reserved: !!b.reserved,
@@ -131,5 +135,8 @@ export const loadCleaningDays = async (
     } as unknown as dayType);
   }
 
+  // The same step TiMag runs on load: without it a guest who booked two nights
+  // one at a time "checks out" in between, for TiWork only.
+  joinBackToBackStays(map);
   return map;
 };

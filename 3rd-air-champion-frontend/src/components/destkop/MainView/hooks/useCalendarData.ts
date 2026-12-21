@@ -11,7 +11,7 @@ import { updateBookingAirbnbPrice, updateBookingFees, updateBookingGuest } from 
 import { dayType } from "../../../../util/types/dayType";
 import { roomType } from "../../../../util/types/roomType";
 import { guestType } from "../../../../util/types/guestType";
-import { bookingType } from "../../../../util/types/bookingType";
+import { joinBackToBackStays } from "../../../../util/joinStays";
 
 interface UseCalendarDataParams {
   calendarId: string;
@@ -52,78 +52,6 @@ export const useCalendarData = ({
   const [guestBookingCount, setGuestBookingCount] = useState<
     { GuestId: string; DistinctStartDateCount: number; FirstStayDate: string }[]
   >([]);
-
-  const transformBookings = (
-    map: Map<string, dayType>,
-  ) => {
-    const propagateBooking = (
-      booking: bookingType,
-      currentKey: string,
-      sortedKeys: string[],
-      index: number,
-      tracking: { startDate: string; endDate: string; duration: number },
-      processedBookings: Set<string>,
-    ): void => {
-      const finalizeBooking = () => {
-        booking.duration = tracking.duration;
-        booking.endDate = tracking.endDate;
-        booking.startDate = tracking.startDate;
-        const bookingIdentifier = `${tracking.startDate}-${tracking.endDate}-${booking.guest.id}`;
-        processedBookings.add(bookingIdentifier);
-      };
-
-      const nextIndex = index + 1;
-      if (nextIndex >= sortedKeys.length) {
-        finalizeBooking();
-        return;
-      }
-
-      const nextKey = sortedKeys[nextIndex];
-      const nextDay = map.get(nextKey);
-      const nextBooking = nextDay?.bookings.find((b) => {
-        // Consecutive-day check on the yyyy-MM-dd keys — timezone-stable. (toZonedTime +
-        // isSameDay here truncated multi-night stays in timezones east of the host's.)
-        const [y, m, d] = currentKey.split("-").map(Number);
-        const nx = new Date(y, m - 1, d + 1);
-        const nextOfCurrent = `${nx.getFullYear()}-${String(nx.getMonth() + 1).padStart(2, "0")}-${String(nx.getDate()).padStart(2, "0")}`;
-        return (
-          b.guest.id === booking.guest.id &&
-          b.room.id === booking.room.id &&
-          nextKey === nextOfCurrent
-        );
-      });
-
-      if (nextBooking) {
-        tracking.endDate = nextBooking.endDate;
-        tracking.duration += 1;
-        propagateBooking(nextBooking, nextKey, sortedKeys, nextIndex, tracking, processedBookings);
-      }
-
-      finalizeBooking();
-    };
-
-    const sortedKeys = [...map.keys()].sort();
-    const processedBookings = new Set<string>();
-
-    for (let i = 0; i < sortedKeys.length; i++) {
-      const currentKey = sortedKeys[i];
-      const currentDay = map.get(currentKey);
-      if (!currentDay) continue;
-
-      currentDay.bookings.forEach((booking) => {
-        const bookingIdentifier = `${booking.startDate}-${booking.endDate}-${booking.guest.id}`;
-        if (processedBookings.has(bookingIdentifier) || booking.guest.name === "AirBnB") return;
-
-        const tracking = {
-          startDate: booking.startDate,
-          endDate: booking.endDate,
-          duration: 1,
-        };
-        processedBookings.add(bookingIdentifier);
-        propagateBooking(booking, currentKey, sortedKeys, i, tracking, processedBookings);
-      });
-    }
-  };
 
   const onSync = (isAuto = false) => {
     if (shouldCallOnSync || isAuto) setSyncStatus("syncing");
@@ -290,7 +218,7 @@ export const useCalendarData = ({
     const sortedMap = new Map(
       [...map.entries()].sort(([keyA], [keyB]) => keyA.localeCompare(keyB)),
     );
-    transformBookings(sortedMap);
+    joinBackToBackStays(sortedMap);
 
     if (pendingLoadingClearRef.current) {
       pendingLoadingClearRef.current = false;

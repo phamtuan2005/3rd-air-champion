@@ -40,6 +40,8 @@ const SRC_ROOT = path.resolve(__dirname, "../../3rd-air-champion-frontend/src");
 const OUT_ROOT = path.resolve(__dirname, "../src/shared/generated");
 const ENTRIES = [
   "util/cleaningTasks.ts",
+  // Back-to-back nights by one guest are one stay (util/joinStays.ts).
+  "util/joinStays.ts",
   "util/nightStatus.ts",
   // The TiBook connector for AI assistants (route/assistantRoute.ts) says what
   // TiBook says: the same room facts, the same price range for a guest with

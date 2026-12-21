@@ -160,14 +160,21 @@ describe("arrivingNeeds — special request", () => {
 });
 
 describe("arrivingNeeds — returning guest", () => {
-  it("carries the next stay's returning mark to the clean before it", () => {
-    // The snacks go out on the clean that makes the room up for that stay,
-    // the same rule as the sofa bed, even when it arrives a day later.
+  it("asks for snacks only when the returning guest arrives that day", () => {
+    // It used to carry the next stay's mark from a day or two ahead, and
+    // TiWork asked for snacks in a room not booked that day (host, 2026-12-20).
     const needs = arrivingNeeds(
-      [{ date: "2026-08-21", roomId: R1, guests: 1, returning: true }],
-      [{ date: "2026-08-20", roomId: R1 }],
+      [
+        { date: "2026-08-20", roomId: R1, guests: 1, returning: true },
+        { date: "2026-08-21", roomId: R2, guests: 1, returning: true },
+      ],
+      [
+        { date: "2026-08-20", roomId: R1 },
+        { date: "2026-08-20", roomId: R2 },
+      ],
     );
     expect(needs.get(`2026-08-20|${R1}`)?.returning).toBe(true);
+    expect(needs.get(`2026-08-20|${R2}`)?.returning).toBe(false);
   });
 
   it("is false for a first stay, and when the caller never asked", () => {

@@ -4,6 +4,8 @@ import Calendar from "../../model/calendarSchema";
 import Day from "../../model/daySchema";
 import { createMockHost } from "../../model/test/util/mockHost";
 import { loadCleaningDays, shouldListDay, shouldListRoom } from "../cleaningDays";
+import Guest from "../../model/guestSchema";
+import { getCleaningEntriesFor } from "../../shared/generated/util/cleaningTasks";
 
 // What TiWork hands TiMag's cleaning rule, and when it is allowed to act on the
 // answer.
@@ -132,5 +134,47 @@ describe("handing the calendar to TiMag's rule", () => {
   it("comes back empty for a host with no calendar", async () => {
     const host: any = await createMockHost("no-calendar@example.com");
     expect((await loadCleaningDays(host._id, utcDay(1), utcDay(1))).size).toBe(0);
+  });
+});
+
+// Host, 2026-12-20: Mitt booked Cozy for Dec 21 and again for Dec 22. TiMag
+// showed one stay and two cleans on the 22nd; TiWork sent Henry to clean Cozy
+// with its guest still in it.
+describe("back-to-back nights in one room", () => {
+  const turnsOver = async (email: string, first: string, second: string) => {
+    const host: any = await createMockHost(email);
+    await Calendar.create({ host: host._id });
+    const withCalendar: any = await Host.findById(host._id);
+    const room = new mongoose.Types.ObjectId();
+    const ids = new Map<string, mongoose.Types.ObjectId>();
+    for (const name of new Set([first, second])) {
+      const _id = new mongoose.Types.ObjectId();
+      ids.set(name, _id);
+      await Guest.collection.insertOne({ _id, name, host: host._id } as any);
+    }
+    for (const [offset, name] of [[1, first], [2, second]] as [number, string][]) {
+      const night = new Date(`${utcDay(offset)}T00:00:00.000Z`);
+      await Day.create({
+        calendar: withCalendar.calendar,
+        date: night,
+        bookings: [{ room, guest: ids.get(name), startDate: night, endDate: night }],
+      });
+    }
+    const map = await loadCleaningDays(host._id, utcDay(2), utcDay(3));
+    const on = (key: string) =>
+      getCleaningEntriesFor(map, key).some((x) => x.checkoutBooking.room.id === String(room));
+    return { between: on(utcDay(2)), after: on(utcDay(3)) };
+  };
+
+  it("does not clean between two nights the same guest booked one at a time", async () => {
+    expect(await turnsOver("same-guest@example.com", "Mitt", "Mitt")).toEqual({ between: false, after: true });
+  });
+
+  it("still cleans between two different guests", async () => {
+    expect(await turnsOver("two-guests@example.com", "Mitt", "Sakary")).toEqual({ between: true, after: true });
+  });
+
+  it("still cleans between two AirBnB stays, which share one placeholder guest", async () => {
+    expect(await turnsOver("airbnb@example.com", "AirBnB", "AirBnB")).toEqual({ between: true, after: true });
   });
 });
