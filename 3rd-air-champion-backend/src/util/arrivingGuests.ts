@@ -60,8 +60,10 @@ export interface ArrivalNeed {
   // The hour the early guest arrives, "HH:mm" — "" when unknown or when
   // earlyCheckin is false. The cleaner's deadline for this room.
   earlyCheckinAt: string;
-  // A returning guest's stay: the cleaner puts out a treat. Same rule as the
-  // sofa bed — it belongs to the next stay the room is made up for.
+  // A returning guest arrives on the SAME day as the clean: the cleaner puts
+  // out a treat. It used to follow the next stay up to two nights ahead, so
+  // TiWork asked for snacks in a room nobody was booked into that day (host,
+  // 2026-12-20). Same-day only, like the early check-in above.
   returning: boolean;
 }
 
@@ -97,7 +99,7 @@ export const arrivingNeeds = (
       // morning being cleaned, which is exactly when this matters most.
       const hit = byDayRoom.get(`${shiftKey(date, i)}|${roomId}`);
       if (hit != null) {
-        out.set(`${date}|${roomId}`, { ...hit, earlyCheckin: i === 0 && hit.earlyCheckin, earlyCheckinAt: i === 0 ? hit.earlyCheckinAt : "" });
+        out.set(`${date}|${roomId}`, { ...hit, earlyCheckin: i === 0 && hit.earlyCheckin, earlyCheckinAt: i === 0 ? hit.earlyCheckinAt : "", returning: i === 0 && hit.returning });
         break;
       }
     }
