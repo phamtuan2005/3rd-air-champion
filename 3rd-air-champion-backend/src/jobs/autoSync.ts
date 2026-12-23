@@ -37,7 +37,34 @@ export const autoSyncAllHosts = async () => {
     return;
   }
 
-  for (const host of hosts) {
+  for (const host of hosts) await syncHost(host);
+};
+
+// One sync per house at a time (2026-12-23). A text from AirBnB now starts a
+// sync too (util/airbnbTextSync), and two runs over the same feed at once could
+// each see a night as new and book it twice. A run asked for while one is going
+// is skipped: the one going reads the same feed.
+const running = new Set<string>();
+
+/** The house by its id, synced now unless a sync is already running. False when skipped. */
+export const syncHostById = async (hostId: string): Promise<boolean> => {
+  const host = await Host.findOne({ _id: hostId, airbnbGuestId: { $exists: true, $ne: null } }).lean();
+  return host ? syncHost(host) : false;
+};
+
+const syncHost = async (host: any): Promise<boolean> => {
+  const id = String(host._id);
+  if (running.has(id)) return false;
+  running.add(id);
+  try {
+    await syncHostOnce(host);
+    return true;
+  } finally {
+    running.delete(id);
+  }
+};
+
+const syncHostOnce = async (host: any) => {
     const label = `[AutoSync] Host ${host._id}`;
     try {
       // Use the host's stored iCal links, NOT room.airbnbUrl.
@@ -74,7 +101,7 @@ export const autoSyncAllHosts = async () => {
       if (data.length === 0) {
         console.log(`${label}: no active rooms with an AirBnB iCal link, skipping.`);
         await recordRun(host._id, { added: 0, removed: 0, addedKeys: [], error: "No AirBnB link on any active room" });
-        continue;
+        return;
       }
 
       console.log(`${label}: starting sync (${data.length} room(s))`);
@@ -103,5 +130,4 @@ export const autoSyncAllHosts = async () => {
       console.error(`${label}: sync failed — ${err.message}`);
       await recordRun(host._id, { added: 0, removed: 0, addedKeys: [], error: err.message });
     }
-  }
 };
