@@ -21,6 +21,9 @@ export const phoneRequestAlertUrl = () =>
 export const phonePaymentUrl = () =>
   new URL(`${BACKEND_ENDPOINT}/reminder-phone/payment`, window.location.origin).toString();
 
+export const phoneAirbnbUrl = () =>
+  new URL(`${BACKEND_ENDPOINT}/reminder-phone/airbnb`, window.location.origin).toString();
+
 export const fetchPhoneStatus = async (token: string): Promise<{ on: boolean; since: string | null }> =>
   (await axios.get(`${BACKEND_ENDPOINT}/reminder-phone-host/status`, auth(token))).data;
 

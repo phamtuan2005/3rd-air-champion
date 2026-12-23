@@ -2,6 +2,8 @@ import { nextGuestText } from "../util/autoBookTexts";
 import express, { Request } from "express";
 import Host from "../model/hostSchema";
 import Payment from "../model/paymentSchema";
+import AirbnbText from "../model/airbnbTextSchema";
+import { isAirbnbText, isSignInCode, syncSoon } from "../util/airbnbTextSync";
 import SentReminder from "../model/sentReminderSchema";
 import BookingRequest from "../model/bookingRequestSchema";
 import Room from "../model/roomSchema";
@@ -269,6 +271,35 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
       console.error("payment alert:", error?.message ?? error);
     }
     return res.status(200).json({ saved: true });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// A text from AirBnB, passed on by the phone (host, 2026-12-23): TiMag syncs
+// with AirBnB now instead of at the next half hour (util/airbnbTextSync). The
+// sync books only what AirBnB's own calendar says, so a faked text can at most
+// make TiMag look sooner. text/plain, as /payment, for the same reason.
+phoneRouter.post("/airbnb", express.text({ type: "text/plain", limit: "4kb" }), async (req: Request, res: any) => {
+  const ip = req.ip ?? "";
+  if (tooManyMisses(ip)) return res.status(429).json({ error: "Too many wrong keys. Try again later." });
+  const key = bearer(req);
+  if (!looksLikePhoneKey(key)) {
+    recordMiss(ip);
+    return res.status(401).json({ error: "Wrong key" });
+  }
+  try {
+    const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) }).select("_id").lean();
+    if (!host) {
+      recordMiss(ip);
+      return res.status(401).json({ error: "Wrong key" });
+    }
+    const text = typeof req.body === "string" ? req.body : typeof req.body?.text === "string" ? req.body.text : "";
+    // Not stored, and no sync: it is not AirBnB's, or it is a sign-in code.
+    if (!isAirbnbText(text) || isSignInCode(text)) return res.status(200).json({ saved: false, syncing: false });
+    await AirbnbText.create({ host: host._id, text: text.slice(0, 1000) });
+    syncSoon(String(host._id));
+    return res.status(200).json({ saved: true, syncing: true });
   } catch (error: any) {
     return res.status(500).json({ error: error.message });
   }
