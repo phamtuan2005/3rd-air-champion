@@ -181,7 +181,7 @@ export const loadAsked = async (host: { _id: any; calendar?: any }, now = new Da
     }
     const key = `${phoneKey(r.guestPhone)}|${keyOf(r.createdAt)}`;
     const at = new Date(r.createdAt).getTime();
-    const card = cards.get(key) ?? {
+    const card: { asked: AskedFor; at: number } = cards.get(key) ?? {
       asked: {
         guestId: id, name: g?.name ?? r.guestName, alias: g?.alias ?? "", asked: r.guestName, phone: g?.phone ?? r.guestPhone,
         partPaid: round(money.filter((m) => m.status === "part" && String(m.guest) === id).reduce((s, m) => s + m.amount, 0)),
