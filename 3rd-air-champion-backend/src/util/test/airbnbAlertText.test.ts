@@ -27,6 +27,21 @@ describe("a guest's message in the AirBnB app", () => {
     expect(read(app(`\u2068${LISTING}\u2069: \u2068Samir\u2069`, "Hi"))).toMatchObject({ guest: "Samir", roomName: "Cozy" });
   });
 
+  // Nadia's (2026-12-24): both years written out, no space before the second
+  // bullet, and the listing cut short.
+  it("reads a stay across New Year, however the phone joins the name to it", () => {
+    const stay = "Dec 31, 2026 – Jan 1, 2027 • Gorgeous room• Moder…";
+    for (const title of [`${stay}: Nadia`, `Nadia: ${stay}`, `Nadia • ${stay}`])
+      expect(read(app(title, "We both would love to stay"))).toMatchObject({
+        kind: "message", guest: "Nadia", startDate: "2026-12-31", nights: 1, roomName: "King", body: "We both would love to stay",
+      });
+  });
+
+  it("does not take AirBnB's own heading for a guest's name", () => {
+    expect(read(app("Reservation request • Dec 31 – Jan 1 • Gorgeous room", "Sam")).kind).toBe("request");
+    expect(read(app("Reservation confirmed • Dec 31 – Jan 1 • Gorgeous room", "Sam")).kind).toBe("booked");
+  });
+
   it("finds the name in the text when the title has none", () => {
     expect(read(app(LISTING, "Samir: Just staying for a day"))).toMatchObject({ guest: "Samir", body: "Just staying for a day" });
     expect(read(app(LISTING, "just staying"))).toMatchObject({ kind: "message", guest: "", roomName: "Cozy" });

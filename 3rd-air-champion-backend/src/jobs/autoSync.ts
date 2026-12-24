@@ -2,6 +2,7 @@ import Host from "../model/hostSchema";
 import Room from "../model/roomSchema";
 import { runAirbnbSync } from "./airbnbSync";
 import { checkAirbnbAlerts } from "../util/airbnbAlerts";
+import { ifFree } from "../util/houseLock";
 
 // Leave a trace of every run on the host document.
 //
@@ -44,8 +45,8 @@ export const autoSyncAllHosts = async () => {
 // One sync per house at a time (2026-12-23). A text from AirBnB now starts a
 // sync too (util/airbnbTextSync), and two runs over the same feed at once could
 // each see a night as new and book it twice. A run asked for while one is going
-// is skipped: the one going reads the same feed.
-const running = new Set<string>();
+// is skipped: the one going reads the same feed. The lock is util/houseLock,
+// shared with the alerts, which enter stays too.
 
 /** The house by its id, synced now unless a sync is already running. False when skipped. */
 export const syncHostById = async (hostId: string): Promise<boolean> => {
@@ -55,9 +56,7 @@ export const syncHostById = async (hostId: string): Promise<boolean> => {
 
 const syncHost = async (host: any): Promise<boolean> => {
   const id = String(host._id);
-  if (running.has(id)) return false;
-  running.add(id);
-  try {
+  const ran = await ifFree(id, async () => {
     const synced = await syncHostOnce(host);
     // AirBnB's alerts still waiting are checked against what was just read
     // (util/airbnbAlerts). Here, inside the lock, so a stay is never entered
@@ -67,9 +66,8 @@ const syncHost = async (host: any): Promise<boolean> => {
       console.error(`[AirBnB alert] Host ${id}: ${err?.message ?? err}`),
     );
     return true;
-  } finally {
-    running.delete(id);
-  }
+  });
+  return ran ?? false;
 };
 
 /** True when AirBnB's calendar was read. */

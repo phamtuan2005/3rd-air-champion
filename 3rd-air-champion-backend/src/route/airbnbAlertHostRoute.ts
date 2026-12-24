@@ -4,7 +4,7 @@ import Host from "../model/hostSchema";
 import Room from "../model/roomSchema";
 import AirbnbText from "../model/airbnbTextSchema";
 import { requireManager } from "../middleware/requireManager";
-import { AlertError, addFromAlert } from "../util/airbnbAlerts";
+import { AlertError, addFromAlert, freeFromAlert, setAlertGuests } from "../util/airbnbAlerts";
 
 // TiMag's list of AirBnB alerts (To Do → AirBnB). Behind the JWT gate and
 // requireManager: TiBook signs in too, and these are guests' own messages.
@@ -37,7 +37,7 @@ router.get("/", safe(async (_req, res, host) => {
       host: host._id,
       // Rows from before the check existed have no headline and nothing to say.
       $or: [
-        { state: { $in: ["open", "checking"] } },
+        { state: { $in: ["open", "checking"] }, dismissed: { $ne: true } },
         { state: "done", headline: { $ne: "" }, dismissed: { $ne: true }, createdAt: { $gte: new Date(Date.now() - RECENT_MS) } },
       ],
     }).sort({ createdAt: -1 }).limit(60).lean(),
@@ -58,7 +58,9 @@ router.get("/", safe(async (_req, res, host) => {
       listing: a.listing,
       startDate: a.startDate,
       nights: a.nights,
-      canAdd: a.state === "open" && a.canAdd,
+      canAdd: (a.state === "open" || a.state === "checking") && a.canAdd,
+      // TiMag put it on the calendar, and AirBnB's calendar has not said so yet.
+      canFree: !!a.entered && (a.state === "checking" || a.state === "open"),
       receivedAt: a.createdAt,
     })),
     rooms: (rooms as any[]).map((r) => ({ id: String(r._id), name: r.name })),
@@ -82,12 +84,32 @@ router.post("/:id/add", safe(async (req, res, host) => {
   res.status(200).json({ ok: true });
 }));
 
+// They were only asking: the night TiMag filled from the alert is free again.
+router.post("/:id/free", safe(async (req, res, host) => {
+  await freeFromAlert(host, req.params.id);
+  res.status(200).json({ ok: true });
+}));
+
+router.post("/:id/guests", safe(async (req, res, host) => {
+  const guests = req.body?.guests;
+  if (!Number.isInteger(guests) || guests < 1 || guests > 10) return res.status(400).json({ error: "Say how many guests." });
+  await setAlertGuests(host, req.params.id, guests);
+  res.status(200).json({ ok: true });
+}));
+
 // Also a line under "Checked lately", swiped away (host, 2026-12-24: "swipe
-// left to show delete button"). Not one still "checking": the next look at
-// AirBnB's calendar would write over it.
+// left to show delete button"). And one still being checked, whose card is up
+// from the start: the check writes only to an alert that is still waiting.
 router.post("/:id/dismiss", safe(async (req, res, host) => {
+  // "It is right, hide this" on a stay TiMag put in: gone from the list, but
+  // still watched until AirBnB's calendar has it, in case its dates differ.
+  const hidden = await AirbnbText.findOneAndUpdate(
+    { _id: req.params.id, host: host._id, state: "checking", entered: true },
+    { $set: { dismissed: true } },
+  );
+  if (hidden) return res.status(200).json({ ok: true });
   const a = await AirbnbText.findOneAndUpdate(
-    { _id: req.params.id, host: host._id, state: { $in: ["open", "done"] } },
+    { _id: req.params.id, host: host._id, state: { $in: ["open", "checking", "done"] } },
     { $set: { state: "done", dismissed: true, canAdd: false } },
   );
   if (!a) throw new AlertError("This one was already handled.");

@@ -5,9 +5,11 @@ import {
   AirbnbAlertRow,
   AlertStay,
   addAlertStay,
-  alertsToHandle,
+  alertCards,
   dismissAlert,
+  freeAlertNight,
   missingFromStay,
+  setAlertGuests,
 } from "../../../util/airbnbAlertOperations";
 import SwipeToDelete from "../../shared/SwipeToDelete";
 import { DANGER_BUTTON } from "../../shared/dangerButton";
@@ -15,21 +17,21 @@ import { DANGER_BUTTON } from "../../shared/dangerButton";
 // What AirBnB's alerts came to (host, 2026-12-24: "Any AirBnB alert should come
 // to TiMag and TiMag should check what's going on").
 //
-// On top, the ones that need the host. A stay is only ever added here by a tap:
-// a guest writing about two dates may have booked them or may be asking, and
-// TiMag cannot open AirBnB to see. Under them, in one line each, the alerts that
-// needed nothing, so the host can see that they did arrive.
+// On top, the ones the host may act on: stays TiMag has just put on the calendar
+// from an alert (one tap frees the night when the guest was only asking), and
+// those it could not put in by itself. Under them, in one line each, the alerts
+// that needed nothing, so the host can see that they did arrive.
 
 interface Props {
   data: AirbnbAlertList;
   token: string;
-  /** Something changed: read the list again, and the calendar when a stay went in. */
-  onChanged: (added: boolean) => void;
+  /** Something changed: read the list again, and the calendar when a stay went in or out. */
+  onChanged: (calendar: boolean) => void;
 }
 
 const AirbnbAlerts = ({ data, token, onChanged }: Props) => {
-  const waiting = alertsToHandle(data);
-  const rest = data.alerts.filter((a) => a.state !== "open");
+  const waiting = alertCards(data);
+  const rest = data.alerts.filter((a) => !waiting.includes(a));
   // Host, 2026-12-24: swipe left for Delete, then "one more popup to ask for
   // sure". The swipe is the only way to it, as on a cleaner's Pay tab.
   const [deleteAsk, setDeleteAsk] = useState<AirbnbAlertRow | null>(null);
@@ -52,7 +54,7 @@ const AirbnbAlerts = ({ data, token, onChanged }: Props) => {
     <div className="bg-white py-2">
       <p className="text-sm font-semibold text-gray-800">{a.headline}</p>
       <p className="text-xs text-gray-500">
-        {a.state === "done" ? a.detail : "Checking AirBnB's calendar. This takes about 10 minutes."}
+        {a.detail || (a.state === "done" ? "" : "Checking AirBnB's calendar. This takes about 10 minutes.")}
       </p>
       <p className="text-xs text-gray-400">{format(new Date(a.receivedAt), "EEE, MMM d, h:mm a")}</p>
     </div>
@@ -146,7 +148,7 @@ const AlertCard = ({
   const label = "text-xs font-semibold uppercase tracking-wide text-gray-400";
 
   return (
-    <div className="rounded-xl border border-rose-200 bg-white px-3 py-3 shadow-sm">
+    <div className={`rounded-xl border bg-white px-3 py-3 shadow-sm ${alert.canFree ? "border-emerald-200" : "border-rose-200"}`}>
       <p className="text-base font-bold text-gray-900">{alert.headline}</p>
       {alert.words && <p className="mt-0.5 whitespace-pre-line break-words text-sm text-gray-600">“{alert.words}”</p>}
       <p className="mt-1 text-sm text-gray-800">{alert.detail}</p>
@@ -230,7 +232,39 @@ const AlertCard = ({
 
       {error && <p className="mt-1 text-sm font-semibold text-red-600">{error}</p>}
 
+      {alert.canFree && (
+        <div className="mt-2">
+          <p className={label}>How many guests?</p>
+          <div className="mt-1 grid grid-cols-4 gap-2">
+            {[1, 2, 3, 4].map((n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={busy}
+                aria-pressed={alert.guests === n}
+                onClick={() => run(() => setAlertGuests(alert.id, n, token), true)}
+                className={`rounded-lg border py-2 text-base font-semibold disabled:opacity-60 ${
+                  alert.guests === n ? "border-emerald-600 bg-emerald-600 text-white" : "border-gray-300 bg-white text-gray-800"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mt-2 flex flex-col gap-2">
+        {alert.canFree && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => freeAlertNight(alert.id, token), true)}
+            className="w-full rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 disabled:opacity-60"
+          >
+            They only asked, free {alert.nights === 1 ? "the night" : "the nights"}
+          </button>
+        )}
         {alert.canAdd && (
           <button
             type="button"
@@ -247,7 +281,7 @@ const AlertCard = ({
           onClick={() => run(() => dismissAlert(alert.id, token), false)}
           className="w-full py-1 text-sm font-semibold text-gray-500 disabled:opacity-60"
         >
-          {alert.canAdd ? "Not a booking" : "Done"}
+          {alert.canAdd ? "Not a booking" : alert.canFree ? "It is right, hide this" : "Done"}
         </button>
       </div>
     </div>

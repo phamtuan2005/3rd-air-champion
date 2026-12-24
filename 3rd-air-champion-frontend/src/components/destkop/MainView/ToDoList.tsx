@@ -20,7 +20,8 @@ import PhoneRemindersModal from "./PhoneRemindersModal";
 import PaymentsReceived from "./PaymentsReceived";
 import { PaymentsWaiting, fetchPayments } from "../../../util/paymentOperations";
 import AirbnbAlerts from "./AirbnbAlerts";
-import { AirbnbAlertList, alertsToHandle, fetchAirbnbAlerts } from "../../../util/airbnbAlertOperations";
+import { startLivePoll } from "../../../util/livePoll";
+import { AirbnbAlertList, alertCards, alertsToHandle, fetchAirbnbAlerts } from "../../../util/airbnbAlertOperations";
 import LastMinuteDealRow from "./LastMinuteDealRow";
 import { Deal, dealKey } from "../../../util/lastMinuteDeal";
 import { fetchDeals } from "../../../util/lastMinuteDealOperations";
@@ -96,33 +97,49 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     paymentsSeen.current = received.payments.length;
   }, [received]);
 
-  // AirBnB's alerts, checked by the server (util/airbnbAlertOperations). Read
-  // again when the app comes back, as the payments are, and for the same reason.
+  // AirBnB's alerts, checked by the server (util/airbnbAlertOperations).
   const [airbnb, setAirbnb] = useState<AirbnbAlertList>({ alerts: [], rooms: [] });
+  const [airbnbRead, setAirbnbRead] = useState(false);
   const [airbnbTick, setAirbnbTick] = useState(0);
   useEffect(() => {
     if (!token) return;
     let live = true;
-    const load = () =>
-      fetchAirbnbAlerts(token)
-        .then((d) => { if (live) setAirbnb(d); })
-        .catch(() => {});
-    load();
-    const onVisible = () => { if (document.visibilityState === "visible") load(); };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", load);
+    // Asked again while TiMag is on screen too: an alert that comes in while the
+    // host is looking should appear, not wait for the next time TiMag is opened.
+    const stop = startLivePoll(
+      () => {
+        fetchAirbnbAlerts(token)
+          .then((d) => { if (live) { setAirbnb(d); setAirbnbRead(true); } })
+          .catch(() => {});
+      },
+      { visibleMs: 10_000, hiddenMs: 60_000 },
+    );
     return () => {
       live = false;
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", load);
+      stop();
     };
   }, [token, airbnbTick]);
   const airbnbWaiting = alertsToHandle(airbnb).length;
+  // A new card brings the tab to the front, also for a stay TiMag put in by
+  // itself: that is what the phone buzzed about.
+  const airbnbCards = alertCards(airbnb).length;
   const airbnbSeen = useRef(0);
   useEffect(() => {
-    if (airbnbWaiting > airbnbSeen.current) setActiveTab("airbnb");
-    airbnbSeen.current = airbnbWaiting;
-  }, [airbnbWaiting]);
+    if (airbnbCards > airbnbSeen.current) setActiveTab("airbnb");
+    airbnbSeen.current = airbnbCards;
+  }, [airbnbCards]);
+  // A stay TiMag put in while the host is looking: the calendar behind this list
+  // was read before it. Not for the first list, which the calendar came with.
+  const airbnbEntered = airbnb.alerts.filter((a) => a.canFree).map((a) => a.id).join(" ");
+  const enteredSeen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!airbnbRead) return;
+    const ids = airbnbEntered.split(" ").filter(Boolean);
+    const fresh = enteredSeen.current && ids.some((id) => !enteredSeen.current!.has(id));
+    enteredSeen.current = new Set([...(enteredSeen.current ?? []), ...ids]);
+    if (fresh) onPaid?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [airbnbRead, airbnbEntered]);
 
   // Every To Do tick — reminders AND cleanings — for the ACCOUNT rather than
   // this browser. Cindy needs to see that Anh-Tuan already texted a guest or
@@ -675,10 +692,10 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
         <AirbnbAlerts
           data={airbnb}
           token={token}
-          onChanged={(added) => {
+          onChanged={(calendar) => {
             setAirbnbTick((t) => t + 1);
-            // The same reload a paid stay asks for: the calendar has a new one.
-            if (added) onPaid?.();
+            // The same reload a paid stay asks for: the calendar has changed.
+            if (calendar) onPaid?.();
           }}
         />
       )}

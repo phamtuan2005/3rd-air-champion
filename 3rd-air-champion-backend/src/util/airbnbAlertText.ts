@@ -18,9 +18,9 @@ import { guestsFromAlias, tidyAlias } from "../shared/generated/util/airbnbAlias
 //  - AirBnB's TEXT MESSAGE, passed on as it is.
 //
 // The one rule that matters: a guest's own words are never read as AirBnB's.
-// The first alert the host showed was a guest writing about Dec 24 – 25, and it
-// could have been a booking, a request or a question. A guest who writes "is
-// my reservation confirmed?" must not put a stay on the calendar.
+// A message's room and dates come from the title, which AirBnB writes. What the
+// guest typed ("is my reservation confirmed?") decides neither those nor what
+// kind of alert it is, so nobody can write a stay onto the calendar.
 
 export type AlertKind = "booked" | "request" | "cancelled" | "change" | "message" | "other";
 
@@ -127,7 +127,7 @@ const WHO = [
   new RegExp(String.raw`(?:from|by|for|with)\s+${NAME}(?=[\s,.!:;(]|$)`, "u"),
 ];
 // Words that open AirBnB's own sentences with a capital and are nobody's name.
-const NOT_A_NAME = /^(airbnb|reservation|booking|new|your|you|a|the|guest|request|pending|confirmed|host|hosting|instant|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|king|queen|cute|chill|cozy|quiet|gorgeous|balcony|private|opens)\b/i;
+const NOT_A_NAME = /^(airbnb|reservation|booking|reminder|upcoming|trip|stay|check|new|your|you|a|the|guest|request|pending|confirmed|host|hosting|instant|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|king|queen|cute|chill|cozy|quiet|gorgeous|balcony|private|opens)\b/i;
 const readGuest = (line: string) => {
   for (const re of WHO) {
     const m = line.match(re);
@@ -220,14 +220,19 @@ const readApp = (raw: string, today: string): AirbnbAlert => {
   // A guest's message: "Dec 24 – 25 • Opens to the yard • … " and their name.
   // Decided first, so nothing they wrote is ever taken for AirBnB's words.
   const dates = title.match(RANGE);
-  if (dates && dates.index === 0 && /[•·]/.test(title)) {
+  // Or the name first, "Nadia: Dec 31 …": phones differ in how they join the
+  // two. Only a name, never "Reservation confirmed • Dec 31 …".
+  const before = dates?.index ? title.slice(0, dates.index).match(new RegExp(`^${NAME}\\s*[:•·|–—-]\\s*$`, "u")) : null;
+  const ahead = before && !NOT_A_NAME.test(before[1]) && !kindOf(before[1]) ? before[1] : "";
+  if (dates && (dates.index === 0 || ahead) && /[•·]/.test(title.slice(dates.index))) {
     // Android writes a conversation's title as "<title>: <who wrote>".
     const cut = title.lastIndexOf(": ");
     const tail = cut > 0 ? title.slice(cut + 2) : "";
-    const inTitle = tail && !/[•·]/.test(tail) && tail.length <= 40 ? tail : "";
-    const head = inTitle ? title.slice(0, cut) : title;
-    const lead = inTitle ? null : words.match(new RegExp(`^${NAME}:\\s+`, "u"));
-    const who = inTitle || (lead?.[1] ?? "");
+    const inTitle = !ahead && tail && !/[•·]/.test(tail) && tail.length <= 40 ? tail : "";
+    const head = (inTitle ? title.slice(0, cut) : title).slice(dates.index);
+    const LEAD = new RegExp(`^${NAME}:\\s+`, "u");
+    const lead = ahead || inTitle ? null : words.match(LEAD);
+    const who = ahead || inTitle || (lead?.[1] ?? p.lines.match(LEAD)?.[1] ?? "");
     const listed = readListing(head.replace(RANGE, ""));
     const first = head.split(/\s*[•·]\s*/)[1] ?? "";
     return {

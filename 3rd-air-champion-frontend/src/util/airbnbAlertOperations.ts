@@ -22,6 +22,8 @@ export interface AirbnbAlertRow {
   startDate: string; // yyyy-MM-dd, "" when not said
   nights: number; // 0 when not said
   canAdd: boolean;
+  /** TiMag put the stay on the calendar from this alert and can take it off again. */
+  canFree?: boolean;
   receivedAt: string;
 }
 export interface AirbnbAlertList {
@@ -53,10 +55,27 @@ export interface AlertStay {
   guests: number;
 }
 export const addAlertStay = (id: string, stay: AlertStay, token: string) => post(id, "add", stay, token);
+/** They were only asking: takes the stay TiMag entered off the calendar. */
+export const freeAlertNight = (id: string, token: string) => post(id, "free", {}, token);
+export const setAlertGuests = (id: string, guests: number, token: string) => post(id, "guests", { guests }, token);
 export const dismissAlert = (id: string, token: string) => post(id, "dismiss", {}, token);
 
-/** The alerts waiting for the host: what the tab counts. */
-export const alertsToHandle = (list: AirbnbAlertList) => list.alerts.filter((a) => a.state === "open");
+/**
+ * The alerts the host can act on: what the tab counts. One still being checked
+ * is among them when its stay can be added, so a guest's message is a card with
+ * its buttons the moment it arrives, not ten minutes later (host, 2026-12-24).
+ */
+export const alertsToHandle = (list: AirbnbAlertList) =>
+  list.alerts.filter((a) => a.state === "open" || (a.state === "checking" && a.canAdd));
+
+/**
+ * The alerts shown as cards: those, and a stay TiMag has just put in, which asks
+ * nothing of the host but can be undone or given its number of guests.
+ */
+export const alertCards = (list: AirbnbAlertList) => {
+  const waiting = alertsToHandle(list);
+  return list.alerts.filter((a) => waiting.includes(a) || a.canFree);
+};
 
 /** What the form still needs before the stay can be added, "" when nothing. */
 export const missingFromStay = (s: AlertStay): string => {
