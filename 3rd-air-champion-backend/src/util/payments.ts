@@ -375,10 +375,11 @@ export const recordPayment = (
       );
       // Handled in the meantime: only noted, so a third message is not taken for it.
       if (!done) await Payment.updateOne({ _id: twin._id }, { $push: { heard } });
-      // `recheck`: the app's alert for a payment so far only TEXTED. Only the
-      // app's word may confirm it by itself (route/reminderPhoneRoute), so it is
-      // looked at again; the host is told only if that confirms it.
-      return { id: String(twin._id), isNew: !!done && named, recheck: !!done && !named && from === "app" };
+      // `recheck`: the bank's second word on a payment that still waits. The
+      // stay may have gone on hold since, or this one carries the note that
+      // says which stay, so it is looked at again; the host is told only if
+      // that confirms it (route/reminderPhoneRoute).
+      return { id: String(twin._id), isNew: !!done && named, recheck: !!done && !named };
     }
     try {
       const made: any = await Payment.create({

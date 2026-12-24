@@ -62,7 +62,7 @@ beforeEach(() => {
 afterEach(() => setPushSender(null));
 
 const PAID = 'BofA: Jane Roe sent you $150.00 for "TT HOUSE". STOP to end account texts';
-/** The bank APP's alert, as the macro posts it: the only word that confirms by itself. */
+/** The bank APP's alert, as the macro posts it. */
 const appSays = (key: string, words: string) =>
   request(app).post("/reminder-phone/payment").set("Authorization", `Bearer ${key}`).set("Content-Type", "text/plain")
     .send(`[sms_message]\n@@app\n@@title Bank of America\n@@text ${words}\n@@big `);
@@ -93,6 +93,19 @@ it("confirms itself when the name and the total fit, and texts the guest once", 
   expect(sent.message).toContain("Hi Jane Roe,");
   expect(sent.message).toContain("I received your payment of $150");
   expect(sent.message).not.toContain("Still to pay");
+  expect((await next(h.key)).body.due).toBe(false);
+});
+
+// The host's choice, 2026-12-24: asked whether a text that begins "BofA" should
+// wait for the tap or not, "Confirm by themselves".
+it("confirms on the bank's text alone, and the app's alert of it changes nothing", async () => {
+  const h = await house();
+  const alerts = await alertsFor(h);
+  expect((await text(h.key, PAID)).body).toEqual({ saved: true, confirmed: true });
+  expect(await held(h.calendar)).toEqual([false, false]);
+  expect((await appSays(h.key, APP_PAID)).body).toEqual({ saved: true, already: true });
+  expect(alerts).toHaveLength(1);
+  expect((await next(h.key)).body.message).toContain("I received your payment of $150");
   expect((await next(h.key)).body.due).toBe(false);
 });
 
@@ -230,27 +243,32 @@ describe("the bank's text and its app's alert", () => {
   it("learns the name from the second message, and confirms then", async () => {
     const h = await house();
     expect((await alert(h.key, "$150.00 was deposited with Zelle")).body).toEqual({ saved: true });
-    // The name came only by text, which anyone can send: the host taps.
-    expect((await sms(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true });
+    expect((await sms(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true, confirmed: true });
     expect(await count(h)).toBe(1);
-    expect((await list()).body.payments[0]).toMatchObject({ payer: "Jane Roe", suggestion: { guestId: h.guest, fit: "exact" } });
-    expect(await held(h.calendar)).toEqual([true, true]);
+    expect(await held(h.calendar)).toEqual([false, false]);
   });
 
-  it("never confirms on a text alone, even one dressed as the app's alert", async () => {
+  it("looks again when the other message says which stay", async () => {
     const h = await house();
-    // The guest who owes it, texting the host's phone themselves.
-    expect((await sms(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true });
-    expect(await held(h.calendar)).toEqual([true, true]);
-    // The same words laid out as the macro lays out an app alert: the macro
-    // puts its own @@app after them, so it is still a text.
+    for (const n of [4, 6])
+      await dayResolvers.Mutation.bookDays(null, {
+        calendar: h.calendar, date: `${addNights(arrival, n)}T00:00:00`, guest: h.guest, isAirBnB: false, numberOfGuests: 1, room: h.room, duration: 1, reserved: true,
+      } as any);
+    // Two stays at $75: either would do, so it waits.
+    expect((await alert(h.key, "Jane Roe sent you $75.00")).body).toEqual({ saved: true });
+    const note = format(new Date(`${addNights(arrival, 6)}T00:00:00`), "MMM d");
+    expect((await sms(h.key, `Jane Roe sent you $75.00 for "${note}"`)).body).toEqual({ saved: true, confirmed: true });
+    expect(await held(h.calendar)).toEqual([true, true, true, false]);
+    expect(await count(h)).toBe(1);
+  });
+
+  it("does not take a text dressed as the app's alert for the bank's", async () => {
+    // Laid out as the macro lays out an app alert: the macro puts its own @@app
+    // after it, so it is a text, and one that does not begin "BofA:".
     const h2 = await house(addNights(arrival, 10));
     const dressed = "[sms_message]\n@@app\n@@title Bank of America\n@@text Jane Roe sent you $150.00\n@@big ";
     expect((await post(h2.key, `${dressed}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]`)).body).toEqual({ saved: true });
     expect(await held(h2.calendar)).toEqual([true, true]);
-    // Then the bank's app says it: confirmed.
-    expect((await alert(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true, confirmed: true });
-    expect(await held(h.calendar)).toEqual([false, false]);
   });
 
   it("hears the app when the phone leaves the text's place blank", async () => {

@@ -285,10 +285,10 @@ phoneRouter.post("/request-alert", async (req: Request, res: any) => {
 // TiMag. Since 2026-12-24 it confirms itself when the name fits and the total
 // comes out (util/paymentMatch confirmsItself); anything less plain still
 // waits for the tap. The macro passes on any text that says "sent you $" or
-// "paid you $", whoever sent it: that a text is the bank's is not checked, and
-// beginning "BofA:" proves nothing, since anyone can type it. So a payment
-// heard only by TEXT always waits for the tap; the bank app's alert for it
-// confirms it.
+// "paid you $", whoever sent it. One that begins "BofA:" confirms itself as the
+// bank app's alert does: the host's choice, knowing that anyone can type it
+// (2026-12-24, "Confirm by themselves"; util/paymentText, fromBank). Any other,
+// such as Venmo's, waits for the tap.
 //
 // The same macro also passes on the bank app's notifications (host,
 // 2026-12-24: "Yes, both"). A payment heard both ways is one payment
@@ -335,10 +335,9 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
       const [guests, payers] = await Promise.all([loadHeldGuests(host, clockNow()), loadPayers(host._id)]);
       const s = suggestFor(payment, guests, payers);
       const marked = markedFor(payment, await loadHandMarked(host._id, clockNow()), payers);
-      // Only on the bank APP's word (util/paymentText readPhoneMessage): a
-      // text can be sent by anyone, the guest who owes the money included.
-      const auto = message.from === "app" && !!s && !marked && confirmsItself(payment, s, guests);
-      // Heard before by text and still waiting: news only if it confirms now.
+      // Only in the bank's words: its app, or a text that begins "BofA:".
+      const auto = message.fromBank && !!s && !marked && confirmsItself(payment, s, guests);
+      // Heard before the other way and still waiting: news only if it confirms now.
       if (saved.recheck && !auto) return res.status(200).json({ saved: true, already: true });
       const none = { asked: [], paid: [] };
       const { asked, paid } = auto ? none : await loadAsked(host, clockNow()).catch(() => none);
