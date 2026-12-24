@@ -17,6 +17,8 @@ export interface HeldStay {
   owed: number;
   /** Already marked paid. Never matched on its own, only through its request (AskedFor). */
   paid?: boolean;
+  /** The day the guest said they would pay by (expectedPayDate), yyyy-MM-dd, or "". */
+  payBy?: string;
 }
 export interface HeldGuest {
   id: string;

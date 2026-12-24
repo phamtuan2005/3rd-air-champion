@@ -25,6 +25,10 @@ export interface OpenRequest {
   sentAt: string;
   stays: OpenRequestStay[];
   total: number;
+  /** The soonest day the guest promised to pay by, yyyy-MM-dd, or "". Absent from an older server. */
+  payBy?: string;
+  /** When the host last tapped "Text reminder". */
+  remindedAt?: string | null;
 }
 
 export const fetchOpenRequests = async (token: string): Promise<OpenRequest[]> => {
@@ -39,6 +43,16 @@ export const fetchOpenRequests = async (token: string): Promise<OpenRequest[]> =
 export const markRequestPaid = async (r: OpenRequest, sender: string | undefined, token: string): Promise<{ willText: boolean }> => {
   try {
     return (await axios.post(`${BACKEND_ENDPOINT}/payment-host/requests/paid`, { id: r.id, total: r.total, sender }, auth(token))).data;
+  } catch (err) {
+    const said = axios.isAxiosError(err) ? err.response?.data?.error : "";
+    throw new Error(said || "That did not work. Try again in a moment.");
+  }
+};
+
+/** "Text reminder": the house phone texts the guest their rooms, total and promised day. */
+export const sendPaymentReminder = async (r: OpenRequest, sender: string | undefined, token: string): Promise<void> => {
+  try {
+    await axios.post(`${BACKEND_ENDPOINT}/payment-host/requests/remind`, { id: r.id, sender }, auth(token));
   } catch (err) {
     const said = axios.isAxiosError(err) ? err.response?.data?.error : "";
     throw new Error(said || "That did not work. Try again in a moment.");

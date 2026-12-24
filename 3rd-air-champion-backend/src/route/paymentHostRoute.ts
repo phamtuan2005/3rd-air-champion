@@ -4,7 +4,7 @@ import Host from "../model/hostSchema";
 import Payment from "../model/paymentSchema";
 import { requireManager } from "../middleware/requireManager";
 import { markedFor, readPayment } from "../util/paymentMatch";
-import { loadOpenRequests, markRequestPaid } from "../util/openRequests";
+import { loadOpenRequests, markRequestPaid, sendPaymentReminder } from "../util/openRequests";
 import { PaymentError, confirmPayment, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, rememberPayer, withAsked } from "../util/payments";
 
 // TiMag's list of payments received (To Do → Payments). Behind the JWT gate
@@ -75,6 +75,14 @@ router.post("/requests/paid", safe(async (req, res, host) => {
   const { id, total, sender } = req.body ?? {};
   if (typeof id !== "string" || typeof total !== "number") return res.status(400).json({ error: "Which request?" });
   res.status(200).json(await markRequestPaid(host, { id, total, sender: typeof sender === "string" ? sender.slice(0, 60) : undefined }));
+}));
+
+// "Text reminder" on a card waiting for money: the house phone texts the
+// guest their rooms, total and the day they promised (host, 2026-12-24).
+router.post("/requests/remind", safe(async (req, res, host) => {
+  const { id, sender } = req.body ?? {};
+  if (typeof id !== "string") return res.status(400).json({ error: "Which request?" });
+  res.status(200).json(await sendPaymentReminder(host, { id, sender: typeof sender === "string" ? sender.slice(0, 60) : undefined }));
 }));
 
 router.post("/:id/confirm", safe(async (req, res, host) => {

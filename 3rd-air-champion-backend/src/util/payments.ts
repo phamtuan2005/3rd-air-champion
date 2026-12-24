@@ -52,7 +52,7 @@ const staysStarting = (days: any[], want: (b: any) => boolean) => {
       const last = b.endDate ? keyOf(b.endDate) : start;
       const nights = Math.max(1, Math.round((Date.parse(last) - Date.parse(start)) / 86_400_000) + 1);
       const fees = (b.fees ?? []).reduce((s: number, f: any) => s + (Number(f.amount) || 0), 0);
-      out.push({ key, guest: b.guest, held: !!b.reserved, stay: { id: String(b._id), room: b.room.name ?? "Room", start, nights, owed: round((Number(b.price) || 0) * nights + fees) } });
+      out.push({ key, guest: b.guest, held: !!b.reserved, stay: { id: String(b._id), room: b.room.name ?? "Room", start, nights, owed: round((Number(b.price) || 0) * nights + fees), payBy: b.expectedPayDate || "" } });
     }
   }
   return out;
@@ -254,6 +254,19 @@ export const paymentAlert = (p: { payer: string; amount: number; note: string },
 const day = (key: string) => new Date(`${key}T00:00:00`);
 
 /** The final confirmation. In the first confirmation's words for the stays. */
+/** A stay as the guest's texts write it: "* Sun to Tue morning, Jan 10 - Jan 12 morning, 2 nights, Chill". */
+export const stayLines = (stays: { start: string; nights: number; room: string }[], now: Date): string[] => {
+  const year = Number(houseToday(now).slice(0, 4));
+  const on = (d: Date) => format(d, d.getFullYear() !== year ? "MMM d, yyyy" : "MMM d");
+  return [...stays]
+    .sort((a, z) => a.start.localeCompare(z.start))
+    .map((s) => {
+      const from = day(s.start);
+      const to = addDays(from, s.nights);
+      return `* ${format(from, "EEE")} to ${format(to, "EEE")} morning, ${on(from)} - ${on(to)} morning, ${s.nights} night${s.nights === 1 ? "" : "s"}, ${s.room}`;
+    });
+};
+
 export const paidText = (o: {
   name: string;
   received: number;
@@ -261,15 +274,7 @@ export const paidText = (o: {
   sender?: string;
   now: Date;
 }): string => {
-  const year = Number(houseToday(o.now).slice(0, 4));
-  const on = (d: Date) => format(d, d.getFullYear() !== year ? "MMM d, yyyy" : "MMM d");
-  const lines = [...o.stays]
-    .sort((a, z) => a.start.localeCompare(z.start))
-    .map((s) => {
-      const from = day(s.start);
-      const to = addDays(from, s.nights);
-      return `* ${format(from, "EEE")} to ${format(to, "EEE")} morning, ${on(from)} - ${on(to)} morning, ${s.nights} night${s.nights === 1 ? "" : "s"}, ${s.room}`;
-    });
+  const lines = stayLines(o.stays, o.now);
   const left = round(o.stays.reduce((s, x) => s + x.owed, 0) - o.received);
   // Promised only when the phone will really do it: reminders go out the day
   // before arrival, until SEND_UNTIL_HOUR (util/reminderPhone).
