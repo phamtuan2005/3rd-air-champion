@@ -16,6 +16,7 @@ import { setPushSender } from "../../util/pushAlert";
 
 // Host, 2026-12-20: the bank texts the phone, the phone tells TiMag, the host
 // taps once, the stay is paid and the guest gets the final confirmation.
+// Host, 2026-12-24: when the name and the total fit, no tap.
 
 let user: any = null;
 const app = express();
@@ -60,21 +61,55 @@ afterEach(() => setPushSender(null));
 
 const PAID = 'BofA: Jane Roe sent you $150.00 for "TT HOUSE". STOP to end account texts';
 
-it("goes from the bank's text to a paid stay and one confirmation", async () => {
-  const h = await house();
+const alertsFor = async (h: { host: string }) => {
   const alerts: any[] = [];
   setPushSender(async (_t, p) => alerts.push(JSON.parse(p)));
   await PushSubscription.create({ host: h.host, endpoint: `https://push.example/${seq}`, keys: { p256dh: "a", auth: "b" }, topics: ["payments"] });
+  return alerts;
+};
 
-  expect((await text(h.key, PAID)).body).toEqual({ saved: true });
+it("confirms itself when the name and the total fit, and texts the guest once", async () => {
+  const h = await house();
+  const alerts = await alertsFor(h);
+
+  expect((await text(h.key, PAID)).body).toEqual({ saved: true, confirmed: true });
   expect(alerts).toHaveLength(1);
-  expect(alerts[0]).toMatchObject({ title: "$150 from Jane Roe", url: "/mag?open=payments" });
+  expect(alerts[0]).toMatchObject({ title: "$150 from Jane Roe", body: "Confirmed: Jane Roe. The phone texts them now." });
+  expect(await held(h.calendar)).toEqual([false, false]);
+  expect((await list()).body.payments).toEqual([]);
+  // The phone sending the same text again changes nothing.
+  expect((await text(h.key, PAID)).body).toEqual({ saved: true, already: true });
+
+  const sent = (await next(h.key)).body;
+  expect(sent).toMatchObject({ due: true, phone: "+14085550101" });
+  expect(sent.message).toContain("Hi Jane Roe,");
+  expect(sent.message).toContain("I received your payment of $150");
+  expect(sent.message).not.toContain("Still to pay");
+  expect((await next(h.key)).body.due).toBe(false);
+});
+
+it("lets a few dollars short through, and says what is left", async () => {
+  const h = await house();
+  expect((await text(h.key, "BofA: Jane Roe sent you $145.00. STOP to end account texts")).body.confirmed).toBe(true);
+  expect((await next(h.key)).body.message).toContain("Still to pay = $5");
+  // $20 short is not a rounding: it waits for the host.
+  const h2 = await house(addNights(arrival, 10)); // a second house cannot share the test date
+  expect((await text(h2.key, "BofA: Jane Roe sent you $130.00. STOP to end account texts")).body).toEqual({ saved: true });
+  expect(await held(h2.calendar)).toEqual([true, true]);
+});
+
+it("waits for the tap when only the amount fits", async () => {
+  const h = await house();
+  const alerts = await alertsFor(h);
+
+  expect((await text(h.key, "BofA: Carla Diaz sent you $150.00. STOP to end account texts")).body).toEqual({ saved: true });
+  expect(alerts[0]).toMatchObject({ title: "$150 from Carla Diaz", url: "/mag?open=payments" });
   // The text alone marks nothing paid.
   expect(await held(h.calendar)).toEqual([true, true]);
   expect((await next(h.key)).body.due).toBe(false);
 
   const { payments, guests } = (await list()).body;
-  expect(payments[0].suggestion).toMatchObject({ guestId: h.guest, why: "name", fit: "exact" });
+  expect(payments[0].suggestion).toMatchObject({ guestId: h.guest, why: "amount", fit: "exact" });
   expect(guests[0].stays).toHaveLength(1);
   expect(guests[0].stays[0]).toMatchObject({ room: "King", start: arrival, nights: 2, owed: 150 });
 
@@ -109,12 +144,9 @@ it("keeps a part payment and adds it to the next", async () => {
   expect((await request(app).post(`/payment-host/${first.id}/part`).send({ guestId: h.guest })).status).toBe(200);
   expect(await held(h.calendar)).toEqual([true, true]);
 
-  await text(h.key, "BofA: Jane Roe sent you $100.00. STOP to end account texts", "2");
-  const { payments, guests } = (await list()).body;
-  expect(guests[0].partPaid).toBe(50);
-  expect(payments).toHaveLength(1);
-  expect(payments[0].suggestion.fit).toBe("exact");
-  await request(app).post(`/payment-host/${payments[0].id}/confirm`).send({ guestId: h.guest, stayIds: payments[0].suggestion.stayIds });
+  // With the $50 kept, $100 more makes the total: it confirms itself.
+  expect((await text(h.key, "BofA: Jane Roe sent you $100.00. STOP to end account texts", "2")).body.confirmed).toBe(true);
+  expect((await list()).body.payments).toEqual([]);
   expect((await next(h.key)).body.message).toContain("I received your payment of $150");
 });
 
@@ -136,7 +168,7 @@ it("can mark paid without texting, and remembers a payer with another name", asy
 it("refuses a wrong key, another house's payment, and TiBook's login", async () => {
   const h = await house();
   expect((await text(`ttr_${"x".repeat(43)}`, PAID)).status).toBe(401);
-  await text(h.key, PAID);
+  await text(h.key, "BofA: Carla Diaz sent you $150.00. STOP to end account texts");
   const p = (await list()).body.payments[0];
   await house(addNights(arrival, 10)); // now signed in as somebody else
   expect((await list()).body.payments).toEqual([]);
