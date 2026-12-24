@@ -145,8 +145,10 @@ const readDeposit = (s: string): PaymentText | null => {
  * (route/reminderPhoneRoute), because anyone can text the host's phone
  * "BofA: Jane Roe sent you $150.00", a guest included, and the macro passes
  * texts on whoever sent them. So it is "app" only when the text's place came
- * EMPTY ("[sms_message]", unfilled) and the macro's one "@@app" is the only
- * one. A text written to look like an app alert fills the text's place, and
+ * without a text and the macro's one "@@app" is the only one. Without a text
+ * means unfilled ("[sms_message]") OR blank: which of the two MacroDroid sends
+ * has not been seen yet, and taking only the first would drop every alert of
+ * the bank's app without a word. A text written to look like an app alert fills the text's place, and
  * the macro adds its own "@@app" after it: two, so it is a text.
  */
 const UNFILLED = /^\s*[[{]\w+[\]}]\s*$/;
@@ -155,7 +157,7 @@ export const readPhoneMessage = (raw: string): PhoneMessage => {
   const body = String(raw ?? "");
   const cut = body.search(/^@@app\s*$/m);
   const marks = body.match(/^@@app\s*$/gm)?.length ?? 0;
-  const isApp = cut >= 0 && marks === 1 && UNFILLED.test(body.slice(0, cut));
+  const isApp = cut >= 0 && marks === 1 && filled(body.slice(0, cut)) === "";
   if (!isApp) {
     // A text: the words before the macro's own "@@app" (the last one).
     const last = body.search(/^@@app\s*$(?![\s\S]*^@@app\s*$)/m);

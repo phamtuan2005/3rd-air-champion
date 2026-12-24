@@ -253,6 +253,12 @@ describe("the bank's text and its app's alert", () => {
     expect(await held(h.calendar)).toEqual([false, false]);
   });
 
+  it("hears the app when the phone leaves the text's place blank", async () => {
+    const h = await house();
+    expect((await post(h.key, "\n@@app\n@@title Bank of America\n@@text Jane Roe sent you $150.00\n@@big ")).body).toEqual({ saved: true, confirmed: true });
+    expect(await held(h.calendar)).toEqual([false, false]);
+  });
+
   it("shows Airbnb's payout, and offers it to no guest although the amount fits", async () => {
     const h = await house();
     const alerts = await alertsFor(h);

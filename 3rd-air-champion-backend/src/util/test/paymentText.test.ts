@@ -56,6 +56,12 @@ describe("reading the bank app's notification", () => {
     expect(app(title, text)).toMatchObject({ from: "app", payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" } });
     expect(app(title, text).payment?.kind).toBeUndefined();
   });
+  it.each(["[sms_message]", "{sms_message}", "", "  "])("reads the app's alert whatever the phone leaves where a text would be: '%s'", (none) => {
+    const alert = "@@app\n@@title Bank of America\n@@text Jane Roe sent you $75.00\n@@big ";
+    expect(readPhoneMessage(`${none}\n${alert}`)).toMatchObject({ from: "app", payment: { payer: "Jane Roe", amount: 75 } });
+    // Sent as a text, the macro adds its own part after it: still a text.
+    expect(readPhoneMessage(`${none}\n${alert}\n@@app\n@@title \n@@text \n@@big `).from).toBe("text");
+  });
   it("knows the bank's own words: its app, or a text that begins with BofA", () => {
     expect(app("Bank of America", "Jane Roe sent you $75.00").fromBank).toBe(true);
     expect(readPhoneMessage("BofA: Test Person sent you $1.00. STOP to end account texts").fromBank).toBe(true);
