@@ -40,6 +40,8 @@ router.get("/", safe(async (_req, res, host) => {
   const { asked, paid } = waiting.length > 0 ? await loadAsked(host).catch(() => none) : none;
   const marked = waiting.length > 0 ? await loadHandMarked(host._id) : [];
   const read = (waiting as any[]).map((p) => {
+    // A direct deposit is no guest's, however well the amount fits somebody.
+    if (p.kind === "deposit") return { suggestion: null, known: [] };
     // Money the host already marked received: named, and offered to no stay.
     const by = markedFor(p, marked, payers);
     return by ? { suggestion: null, known: [], marked: by.name } : readPayment(p, guests, payers, asked, paid);
@@ -48,6 +50,7 @@ router.get("/", safe(async (_req, res, host) => {
   res.status(200).json({
     payments: (waiting as any[]).map((p, i) => ({
       id: String(p._id),
+      ...(p.kind === "deposit" ? { deposit: true } : {}),
       payer: p.payer,
       amount: p.amount,
       note: p.note,
@@ -93,7 +96,7 @@ router.post("/:id/part", safe(async (req, res, host) => {
   const guestId = String(req.body?.guestId ?? "");
   if (!(await loadHeldGuests(host)).some((g) => g.id === guestId)) throw new PaymentError("That guest has nothing on hold any more.");
   const p: any = await Payment.findOneAndUpdate(
-    { _id: req.params.id, host: host._id, status: "new" },
+    { _id: req.params.id, host: host._id, status: "new", kind: { $ne: "deposit" } },
     { $set: { status: "part", guest: guestId } },
     { new: true },
   );

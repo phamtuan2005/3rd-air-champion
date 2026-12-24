@@ -1,7 +1,6 @@
 import { nextGuestText } from "../util/autoBookTexts";
 import express, { Request } from "express";
 import Host from "../model/hostSchema";
-import Payment from "../model/paymentSchema";
 import { isAirbnbText, isSignInCode, syncSoon } from "../util/airbnbTextSync";
 import { readAirbnbAlert } from "../util/airbnbAlertText";
 import { saveAlert } from "../util/airbnbAlerts";
@@ -10,8 +9,8 @@ import BookingRequest from "../model/bookingRequestSchema";
 import Room from "../model/roomSchema";
 import { bookingRequestAlert } from "../util/bookingRequestAlert";
 import { requireManager } from "../middleware/requireManager";
-import { paymentDedupeKey, parsePaymentText } from "../util/paymentText";
-import { confirmPayment, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, nextPaidText, paymentAlert } from "../util/payments";
+import { readPhoneMessage } from "../util/paymentText";
+import { confirmPayment, depositAlert, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, nextPaidText, paymentAlert, recordPayment } from "../util/payments";
 import { confirmsItself, markedFor, suggestFor } from "../util/paymentMatch";
 import { pushToHost } from "../util/pushAlert";
 import {
@@ -280,12 +279,21 @@ phoneRouter.post("/request-alert", async (req: Request, res: any) => {
 // (host, 2026-12-20). At first it was only saved for the host to confirm in
 // TiMag. Since 2026-12-24 it confirms itself when the name fits and the total
 // comes out (util/paymentMatch confirmsItself); anything less plain still
-// waits for the tap. The macro listens only to the bank's and Venmo's own
-// numbers, so a text from anyone else never gets here.
+// waits for the tap. The macro passes on any text that says "sent you $" or
+// "paid you $", whoever sent it: that a text is the bank's is not checked, and
+// beginning "BofA:" proves nothing, since anyone can type it. So a payment
+// heard only by TEXT always waits for the tap; the bank app's alert for it
+// confirms it.
+//
+// The same macro also passes on the bank app's notifications (host,
+// 2026-12-24: "Yes, both"). A payment heard both ways is one payment
+// (util/payments, recordPayment). A direct deposit is AirBnB paying the host,
+// so it is shown and never matched to a guest.
 //
 // The body is the text itself, as text/plain: a payer's note holds quotes
 // ("JAN 10 TT HOUSE") that would break JSON written by an automation app.
-// `at` in the query is when the text arrived, the same on every retry.
+// `at` in the query, when a phone sends it, is when the text arrived, the same
+// on every retry.
 phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }), async (req: Request, res: any) => {
   const ip = req.ip ?? "";
   if (tooManyMisses(ip)) return res.status(429).json({ error: "Too many wrong keys. Try again later." });
@@ -301,16 +309,19 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
       return res.status(401).json({ error: "Wrong key" });
     }
     const text = typeof req.body === "string" ? req.body : typeof req.body?.text === "string" ? req.body.text : "";
-    const payment = parsePaymentText(text);
+    const message = readPhoneMessage(text);
+    const { payment } = message;
     // Not stored: whatever it was, it was not a payment, and it may be private.
     if (!payment) return res.status(200).json({ saved: false, reason: "Not a payment received." });
-    const at = typeof req.query.at === "string" && req.query.at ? req.query.at : houseClock(clockNow()).today;
-    let saved: any;
-    try {
-      saved = await Payment.create({ host: host._id, dedupeKey: paymentDedupeKey(text, at), text: text.slice(0, 500), ...payment });
-    } catch (error: any) {
-      if (error?.code === 11000) return res.status(200).json({ saved: true, already: true });
-      throw error;
+    // Without `at`, today's date used to stand in for it, so a guest who paid
+    // the same amount twice in one day was counted once.
+    const at = typeof req.query.at === "string" ? req.query.at : "";
+    const saved = await recordPayment(host._id, { ...message, payment }, clockNow(), at);
+    if (!saved.isNew && !saved.recheck) return res.status(200).json({ saved: true, already: true });
+    const tag = `payment-${Date.now()}`;
+    if (payment.kind === "deposit") {
+      await pushToHost(String(host._id), { ...depositAlert(payment), tag, url: "/mag?open=payments" }, "payments").catch(() => undefined);
+      return res.status(200).json({ saved: true });
     }
     // Saved whatever happens to the confirming and the alert: if either
     // fails, the payment is still on the list for the host's tap.
@@ -319,18 +330,22 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
       const [guests, payers] = await Promise.all([loadHeldGuests(host, clockNow()), loadPayers(host._id)]);
       const s = suggestFor(payment, guests, payers);
       const marked = markedFor(payment, await loadHandMarked(host._id, clockNow()), payers);
-      const auto = !!s && !marked && confirmsItself(payment, s, guests);
+      // Only on the bank APP's word (util/paymentText readPhoneMessage): a
+      // text can be sent by anyone, the guest who owes the money included.
+      const auto = message.from === "app" && !!s && !marked && confirmsItself(payment, s, guests);
+      // Heard before by text and still waiting: news only if it confirms now.
+      if (saved.recheck && !auto) return res.status(200).json({ saved: true, already: true });
       const none = { asked: [], paid: [] };
       const { asked, paid } = auto ? none : await loadAsked(host, clockNow()).catch(() => none);
       let alert = paymentAlert(payment, guests, payers, asked, paid);
       if (marked) alert = { title: alert.title, body: `You already marked ${marked.name}'s payment received. Tap to look.` };
       if (s && auto) {
-        const done = await confirmPayment(host, String(saved._id), { guestId: s.guestId, stayIds: s.stayIds, textGuest: true }, clockNow());
+        const done = await confirmPayment(host, saved.id, { guestId: s.guestId, stayIds: s.stayIds, textGuest: true }, clockNow());
         confirmed = true;
         const name = guests.find((g) => g.id === s.guestId)?.name ?? "";
         alert = { title: alert.title, body: `Confirmed: ${name}. ${done.willText ? "The phone texts them now." : "No phone to text."}` };
       }
-      await pushToHost(String(host._id), { ...alert, tag: `payment-${Date.now()}`, url: "/mag?open=payments" }, "payments");
+      await pushToHost(String(host._id), { ...alert, tag, url: "/mag?open=payments" }, "payments");
     } catch (error: any) {
       console.error("payment alert:", error?.message ?? error);
     }

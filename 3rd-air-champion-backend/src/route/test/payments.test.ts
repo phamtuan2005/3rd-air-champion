@@ -1,5 +1,6 @@
 import express from "express";
 import request from "supertest";
+import { format } from "date-fns";
 import { phoneRouter, hostRouter, resetPhoneMisses, setPhoneClock } from "../reminderPhoneRoute";
 import paymentHostRoute from "../paymentHostRoute";
 import Host from "../../model/hostSchema";
@@ -61,6 +62,11 @@ beforeEach(() => {
 afterEach(() => setPushSender(null));
 
 const PAID = 'BofA: Jane Roe sent you $150.00 for "TT HOUSE". STOP to end account texts';
+/** The bank APP's alert, as the macro posts it: the only word that confirms by itself. */
+const appSays = (key: string, words: string) =>
+  request(app).post("/reminder-phone/payment").set("Authorization", `Bearer ${key}`).set("Content-Type", "text/plain")
+    .send(`[sms_message]\n@@app\n@@title Bank of America\n@@text ${words}\n@@big `);
+const APP_PAID = 'Jane Roe sent you $150.00 for "TT HOUSE"';
 
 const alertsFor = async (h: { host: string }) => {
   const alerts: any[] = [];
@@ -73,12 +79,13 @@ it("confirms itself when the name and the total fit, and texts the guest once", 
   const h = await house();
   const alerts = await alertsFor(h);
 
-  expect((await text(h.key, PAID)).body).toEqual({ saved: true, confirmed: true });
+  expect((await appSays(h.key, APP_PAID)).body).toEqual({ saved: true, confirmed: true });
   expect(alerts).toHaveLength(1);
   expect(alerts[0]).toMatchObject({ title: "$150 from Jane Roe", body: "Confirmed: Jane Roe. The phone texts them now." });
   expect(await held(h.calendar)).toEqual([false, false]);
   expect((await list()).body.payments).toEqual([]);
-  // The phone sending the same text again changes nothing.
+  // The phone sending the same alert again, or the bank's text of it, changes nothing.
+  expect((await appSays(h.key, APP_PAID)).body).toEqual({ saved: true, already: true });
   expect((await text(h.key, PAID)).body).toEqual({ saved: true, already: true });
 
   const sent = (await next(h.key)).body;
@@ -91,7 +98,7 @@ it("confirms itself when the name and the total fit, and texts the guest once", 
 
 it("lets a few dollars short through, and says what is left", async () => {
   const h = await house();
-  expect((await text(h.key, "BofA: Jane Roe sent you $145.00. STOP to end account texts")).body.confirmed).toBe(true);
+  expect((await appSays(h.key, "Jane Roe sent you $145.00")).body.confirmed).toBe(true);
   expect((await next(h.key)).body.message).toContain("Still to pay = $5");
   // $20 short is not a rounding: it waits for the host.
   const h2 = await house(addNights(arrival, 10)); // a second house cannot share the test date
@@ -137,6 +144,140 @@ it("counts the same text once, and stores nothing that is not a payment", async 
   expect(await Payment.countDocuments({ host: h.host })).toBe(1);
 });
 
+// Host, 2026-12-24: the bank's texts and its app's alerts, "Yes, both".
+describe("the bank's text and its app's alert", () => {
+  // As the macro on the phone posts: no time of its own.
+  const post = (key: string, body: string) =>
+    request(app).post("/reminder-phone/payment").set("Authorization", `Bearer ${key}`).set("Content-Type", "text/plain").send(body);
+  const sms = (key: string, words: string) => post(key, `BofA: ${words}. STOP to end account texts\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]`);
+  const alert = (key: string, words: string, title = "Bank of America") => post(key, `[sms_message]\n@@app\n@@title ${title}\n@@text ${words}\n@@big `);
+  const count = (h: { host: string }) => Payment.countDocuments({ host: h.host });
+  const minutesOn = (n: number) => setPhoneClock(() => new Date(Date.now() + n * 60_000));
+  const CARLA = "Carla Diaz sent you $20.00";
+
+  it("counts a payment heard both ways once, whichever comes first, and buzzes once", async () => {
+    const h = await house();
+    const alerts = await alertsFor(h);
+    // At the same moment, as they really come.
+    const both = await Promise.all([sms(h.key, CARLA), alert(h.key, CARLA)]);
+    expect(both.map((r) => !!r.body.already).sort()).toEqual([false, true]);
+    expect(await count(h)).toBe(1);
+    expect(alerts).toHaveLength(1);
+  });
+
+  it("counts two equal payments twice, heard one way or both", async () => {
+    const h = await house();
+    await sms(h.key, CARLA);
+    await alert(h.key, CARLA);
+    minutesOn(5);
+    expect((await sms(h.key, CARLA)).body).toEqual({ saved: true });
+    expect((await alert(h.key, CARLA)).body).toEqual({ saved: true, already: true });
+    expect(await count(h)).toBe(2);
+    minutesOn(10);
+    expect((await alert(h.key, CARLA)).body).toEqual({ saved: true }); // the text never came
+    expect(await count(h)).toBe(3);
+  });
+
+  it("takes the phone repeating itself for one, also after the other way was heard", async () => {
+    const h = await house();
+    await sms(h.key, CARLA);
+    await alert(h.key, CARLA);
+    expect((await alert(h.key, CARLA)).body.already).toBe(true);
+    expect((await sms(h.key, CARLA)).body.already).toBe(true);
+    // The older macro, still on beside the new one, posts the bare text.
+    expect((await post(h.key, `BofA: ${CARLA}. STOP to end account texts`)).body.already).toBe(true);
+    expect(await count(h)).toBe(1);
+  });
+
+  it("does not mix two people who pay the same", async () => {
+    const h = await house();
+    await sms(h.key, CARLA);
+    expect((await alert(h.key, "John Doe sent you $20.00")).body).toEqual({ saved: true });
+    expect(await count(h)).toBe(2);
+  });
+
+  it("confirms once, and the second message never pays another stay", async () => {
+    const h = await house();
+    // Two more stays at one price. The note picks the first; a copy of the
+    // payment would then find only the second, and mark it paid by itself.
+    for (const n of [4, 6])
+      await dayResolvers.Mutation.bookDays(null, {
+        calendar: h.calendar, date: `${addNights(arrival, n)}T00:00:00`, guest: h.guest, isAirBnB: false, numberOfGuests: 1, room: h.room, duration: 1, reserved: true,
+      } as any);
+    const paid = `Jane Roe sent you $75.00 for "${format(new Date(`${addNights(arrival, 4)}T00:00:00`), "MMM d")}"`;
+    expect((await alert(h.key, paid)).body).toEqual({ saved: true, confirmed: true });
+    expect(await held(h.calendar)).toEqual([true, true, false, true]);
+    minutesOn(20);
+    expect((await sms(h.key, paid)).body).toEqual({ saved: true, already: true });
+    expect(await held(h.calendar)).toEqual([true, true, false, true]);
+  });
+
+  // Host, 2026-12-24: a real one has "BofA from the beginning".
+  it.each(["Jane Roe sent you $150.00", "Venmo: Jane Roe paid you $150.00"])("shows a text that is not the bank's, and waits for the tap: %s", async (words) => {
+    const h = await house();
+    const alerts = await alertsFor(h);
+    expect((await post(h.key, words)).body).toEqual({ saved: true });
+    expect(alerts[0].body).toContain("Tap to confirm.");
+    expect(await held(h.calendar)).toEqual([true, true]);
+    expect((await next(h.key)).body.due).toBe(false);
+    expect((await list()).body.payments[0]).toMatchObject({ payer: "Jane Roe", suggestion: { guestId: h.guest, why: "name", fit: "exact" } });
+    // The bank's own alert is not taken for a copy of it, and confirms.
+    expect((await alert(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true, confirmed: true });
+    expect(await held(h.calendar)).toEqual([false, false]);
+    expect(await count(h)).toBe(2);
+  });
+
+  it("learns the name from the second message, and confirms then", async () => {
+    const h = await house();
+    expect((await alert(h.key, "$150.00 was deposited with Zelle")).body).toEqual({ saved: true });
+    // The name came only by text, which anyone can send: the host taps.
+    expect((await sms(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true });
+    expect(await count(h)).toBe(1);
+    expect((await list()).body.payments[0]).toMatchObject({ payer: "Jane Roe", suggestion: { guestId: h.guest, fit: "exact" } });
+    expect(await held(h.calendar)).toEqual([true, true]);
+  });
+
+  it("never confirms on a text alone, even one dressed as the app's alert", async () => {
+    const h = await house();
+    // The guest who owes it, texting the host's phone themselves.
+    expect((await sms(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true });
+    expect(await held(h.calendar)).toEqual([true, true]);
+    // The same words laid out as the macro lays out an app alert: the macro
+    // puts its own @@app after them, so it is still a text.
+    const h2 = await house(addNights(arrival, 10));
+    const dressed = "[sms_message]\n@@app\n@@title Bank of America\n@@text Jane Roe sent you $150.00\n@@big ";
+    expect((await post(h2.key, `${dressed}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]`)).body).toEqual({ saved: true });
+    expect(await held(h2.calendar)).toEqual([true, true]);
+    // Then the bank's app says it: confirmed.
+    expect((await alert(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true, confirmed: true });
+    expect(await held(h.calendar)).toEqual([false, false]);
+  });
+
+  it("shows Airbnb's payout, and offers it to no guest although the amount fits", async () => {
+    const h = await house();
+    const alerts = await alertsFor(h);
+    const words = "Direct deposit of $150.00 from AIRBNB PAYMENTS. Your available balance is $9,876.54";
+    expect((await alert(h.key, words)).body).toEqual({ saved: true });
+    expect(alerts[0]).toMatchObject({ title: "$150 from Airbnb" });
+    const p = (await list()).body.payments[0];
+    expect(p).toMatchObject({ deposit: true, payer: "Airbnb payout", amount: 150, suggestion: null, known: [] });
+    expect(JSON.stringify(await Payment.find({ host: h.host }).lean())).not.toContain("9,876");
+    // Nor can it be made one from outside the screen.
+    const stay = (await list()).body.guests[0].stays[0].id;
+    expect((await request(app).post(`/payment-host/${p.id}/confirm`).send({ guestId: h.guest, stayIds: [stay] })).status).toBe(409);
+    expect(await held(h.calendar)).toEqual([true, true]);
+    expect((await request(app).post(`/payment-host/${p.id}/dismiss`)).status).toBe(200);
+    expect((await list()).body.payments).toEqual([]);
+  });
+
+  it("stores nothing of an alert that is not money received", async () => {
+    const h = await house();
+    for (const words of ["Your verification code is 482910", "Your balance is below $25.00", "Direct deposit of $4,000.00 from ACME CORP", "You sent $75.00 to Jane Roe"])
+      expect((await alert(h.key, words)).body.saved).toBe(false);
+    expect(await count(h)).toBe(0);
+  });
+});
+
 it("keeps a part payment and adds it to the next", async () => {
   const h = await house();
   await text(h.key, "BofA: Jane Roe sent you $50.00. STOP to end account texts", "1");
@@ -146,7 +287,7 @@ it("keeps a part payment and adds it to the next", async () => {
   expect(await held(h.calendar)).toEqual([true, true]);
 
   // With the $50 kept, $100 more makes the total: it confirms itself.
-  expect((await text(h.key, "BofA: Jane Roe sent you $100.00. STOP to end account texts", "2")).body.confirmed).toBe(true);
+  expect((await appSays(h.key, "Jane Roe sent you $100.00")).body.confirmed).toBe(true);
   expect((await list()).body.payments).toEqual([]);
   expect((await next(h.key)).body.message).toContain("I received your payment of $150");
 });

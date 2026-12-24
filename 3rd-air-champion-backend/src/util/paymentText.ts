@@ -8,46 +8,184 @@ import crypto from "crypto";
 // Venmo words it "paid you". The phone only passes on texts that look like
 // these; this checks again, because a key could be used by something else and
 // a login code must never be stored.
+//
+// Since 2026-12-24 also the bank APP's notifications (host: "Yes, both"), from
+// the same macro. Nobody has seen their exact words yet, so the reading below
+// is lenient about the wording and strict about the direction: money that
+// arrived, never money that left, was asked for, or is only a balance.
 
 export interface PaymentText {
   payer: string; // "" when the wording is new but money plainly arrived
   amount: number;
   note: string;
+  /**
+   * A direct deposit: AirBnB paying the host, never a guest (guests pay by
+   * Zelle or Venmo). Shown, but never offered for a guest's stay.
+   */
+  kind?: "deposit";
+}
+
+/** What the phone passed on: the bank's text message, or its app's notification. */
+export type HeardFrom = "text" | "app";
+export interface PhoneMessage {
+  from: HeardFrom;
+  /**
+   * The bank's own words: its app, or a text that begins "BofA:" (host,
+   * 2026-12-24: "BofA from the beginning"). Used to tell the bank's text of a
+   * payment from its app alert of the same one (util/payments recordPayment).
+   * NOT what confirms a stay by itself: anyone can begin a text "BofA:", a
+   * guest who knows their own name and total included. Only from === "app"
+   * does that (route/reminderPhoneRoute).
+   */
+  fromBank: boolean;
+  /** null: not money received. Nothing of it may be stored. */
+  payment: PaymentText | null;
+  /** The words worth keeping: no balance, no account number. */
+  text: string;
 }
 
 const MONEY = String.raw`\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d{2})?)`;
 const toAmount = (s: string) => Math.round(Number(s.replace(/,/g, "")) * 100) / 100;
 const quoted = (s: string) => /\bfor\s+["“](.*?)["”](?=\W|$)/i.exec(s)?.[1]?.trim() ?? "";
 // "BofA: " and "Venmo: " are who is texting, not part of the payer's name.
-const dropSender = (s: string) => s.replace(/^[A-Za-z][\w .&-]{1,24}:\s*/, "");
+const dropSender = (s: string) => s.replace(/^[A-Za-z][\w .&®™-]{1,24}:\s*/, "");
+// The payer's own words, which must never decide what kind of message it is.
+const unquoted = (s: string) => s.replace(/["“].*["”]/, "");
+// Who it is from, up to the next word that is not a name.
+const FROM = String.raw`\bfrom:?\s+([^.,"“($]{1,80}?)(?=\s+(?:for|on|via|with|through|by|to|into|in|of|was|is|has|posted|credited)\b|[.,"“($]|$)`;
+const cleanName = (s: string) => s.replace(/^\W+|[\s.,:;-]+$/g, "").replace(/\s+(?:has|just)$/i, "");
+const isOwnAccount = (name: string) => /^(?:you|your|the|a|an|acct|account|checking|savings)\b/i.test(name);
+
+/** A balance is the host's own business: TiMag neither reads it as money received nor keeps it. */
+const withoutBalance = (s: string) =>
+  s
+    .replace(new RegExp(String.raw`(?:\b(?:your|new|current|available|ending|account)\s+)*\bbalance\b[^$"“”]{0,60}${MONEY}`, "gi"), "")
+    .replace(new RegExp(String.raw`${MONEY}\s+(?:is\s+)?(?:your\s+)?(?:(?:new|current|available|ending|account)\s+)*balance\b`, "gi"), "");
+const keepable = (s: string) =>
+  withoutBalance(s)
+    .replace(/\b((?:account|acct|checking|savings|ending(?: in)?)\W{0,3})(?:[x*•.…-]*\d{3,})\b/gi, "$1…")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const isCode = (s: string) => /\b(?:pass ?code|verification|security code|one[- ]time|log ?in code)\b/i.test(s);
+const SENT_YOU = new RegExp(String.raw`\b(?:sent|paid)\s+you\s+${MONEY}`, "i");
 
 export const parsePaymentText = (raw: string): PaymentText | null => {
   const text = String(raw ?? "").replace(/\s+/g, " ").trim();
-  if (!text || /\b(?:pass ?code|verification|security code|one[- ]time|log ?in code)\b/i.test(text)) return null;
+  if (!text || isCode(text)) return null;
   const body = dropSender(text);
   // Money going OUT, or only asked for, is not a payment received.
   if (/^you\s+(?:sent|paid)\b/i.test(body)) return null;
-  if (/\b(?:requested|requests|declined|cancell?ed|failed|reversed)\b/i.test(body.replace(/["“].*["”]/, ""))) return null;
+  if (/\b(?:requested|requests|declined|cancell?ed|failed|reversed)\b/i.test(unquoted(body))) return null;
 
   const sent = new RegExp(String.raw`^(.{1,80}?)\s+(?:sent|paid)\s+you\s+${MONEY}`, "i").exec(body);
   if (sent) return ok(sent[1], sent[2], body);
-  const from = new RegExp(String.raw`\breceived\s+${MONEY}\s+from\s+([^.,"“]{1,80}?)(?=\s+for\b|[.,"“]|$)`, "i").exec(body);
+  const plain = withoutBalance(unquoted(body));
+  if (/\bdirect deposit/i.test(plain)) return readDeposit(plain);
+  // The bank thanking the host for a card payment, a shop giving money back, or
+  // somebody else receiving what the host sent.
+  if (/\b(?:we(?:['’]ve| have)? received|received (?:your|by)|credit card|refund(?:ed)?)\b/i.test(plain)) return null;
+  const name = new RegExp(FROM, "i").exec(plain)?.[1] ?? "";
+  if (name && isOwnAccount(name)) return null;
+  const from = new RegExp(String.raw`\breceived\s+${MONEY}\s+${FROM}`, "i").exec(plain);
   if (from) return ok(from[2], from[1], body);
+  const money = new RegExp(MONEY).exec(plain);
+  // "Zelle payment received. $75.00 from Jane Roe", in whatever order.
+  if (money && name && /\bzelle\b/i.test(plain)) return ok(name, money[1], body);
   // A new wording: keep it for the host to read rather than lose a payment.
-  const money = new RegExp(MONEY).exec(body);
-  if (money && /\b(?:received|deposited|sent you|paid you)\b/i.test(body)) return ok("", money[1], body);
+  if (money && /\b(?:received|deposited|sent you|paid you)\b/i.test(plain)) return ok("", money[1], body);
   return null;
 };
 
+export const AIRBNB_PAYOUT = "Airbnb payout";
+export const DIRECT_DEPOSIT = "Direct deposit";
+
 const ok = (payer: string, amount: string, body: string): PaymentText | null => {
   const value = toAmount(amount);
-  return value > 0 ? { payer: payer.trim(), amount: value, note: quoted(body) } : null;
+  if (!(value > 0)) return null;
+  // AirBnB's money covers its own stays, which no guest owes for.
+  if (/\bair\s?bnb\b/i.test(payer)) return { payer: AIRBNB_PAYOUT, amount: value, note: "", kind: "deposit" };
+  return { payer: cleanName(payer), amount: value, note: quoted(body) };
 };
 
 /**
- * One text, one payment. The phone sends the moment the text arrived with it,
- * and sends the same moment again when it retries; so a retry is dropped, and
- * a guest who pays the same amount twice in one day counts twice.
+ * "Direct deposit of $1,234.56 from AIRBNB PAYMENTS". Kept when it is AirBnB's,
+ * or when the bank does not say whose it is. One that names anybody else, such
+ * as an employer, is none of TiMag's business and is not stored at all: a
+ * co-host's phone may hear these alerts too.
+ */
+const readDeposit = (s: string): PaymentText | null => {
+  // An advert for direct deposit, or one that has not arrived yet: the bank
+  // says so again when it has, and it would count twice.
+  if (/\b(?:set ?up|switch|enroll|bonus|offer|earn|qualif\w+|up to|pending|scheduled|expected|will be)\b|\bget \$/i.test(s)) return null;
+  const money = new RegExp(MONEY).exec(s);
+  const amount = money ? toAmount(money[1]) : 0;
+  if (!(amount > 0)) return null;
+  const deposit = (payer: string): PaymentText => ({ payer, amount, note: "", kind: "deposit" });
+  if (/air\s?bnb/i.test(s)) return deposit(AIRBNB_PAYOUT);
+  if (new RegExp(FROM, "i").test(s) || /\b(?:payroll|salary|paycheck)\b/i.test(s)) return null;
+  return deposit(DIRECT_DEPOSIT);
+};
+
+/**
+ * What the "Payment received" macro posts. One macro, two kinds of trigger, one
+ * body, so the parts that do not apply come empty (or as MacroDroid's own
+ * "[sms_message]", unfilled):
+ *
+ *   BofA: Jane Roe sent you $75.00. STOP to end account texts
+ *   @@app
+ *   @@title …
+ *   @@text …
+ *   @@big …
+ *
+ * The text comes first and bare, so a body from the older macro, which is the
+ * text alone, reads the same.
+ *
+ * "app" matters: only the bank APP's alert may confirm a stay by itself
+ * (route/reminderPhoneRoute), because anyone can text the host's phone
+ * "BofA: Jane Roe sent you $150.00", a guest included, and the macro passes
+ * texts on whoever sent them. So it is "app" only when the text's place came
+ * EMPTY ("[sms_message]", unfilled) and the macro's one "@@app" is the only
+ * one. A text written to look like an app alert fills the text's place, and
+ * the macro adds its own "@@app" after it: two, so it is a text.
+ */
+const UNFILLED = /^\s*[[{]\w+[\]}]\s*$/;
+export const readPhoneMessage = (raw: string): PhoneMessage => {
+  const filled = (s: string) => (UNFILLED.test(s) ? "" : s.trim());
+  const body = String(raw ?? "");
+  const cut = body.search(/^@@app\s*$/m);
+  const marks = body.match(/^@@app\s*$/gm)?.length ?? 0;
+  const isApp = cut >= 0 && marks === 1 && UNFILLED.test(body.slice(0, cut));
+  if (!isApp) {
+    // A text: the words before the macro's own "@@app" (the last one).
+    const last = body.search(/^@@app\s*$(?![\s\S]*^@@app\s*$)/m);
+    const sms = filled(last < 0 ? body : body.slice(0, last));
+    // fromBank: the bank's own wording, to tell its text of a payment from
+    // its app alert of the same one. Never trust: anyone can begin "BofA:".
+    return { from: "text", fromBank: /^BofA\s?:/i.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
+  }
+
+  const part = (name: string) => filled(new RegExp(String.raw`^@@${name}[ \t]*([\s\S]*?)(?=^@@\w+|(?![\s\S]))`, "m").exec(body.slice(cut))?.[1] ?? "");
+  const title = part("title");
+  const [text, big] = [part("text"), part("big")];
+  const words = big.length > text.length ? big : text;
+  const whole = [title, words].filter(Boolean).join(". ");
+  // A code anywhere in it, and none of it is read.
+  if (!whole || isCode(whole)) return { from: "app", fromBank: true, payment: null, text: "" };
+  // "Direct deposit" may be in the title and the money in the words under it.
+  const tries = /\bdirect deposit/i.test(unquoted(whole)) && !SENT_YOU.test(words) ? [whole] : [words, title, whole];
+  const read = tries.map(parsePaymentText).filter((p): p is PaymentText => !!p);
+  const best = read.find((p) => p.payer) ?? read[0] ?? null;
+  // The name may be in the title and the payer's note under it.
+  const payment = best && !best.kind && !best.note ? { ...best, note: quoted(whole) } : best;
+  return { from: "app", fromBank: true, payment, text: keepable(whole) };
+};
+
+/**
+ * One text, one payment. A phone that sends the moment the text arrived sends
+ * the same moment again when it retries; so a retry is dropped, and a guest who
+ * pays the same amount twice in one day counts twice. The macro on the host's
+ * phone sends no moment: util/payments recordPayment goes by the clock then.
  */
 export const paymentDedupeKey = (text: string, receivedAt: string) =>
   crypto.createHash("sha256").update(`${text.replace(/\s+/g, " ").trim()}|${receivedAt.trim()}`).digest("hex");

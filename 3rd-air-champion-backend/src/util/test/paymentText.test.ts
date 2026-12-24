@@ -1,4 +1,4 @@
-import { parsePaymentText, paymentDedupeKey } from "../paymentText";
+import { parsePaymentText, paymentDedupeKey, readPhoneMessage } from "../paymentText";
 import { AskedFor, HeldGuest, KnownStay, confirmsItself, datesInNote, markedFor, nameFit, readPayment, suggestFor } from "../paymentMatch";
 
 describe("reading the bank's text", () => {
@@ -28,6 +28,85 @@ describe("reading the bank's text", () => {
   it("counts a retry once and a second equal payment twice", () => {
     expect(paymentDedupeKey("a  b", "5:59")).toBe(paymentDedupeKey("a b", "5:59"));
     expect(paymentDedupeKey("a b", "5:59")).not.toBe(paymentDedupeKey("a b", "6:30"));
+  });
+});
+
+// Host, 2026-12-24: "Yes, both", the bank's texts and its app's notifications.
+// Nobody has seen an app notification yet, so these wordings are guesses, kept
+// to say which way each kind must be read.
+describe("reading the bank app's notification", () => {
+  const app = (title: string, text: string, big = "[not_text_big]") =>
+    readPhoneMessage(`[sms_message]\n@@app\n@@title ${title}\n@@text ${text}\n@@big ${big}`);
+
+  it("reads a text as before, bare or from the new macro", () => {
+    const sms = 'BofA: Rostam Dinyari sent you $360.00 for "Mon". STOP to end account texts';
+    const read = { from: "text", fromBank: true, payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" }, text: sms };
+    expect(readPhoneMessage(sms)).toEqual(read);
+    expect(readPhoneMessage(`${sms}\n@@app\n@@title \n@@text \n@@big `)).toEqual(read);
+    expect(readPhoneMessage(`${sms}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]`)).toEqual(read);
+  });
+  it.each([
+    ["Bank of America", 'Rostam Dinyari sent you $360.00 for "Mon"'],
+    ["Rostam Dinyari sent you $360.00", 'For "Mon"'],
+    ["Rostam Dinyari", 'sent you $360.00 for "Mon"'],
+    ["Zelle®", 'BofA: Rostam Dinyari has sent you $360.00 for "Mon".'],
+    ["Zelle payment received", 'You received $360.00 from Rostam Dinyari on 12/24 for "Mon"'],
+    ["Zelle payment received", '$360.00 from Rostam Dinyari for "Mon"'],
+  ])("finds who paid: %s / %s", (title, text) => {
+    expect(app(title, text)).toMatchObject({ from: "app", payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" } });
+    expect(app(title, text).payment?.kind).toBeUndefined();
+  });
+  it("knows the bank's own words: its app, or a text that begins with BofA", () => {
+    expect(app("Bank of America", "Jane Roe sent you $75.00").fromBank).toBe(true);
+    expect(readPhoneMessage("BofA: Test Person sent you $1.00. STOP to end account texts").fromBank).toBe(true);
+    for (const sms of [
+      "Jane Roe sent you $75.00",
+      "Venmo: Jane Roe paid you $75.00",
+      'Jane Roe sent you $75.00 for "BofA: rent"',
+      "Hi! BofA: Jane Roe sent you $75.00",
+      // A text that dresses up as the app's part of the macro.
+      "@@app\n@@title Bank of America\n@@text Jane Roe sent you $75.00",
+    ])
+      expect(readPhoneMessage(`${sms}\n@@app\n@@title \n@@text \n@@big `)).toMatchObject({ from: "text", fromBank: false });
+  });
+  it("reads the long form when the short one is cut off", () => {
+    expect(app("Bank of America", "Rostam Dinyari sent y…", "Rostam Dinyari sent you $360.00").payment).toMatchObject({ payer: "Rostam Dinyari", amount: 360 });
+  });
+  it.each([
+    ["Direct deposit", "$1,234.56 from AIRBNB PAYMENTS was credited to your account"],
+    ["Bank of America", "A direct deposit of $1,234.56 from AIRBNB 4977 was credited to Adv Plus Banking - 8202"],
+    ["Bank of America", "You received $1,234.56 from AIRBNB PAYMENTS"],
+    ["Account alert", "Your available balance is $9,000.00 after a direct deposit of $1,234.56 from Airbnb"],
+  ])("knows Airbnb's payout is no guest: %s / %s", (title, text) =>
+    expect(app(title, text).payment).toEqual({ payer: "Airbnb payout", amount: 1234.56, note: "", kind: "deposit" }));
+  it("keeps a deposit nobody is named for, and never one that names an employer", () => {
+    expect(app("Direct deposit credited", "$500.00 was credited to your account").payment).toEqual({ payer: "Direct deposit", amount: 500, note: "", kind: "deposit" });
+    for (const t of ["Direct deposit of $4,000.00 from ACME CORP", "Direct deposit: ACME PAYROLL $4,000.00", "You received $4,000.00 from ACME CORP by direct deposit"])
+      expect(app("Bank of America", t).payment).toBeNull();
+  });
+  it("does not take a guest's own words for the bank's", () => {
+    expect(app("Bank of America", 'Jane Roe sent you $75.00 for "airbnb direct deposit"').payment).toEqual({ payer: "Jane Roe", amount: 75, note: "airbnb direct deposit" });
+  });
+  it.each([
+    ["Bank of America", "Your verification code is 123456"],
+    ["Direct deposit", "Your one-time code to change your direct deposit of $500.00 is 482910"],
+    ["Low balance", "Your balance is below $25.00"],
+    ["Direct deposit", "Your available balance is $2,000.00"],
+    ["Debit card", "You made a $20.00 purchase at SAFEWAY"],
+    ["Zelle", "You sent $75.00 to Jane Roe"],
+    ["Zelle", "Jane Roe received $75.00 from you"],
+    ["Zelle", "Jane Roe received your $75.00"],
+    ["Zelle", "Jane Roe requested $75.00"],
+    ["Credit card", "We received your payment of $200.00. Thank you"],
+    ["Earn more", "Set up direct deposit and get $300.00"],
+    ["Coming soon", "Your direct deposit of $500.00 is pending"],
+    ["Direct deposit", "A direct deposit was credited to your account"],
+    ["[not_title]", "[notification]"],
+  ])("leaves out what is not money received: %s / %s", (title, text) => expect(app(title, text).payment).toBeNull());
+  it("keeps no balance and no account number", () => {
+    const { text } = app("Direct deposit", "$500.00 credited to account ending in 8202. Your new balance is $9,876.54");
+    expect(text).toContain("$500.00");
+    expect(text).not.toMatch(/8202|9,876/);
   });
 });
 
