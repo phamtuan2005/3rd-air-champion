@@ -38,11 +38,13 @@ interface ToDoListProps {
   senderName?: string; // who's logged in — signs the cleaner text
   /** A payment was confirmed, or an AirBnB stay added: read the calendar again. */
   onPaid?: () => void;
+  /** Close the To Do and open Requests, from a payment that came for one. */
+  onOpenRequests?: () => void;
 }
 
 type TabKey = "reminders" | "cleaning" | "payments" | "airbnb";
 
-const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid }: ToDoListProps) => {
+const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid, onOpenRequests }: ToDoListProps) => {
   // Reminders / Cleaning = today's actionable tasks.
   const [activeTab, setActiveTab] = useState<TabKey>("reminders");
   const [isPhoneOpen, setIsPhoneOpen] = useState(false);
@@ -95,6 +97,12 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     if (received.payments.length > paymentsSeen.current) setActiveTab("payments");
     paymentsSeen.current = received.payments.length;
   }, [received]);
+  // The calendar changed: a request accepted, a stay put on hold. On a phone
+  // the To Do stays mounted behind the other sheets, so without this the
+  // payment went on asking who it was from after its stay existed.
+  useEffect(() => {
+    if (paymentsSeen.current > 0) setPaymentsTick((t) => t + 1);
+  }, [monthMap]);
 
   // AirBnB's alerts, checked by the server (util/airbnbAlertOperations). Read
   // again when the app comes back, as the payments are, and for the same reason.
@@ -692,6 +700,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
             setPaymentsTick((t) => t + 1);
             if (paid) onPaid?.();
           }}
+          onOpenRequests={onOpenRequests}
         />
       )}
 

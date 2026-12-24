@@ -1,5 +1,5 @@
 import { parsePaymentText, paymentDedupeKey } from "../paymentText";
-import { HeldGuest, confirmsItself, datesInNote, nameFit, suggestFor } from "../paymentMatch";
+import { HeldGuest, KnownStay, confirmsItself, datesInNote, nameFit, readPayment, suggestFor } from "../paymentMatch";
 
 describe("reading the bank's text", () => {
   it("reads the two wordings Bank of America sends", () => {
@@ -88,5 +88,58 @@ describe("when it confirms itself", () => {
     expect(auto("Jane Roe", 130)).toBe(false);
     expect(auto("Jane Roe", 200)).toBe(false);
     expect(confirmsItself(pay("Jane Roe", 150), null, gs)).toBe(false);
+  });
+});
+
+// Host, 2026-12-24: $360 from a guest TiMag knew by first name, for a request
+// he had sent, and TiMag only asked "Who is it from?".
+describe("a payer TiMag half knows", () => {
+  const known = (o: Partial<KnownStay>): KnownStay => ({ kind: "request", guestId: "", name: "Rostam", room: "Chill", start: "2026-12-28", nights: 6, total: 360, ...o });
+  const rostam = (name: string, owed = 360) => guest("r", name, [["1", "2026-12-28", owed]]);
+  const ann = guest("b", "Ann Lee", [["2", "2026-12-28", 360]]);
+  const mon = pay("Rostam Dinyari", 360, "Mon");
+  const read = (gs: HeldGuest[], ks: KnownStay[] = [], p = mon, remembered = none) => readPayment(p, gs, remembered, ks);
+
+  it("picks a guest on file by first name, by an initial, or with a word of the host's", () => {
+    expect(read([rostam("Rostam"), ann])).toMatchObject({ suggestion: { guestId: "r", why: "first-name", stayIds: ["1"], fit: "exact" }, known: [] });
+    for (const name of ["Rostam D", "Rostam Chill"])
+      expect(read([rostam(name), ann]).suggestion).toMatchObject({ guestId: "r", why: "partly", stayIds: ["1"], fit: "exact" });
+  });
+  it("knows a guest by the alias too", () => {
+    expect(suggestFor(mon, [{ ...rostam("Ross"), alias: "Rostam Dinyari" }, ann], none)).toMatchObject({ guestId: "r", why: "name" });
+  });
+  it("ticks no stay when only the first name fits and the total does not", () => {
+    expect(read([rostam("Rostam Chill", 200)]).suggestion).toEqual({ guestId: "r", why: "partly", stayIds: [], fit: "choose" });
+    // An initial that disagrees is another person, whoever owes the total.
+    expect(read([rostam("Rostam K", 200), ann]).suggestion).toMatchObject({ guestId: "b", why: "amount" });
+  });
+  it("tells two guests of one name apart by the total only, and never confirms that itself", () => {
+    const two = [guest("a", "Rostam", [["1", "2026-12-28", 360]]), guest("c", "Rostam", [["3", "2026-12-30", 75]])];
+    const s = suggestFor(mon, two, none);
+    expect(s).toMatchObject({ guestId: "a", why: "partly", stayIds: ["1"] });
+    expect(confirmsItself(mon, s, two)).toBe(false);
+    // Both owe the same: the host says which.
+    const same = [guest("a", "Rostam", [["1", "2026-12-28", 360]]), guest("c", "Rostam D", [["3", "2026-12-30", 360]])];
+    expect(suggestFor(mon, same, none)).toBeNull();
+  });
+  it("never confirms part of a name by itself, even to the dollar", () => {
+    const gs = [rostam("Rostam D")];
+    expect(confirmsItself(mon, suggestFor(mon, gs, none), gs)).toBe(false);
+  });
+  it("names the request the money is for, instead of a stranger who owes the same", () => {
+    const request = known({});
+    expect(suggestFor(mon, [ann], none)).toMatchObject({ guestId: "b", why: "amount" });
+    expect(read([ann], [request, known({ name: "John Doe" })])).toEqual({ suggestion: null, known: [request] });
+    // Nobody named Rostam anywhere: the amount is still worth offering.
+    expect(read([ann], [known({ name: "John Doe" })])).toMatchObject({ suggestion: { guestId: "b" }, known: [] });
+  });
+  it("names a stay already marked paid only when there is no request", () => {
+    const paid = known({ kind: "paid", guestId: "r" });
+    expect(read([], [paid]).known).toEqual([paid]);
+    expect(read([], [paid, known({})]).known).toEqual([known({})]);
+  });
+  it("finds the request of the guest somebody pays for", () => {
+    const request = known({ guestId: "r" });
+    expect(read([ann], [request], pay("Carla Diaz", 360), new Map([["carla diaz", "r"]]))).toEqual({ suggestion: null, known: [request] });
   });
 });

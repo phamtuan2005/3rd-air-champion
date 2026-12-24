@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { addDays, format } from "date-fns";
 import {
+  PaymentKnownStay,
   PaymentsWaiting,
   ReceivedPayment,
   confirmPayment,
@@ -18,6 +19,7 @@ import {
 const WHY: Record<string, string> = {
   remembered: "They paid for this guest before.",
   "first-name": "Only one name matches. Check it is them.",
+  partly: "Only part of the name matches. Check it is them.",
   amount: "A different name, but the amount matches. Check it is them.",
 };
 
@@ -27,15 +29,49 @@ interface Props {
   senderName?: string;
   /** Something changed: read the list and the calendar again. */
   onChanged: (paid: boolean) => void;
+  /** Opens Requests, where a request is answered. */
+  onOpenRequests?: () => void;
 }
 
-const PaymentsReceived = ({ data, token, senderName, onChanged }: Props) => (
+const PaymentsReceived = ({ data, token, senderName, onChanged, onOpenRequests }: Props) => (
   <div className="mb-3 flex flex-col gap-2">
     {data.payments.map((p) => (
-      <PaymentCard key={p.id} payment={p} guests={data.guests} token={token} senderName={senderName} onChanged={onChanged} />
+      <PaymentCard key={p.id} payment={p} guests={data.guests} token={token} senderName={senderName} onChanged={onChanged} onOpenRequests={onOpenRequests} />
     ))}
   </div>
 );
+
+// What the money may be for when it is not a stay on hold (host, 2026-12-24:
+// Rostam paid for his request, and TiMag only asked who he was).
+const KnownStays = ({ known, onOpenRequests }: { known: PaymentKnownStay[]; onOpenRequests?: () => void }) => {
+  const asked = known.some((k) => k.kind === "request");
+  return (
+    <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-gray-800">
+      <p className="font-semibold">{asked ? "It may be for this request:" : "It may be for a stay already marked paid:"}</p>
+      {known.map((k) => {
+        const from = new Date(`${k.start}T00:00:00`);
+        return (
+          <p key={`${k.kind}|${k.room}|${k.start}|${k.name}`} className="mt-1 flex justify-between gap-2">
+            <span className="min-w-0">
+              {k.name}: <b>{k.room}</b> · {format(from, "MMM d")} to {format(addDays(from, k.nights), "MMM d")}
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums">{dollars(k.total)}</span>
+          </p>
+        );
+      })}
+      {asked && (
+        <>
+          <p className="mt-1">Accept the request, and this payment finds the stay.</p>
+          {onOpenRequests && (
+            <button type="button" onClick={onOpenRequests} className="mt-2 w-full rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white">
+              Open requests
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
 
 const PaymentCard = ({
   payment,
@@ -43,6 +79,7 @@ const PaymentCard = ({
   token,
   senderName,
   onChanged,
+  onOpenRequests,
 }: { payment: ReceivedPayment; guests: PaymentsWaiting["guests"] } & Omit<Props, "data">) => {
   const s = payment.suggestion;
   // null until the host changes something, so a fresher suggestion still shows.
@@ -56,6 +93,9 @@ const PaymentCard = ({
   const guest = guests.find((g) => g.id === guestId);
   const stayIds = (picked?.stayIds ?? s?.stayIds ?? []).filter((id) => guest?.stays.some((x) => x.id === id));
   const left = guest && stayIds.length > 0 ? leftToPay(payment, guest, stayIds) : null;
+  const known = payment.known ?? [];
+  // Money for a stay the host has already marked paid IS a guest's payment.
+  const alreadyPaid = !guestId && known.length > 0 && known.every((k) => k.kind === "paid");
   const willText = textGuest && !!guest?.hasPhone;
 
   const run = async (what: () => Promise<unknown>, paid: boolean) => {
@@ -85,6 +125,8 @@ const PaymentCard = ({
         </div>
         <p className="shrink-0 text-lg font-bold tabular-nums text-emerald-700">{dollars(payment.amount)}</p>
       </div>
+
+      {known.length > 0 && !picked && <KnownStays known={known} onOpenRequests={onOpenRequests} />}
 
       {guests.length === 0 ? (
         <p className="mt-2 text-sm text-gray-500">No guest has a stay on hold.</p>
@@ -192,7 +234,7 @@ const PaymentCard = ({
           onClick={() => run(() => dismissPayment(payment.id, token), false)}
           className="w-full py-1 text-sm font-semibold text-gray-500 disabled:opacity-60"
         >
-          Not a guest's payment
+          {alreadyPaid ? "Already marked paid, clear this" : "Not a guest's payment"}
         </button>
       </div>
     </div>

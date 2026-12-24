@@ -6,6 +6,7 @@ import Host from "../../model/hostSchema";
 import Calendar from "../../model/calendarSchema";
 import Room from "../../model/roomSchema";
 import Guest from "../../model/guestSchema";
+import BookingRequest from "../../model/bookingRequestSchema";
 import Day from "../../model/daySchema";
 import Payment from "../../model/paymentSchema";
 import PushSubscription from "../../model/pushSubscriptionSchema";
@@ -43,7 +44,7 @@ const house = async (from = arrival) => {
   } as any);
   user = { hostId: String(host._id), role: "host" };
   const key = (await request(app).post("/reminder-phone-host/key").send({ confirm: true })).body.key as string;
-  return { host: String(host._id), calendar: calendar._id, guest: String(guest._id), key };
+  return { host: String(host._id), calendar: calendar._id, room: String(room._id), guest: String(guest._id), key };
 };
 const text = (key: string, body: string, at = "2026-12-20 17:59") =>
   request(app).post("/reminder-phone/payment").query({ at }).set("Authorization", `Bearer ${key}`).set("Content-Type", "text/plain").send(body);
@@ -175,4 +176,47 @@ it("refuses a wrong key, another house's payment, and TiBook's login", async () 
   expect((await request(app).post(`/payment-host/${p.id}/dismiss`)).status).toBe(409);
   user = { hostId: h.host, role: "guest" };
   expect((await list()).status).toBe(403);
+});
+
+// Host, 2026-12-24: "he just pay for his request", and TiMag asked who he was.
+it("says which request a payment is for, marks nothing paid, and finds the stay once it is on hold", async () => {
+  const h = await house();
+  const alerts = await alertsFor(h);
+  const from = addNights(arrival, 4);
+  const ask = (o: object) =>
+    BookingRequest.create({ host: h.host, guestName: "Rostam", guestPhone: "(408) 555-0199", date: new Date(`${from}T00:00:00Z`), room: h.room, duration: 2, numberOfGuests: 1, status: "pending", ...o });
+  await ask({});
+  await ask({ status: "cancelled", duration: 3 });
+  await ask({ duration: 0 }); // the wish list
+  await ask({ guestName: "John Doe", guestPhone: "(408) 555-0198" });
+
+  // $150 is also just what Jane owes: she must not be offered for it.
+  expect((await text(h.key, 'BofA: Rostam Dinyari sent you $150.00 for "Mon". STOP to end account texts')).body).toEqual({ saved: true });
+  expect(alerts[0].body).toContain("Rostam's request, King");
+  const first = (await list()).body.payments[0];
+  expect(first.suggestion).toBeNull();
+  expect(first.known).toEqual([expect.objectContaining({ kind: "request", name: "Rostam", room: "King", start: from, nights: 2, total: 150 })]);
+  expect(await held(h.calendar)).toEqual([true, true]);
+  expect((await next(h.key)).body.due).toBe(false);
+
+  const rostam: any = await new Guest({ name: "Rostam", phone: "(408) 555-0199", host: h.host, numberOfGuests: 1, pricing: [{ room: h.room, price: 75 }] }).save();
+  await dayResolvers.Mutation.bookDays(null, {
+    calendar: h.calendar, date: `${from}T00:00:00`, guest: rostam._id, isAirBnB: false, numberOfGuests: 1, room: h.room, duration: 2, reserved: true,
+  } as any);
+  const again = (await list()).body.payments[0];
+  expect(again.suggestion).toMatchObject({ guestId: String(rostam._id), why: "first-name", fit: "exact" });
+  expect(again.known).toEqual([]);
+});
+
+it("says so when the payer's stay is already marked paid, even with another held the same night", async () => {
+  const h = await house();
+  const cute: any = await new Room({ host: h.host, name: "Cute", price: 60, roomCode: "C1" }).save();
+  const rostam: any = await new Guest({ name: "Rostam", phone: "(408) 555-0199", host: h.host, numberOfGuests: 1, pricing: [{ room: cute._id, price: 60 }] }).save();
+  await dayResolvers.Mutation.bookDays(null, {
+    calendar: h.calendar, date: `${arrival}T00:00:00`, guest: rostam._id, isAirBnB: false, numberOfGuests: 1, room: cute._id, duration: 2, reserved: false,
+  } as any);
+  await text(h.key, "BofA: Rostam Dinyari sent you $120.00. STOP to end account texts");
+  const p = (await list()).body.payments[0];
+  expect(p.suggestion).toBeNull();
+  expect(p.known).toEqual([expect.objectContaining({ kind: "paid", name: "Rostam", room: "Cute", start: arrival, nights: 2, total: 120 })]);
 });

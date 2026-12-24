@@ -1890,6 +1890,10 @@ const MainView = ({
             token={token}
             senderName={senderName}
             onPaid={() => setIsCalendarLoading(true)}
+            onOpenRequests={() => {
+              setIsTodoModalOpen(false);
+              setIsRequestManagerOpen(true);
+            }}
           />
         ) : isGuestInboxOpen ? (
           <GuestInboxModal
@@ -2040,6 +2044,10 @@ const MainView = ({
           token={token}
           senderName={senderName}
           onPaid={() => setIsCalendarLoading(true)}
+          onOpenRequests={() => {
+            setIsTodoModalOpen(false);
+            setIsRequestManagerOpen(true);
+          }}
         />
       </MobilePanel>
 

@@ -11,7 +11,7 @@ import Room from "../model/roomSchema";
 import { bookingRequestAlert } from "../util/bookingRequestAlert";
 import { requireManager } from "../middleware/requireManager";
 import { paymentDedupeKey, parsePaymentText } from "../util/paymentText";
-import { confirmPayment, loadHeldGuests, loadPayers, nextPaidText, paymentAlert } from "../util/payments";
+import { confirmPayment, loadHeldGuests, loadKnownStays, loadPayers, nextPaidText, paymentAlert } from "../util/payments";
 import { confirmsItself, suggestFor } from "../util/paymentMatch";
 import { pushToHost } from "../util/pushAlert";
 import {
@@ -274,8 +274,10 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
     try {
       const [guests, payers] = await Promise.all([loadHeldGuests(host, clockNow()), loadPayers(host._id)]);
       const s = suggestFor(payment, guests, payers);
-      let alert = paymentAlert(payment, guests, payers);
-      if (s && confirmsItself(payment, s, guests)) {
+      const auto = !!s && confirmsItself(payment, s, guests);
+      const known = auto ? [] : await loadKnownStays(host, clockNow()).catch(() => []);
+      let alert = paymentAlert(payment, guests, payers, known);
+      if (s && auto) {
         const done = await confirmPayment(host, String(saved._id), { guestId: s.guestId, stayIds: s.stayIds, textGuest: true }, clockNow());
         confirmed = true;
         const name = guests.find((g) => g.id === s.guestId)?.name ?? "";
