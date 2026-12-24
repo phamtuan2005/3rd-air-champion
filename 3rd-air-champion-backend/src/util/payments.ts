@@ -334,7 +334,7 @@ const oneArrival = queue();
  */
 export const recordPayment = (hostId: any, message: PhoneMessage & { payment: PaymentText }, now: Date, at = ""): Promise<{ id: string; isNew: boolean }> =>
   oneArrival(async () => {
-    const { from, payment, text } = message;
+    const { from, fromBank, payment, text } = message;
     const key = paymentDedupeKey(text, at);
     const repeat: any = await Payment.findOne({
       host: hostId,
@@ -344,9 +344,12 @@ export const recordPayment = (hostId: any, message: PhoneMessage & { payment: Pa
 
     const heard = { from, key, at: now };
     const kind = payment.kind ?? "guest";
-    const near: any[] = await Payment.find({
+    // Only the bank says a thing twice. A text that is not the bank's is other
+    // money, or no money: it must not stand in for the bank's alert.
+    const near: any[] = !fromBank ? [] : await Payment.find({
       host: hostId,
       kind,
+      fromBank: true,
       amount: payment.amount,
       "heard.from": { $ne: from },
       heard: { $elemMatch: { at: { $gte: new Date(now.getTime() - BOTH_WAYS_MS) } } },
@@ -366,7 +369,7 @@ export const recordPayment = (hostId: any, message: PhoneMessage & { payment: Pa
     }
     try {
       const made: any = await Payment.create({
-        ...payment, host: hostId, kind, text: text.slice(0, 500), heard: [heard],
+        ...payment, host: hostId, kind, fromBank, text: text.slice(0, 500), heard: [heard],
         dedupeKey: paymentDedupeKey(text, at || `${from} ${now.toISOString()}`),
       });
       return { id: String(made._id), isNew: true };

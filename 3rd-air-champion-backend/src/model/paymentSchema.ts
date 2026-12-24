@@ -24,6 +24,8 @@ const paymentSchema = new mongoose.Schema(
       type: [{ _id: false, from: { type: String, enum: ["text", "app"] }, key: String, at: Date }],
       default: [],
     },
+    // In the bank's own words, not just any text (util/paymentText, fromBank).
+    fromBank: { type: Boolean, default: false },
     // deposit: a direct deposit, such as AirBnB's payout. Never a guest's.
     kind: { type: String, enum: ["guest", "deposit"], default: "guest" },
     text: { type: String, default: "" },

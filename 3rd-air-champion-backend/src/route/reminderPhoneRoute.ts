@@ -280,7 +280,8 @@ phoneRouter.post("/request-alert", async (req: Request, res: any) => {
 // TiMag. Since 2026-12-24 it confirms itself when the name fits and the total
 // comes out (util/paymentMatch confirmsItself); anything less plain still
 // waits for the tap. The macro passes on any text that says "sent you $" or
-// "paid you $", whoever sent it: that a text is the bank's is not checked.
+// "paid you $", whoever sent it, so one that does not begin "BofA:" always
+// waits for the tap (PhoneMessage, fromBank).
 //
 // The same macro also passes on the bank app's notifications (host,
 // 2026-12-24: "Yes, both"). A payment heard both ways is one payment
@@ -327,7 +328,7 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
       const [guests, payers] = await Promise.all([loadHeldGuests(host, clockNow()), loadPayers(host._id)]);
       const s = suggestFor(payment, guests, payers);
       const marked = markedFor(payment, await loadHandMarked(host._id, clockNow()), payers);
-      const auto = !!s && !marked && confirmsItself(payment, s, guests);
+      const auto = !!s && !marked && message.fromBank && confirmsItself(payment, s, guests);
       const none = { asked: [], paid: [] };
       const { asked, paid } = auto ? none : await loadAsked(host, clockNow()).catch(() => none);
       let alert = paymentAlert(payment, guests, payers, asked, paid);

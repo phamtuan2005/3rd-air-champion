@@ -29,6 +29,13 @@ export interface PaymentText {
 export type HeardFrom = "text" | "app";
 export interface PhoneMessage {
   from: HeardFrom;
+  /**
+   * The bank's own words: its app, or a text that begins "BofA:" (host,
+   * 2026-12-24: "BofA from the beginning"). Only these may confirm a stay by
+   * themselves. Any phone can text the host "Jane Roe sent you $75", and a
+   * guest knows their own name and total. Venmo's texts wait for the tap too.
+   */
+  fromBank: boolean;
   /** null: not money received. Nothing of it may be stored. */
   payment: PaymentText | null;
   /** The words worth keeping: no balance, no account number. */
@@ -135,9 +142,10 @@ const readDeposit = (s: string): PaymentText | null => {
 export const readPhoneMessage = (raw: string): PhoneMessage => {
   const filled = (s: string) => (/^\s*[[{]\w+[\]}]\s*$/.test(s) ? "" : s.trim());
   const body = String(raw ?? "");
-  const cut = body.search(/^@@app\s*$/m);
+  // The last one: the macro's own part comes after whatever a text says.
+  const cut = [...body.matchAll(/^@@app\s*$/gm)].pop()?.index ?? -1;
   const sms = filled(cut < 0 ? body : body.slice(0, cut));
-  if (cut < 0 || sms) return { from: "text", payment: parsePaymentText(sms), text: keepable(sms) };
+  if (cut < 0 || sms) return { from: "text", fromBank: /^BofA\s?:/i.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
 
   const part = (name: string) => filled(new RegExp(String.raw`^@@${name}[ \t]*([\s\S]*?)(?=^@@\w+|(?![\s\S]))`, "m").exec(body.slice(cut))?.[1] ?? "");
   const title = part("title");
@@ -145,14 +153,14 @@ export const readPhoneMessage = (raw: string): PhoneMessage => {
   const words = big.length > text.length ? big : text;
   const whole = [title, words].filter(Boolean).join(". ");
   // A code anywhere in it, and none of it is read.
-  if (!whole || isCode(whole)) return { from: "app", payment: null, text: "" };
+  if (!whole || isCode(whole)) return { from: "app", fromBank: true, payment: null, text: "" };
   // "Direct deposit" may be in the title and the money in the words under it.
   const tries = /\bdirect deposit/i.test(unquoted(whole)) && !SENT_YOU.test(words) ? [whole] : [words, title, whole];
   const read = tries.map(parsePaymentText).filter((p): p is PaymentText => !!p);
   const best = read.find((p) => p.payer) ?? read[0] ?? null;
   // The name may be in the title and the payer's note under it.
   const payment = best && !best.kind && !best.note ? { ...best, note: quoted(whole) } : best;
-  return { from: "app", payment, text: keepable(whole) };
+  return { from: "app", fromBank: true, payment, text: keepable(whole) };
 };
 
 /**

@@ -206,6 +206,21 @@ describe("the bank's text and its app's alert", () => {
     expect(await held(h.calendar)).toEqual([true, true, false, true]);
   });
 
+  // Host, 2026-12-24: a real one has "BofA from the beginning".
+  it.each(["Jane Roe sent you $150.00", "Venmo: Jane Roe paid you $150.00"])("shows a text that is not the bank's, and waits for the tap: %s", async (words) => {
+    const h = await house();
+    const alerts = await alertsFor(h);
+    expect((await post(h.key, words)).body).toEqual({ saved: true });
+    expect(alerts[0].body).toContain("Tap to confirm.");
+    expect(await held(h.calendar)).toEqual([true, true]);
+    expect((await next(h.key)).body.due).toBe(false);
+    expect((await list()).body.payments[0]).toMatchObject({ payer: "Jane Roe", suggestion: { guestId: h.guest, why: "name", fit: "exact" } });
+    // The bank's own alert is not taken for a copy of it, and confirms.
+    expect((await alert(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true, confirmed: true });
+    expect(await held(h.calendar)).toEqual([false, false]);
+    expect(await count(h)).toBe(2);
+  });
+
   it("learns the name from the second message, and confirms then", async () => {
     const h = await house();
     expect((await alert(h.key, "$150.00 was deposited with Zelle")).body).toEqual({ saved: true });

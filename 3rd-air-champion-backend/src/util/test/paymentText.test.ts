@@ -40,7 +40,7 @@ describe("reading the bank app's notification", () => {
 
   it("reads a text as before, bare or from the new macro", () => {
     const sms = 'BofA: Rostam Dinyari sent you $360.00 for "Mon". STOP to end account texts';
-    const read = { from: "text", payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" }, text: sms };
+    const read = { from: "text", fromBank: true, payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" }, text: sms };
     expect(readPhoneMessage(sms)).toEqual(read);
     expect(readPhoneMessage(`${sms}\n@@app\n@@title \n@@text \n@@big `)).toEqual(read);
     expect(readPhoneMessage(`${sms}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]`)).toEqual(read);
@@ -55,6 +55,19 @@ describe("reading the bank app's notification", () => {
   ])("finds who paid: %s / %s", (title, text) => {
     expect(app(title, text)).toMatchObject({ from: "app", payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" } });
     expect(app(title, text).payment?.kind).toBeUndefined();
+  });
+  it("knows the bank's own words: its app, or a text that begins with BofA", () => {
+    expect(app("Bank of America", "Jane Roe sent you $75.00").fromBank).toBe(true);
+    expect(readPhoneMessage("BofA: Test Person sent you $1.00. STOP to end account texts").fromBank).toBe(true);
+    for (const sms of [
+      "Jane Roe sent you $75.00",
+      "Venmo: Jane Roe paid you $75.00",
+      'Jane Roe sent you $75.00 for "BofA: rent"',
+      "Hi! BofA: Jane Roe sent you $75.00",
+      // A text that dresses up as the app's part of the macro.
+      "@@app\n@@title Bank of America\n@@text Jane Roe sent you $75.00",
+    ])
+      expect(readPhoneMessage(`${sms}\n@@app\n@@title \n@@text \n@@big `)).toMatchObject({ from: "text", fromBank: false });
   });
   it("reads the long form when the short one is cut off", () => {
     expect(app("Bank of America", "Rostam Dinyari sent y…", "Rostam Dinyari sent you $360.00").payment).toMatchObject({ payer: "Rostam Dinyari", amount: 360 });
