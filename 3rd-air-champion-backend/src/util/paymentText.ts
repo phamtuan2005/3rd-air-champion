@@ -31,11 +31,14 @@ export interface PhoneMessage {
   from: HeardFrom;
   /**
    * The bank's own words: its app, or a text that begins "BofA:" (host,
-   * 2026-12-24: "BofA from the beginning"). Used to tell the bank's text of a
-   * payment from its app alert of the same one (util/payments recordPayment).
-   * NOT what confirms a stay by itself: anyone can begin a text "BofA:", a
-   * guest who knows their own name and total included. Only from === "app"
-   * does that (route/reminderPhoneRoute).
+   * 2026-12-24: "BofA from the beginning"). Only these confirm a stay by
+   * themselves (route/reminderPhoneRoute), and only these are paired, a text
+   * with the app alert of the same payment (util/payments recordPayment).
+   *
+   * The host's own decision, not an oversight: anyone can begin a text "BofA:",
+   * a guest who knows their own name and total included. Told so, and asked
+   * whether such a text should wait for the tap, the host chose "Confirm by
+   * themselves" (2026-12-24). Do not tighten it without asking them again.
    */
   fromBank: boolean;
   /** null: not money received. Nothing of it may be stored. */
@@ -141,15 +144,14 @@ const readDeposit = (s: string): PaymentText | null => {
  * The text comes first and bare, so a body from the older macro, which is the
  * text alone, reads the same.
  *
- * "app" matters: only the bank APP's alert may confirm a stay by itself
- * (route/reminderPhoneRoute), because anyone can text the host's phone
- * "BofA: Jane Roe sent you $150.00", a guest included, and the macro passes
- * texts on whoever sent them. So it is "app" only when the text's place came
+ * "app" matters: the app's alert may confirm a stay by itself, and a text only
+ * when it begins "BofA:" (PhoneMessage, fromBank). The macro passes texts on
+ * whoever sent them, so one must not pass for the app. It is "app" only when the text's place came
  * without a text and the macro's one "@@app" is the only one. Without a text
  * means unfilled ("[sms_message]") OR blank: which of the two MacroDroid sends
  * has not been seen yet, and taking only the first would drop every alert of
- * the bank's app without a word. A text written to look like an app alert fills the text's place, and
- * the macro adds its own "@@app" after it: two, so it is a text.
+ * the bank's app without a word. A text written to look like an app alert
+ * fills the text's place, and the macro adds its own "@@app" after it: two, so it is a text.
  */
 const UNFILLED = /^\s*[[{]\w+[\]}]\s*$/;
 export const readPhoneMessage = (raw: string): PhoneMessage => {
@@ -162,8 +164,6 @@ export const readPhoneMessage = (raw: string): PhoneMessage => {
     // A text: the words before the macro's own "@@app" (the last one).
     const last = body.search(/^@@app\s*$(?![\s\S]*^@@app\s*$)/m);
     const sms = filled(last < 0 ? body : body.slice(0, last));
-    // fromBank: the bank's own wording, to tell its text of a payment from
-    // its app alert of the same one. Never trust: anyone can begin "BofA:".
     return { from: "text", fromBank: /^BofA\s?:/i.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
   }
 
