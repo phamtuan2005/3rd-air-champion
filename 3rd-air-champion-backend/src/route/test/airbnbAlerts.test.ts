@@ -358,7 +358,7 @@ describe("a guest's message", () => {
     expect(await nights(h)).toHaveLength(1);
   });
 
-  it("hidden as right is not asked about again, and still follows AirBnB's dates", async () => {
+  it("hidden as right, still follows AirBnB's dates", async () => {
     const h = await house();
     await send(h, MESSAGE());
     const [a] = (await list()).alerts;
@@ -367,14 +367,15 @@ describe("a guest's message", () => {
     await sync(h, "Cozy", 2, "HMLATE1234", addNights(arrival, -1));
     await check(h);
     expect((await nights(h)).map((n) => n.feed)).toEqual([true, true]);
+  });
 
-    const k = await house();
-    await send(k, MESSAGE());
+  it("hidden as right is not asked about again a day later", async () => {
+    const h = await house();
+    await send(h, MESSAGE());
     await request(app).post(`/airbnb-alert-host/${(await list()).alerts[0].id}/dismiss`);
-    const before = alerts.length;
-    await dayLater(k);
-    expect(alerts).toHaveLength(before);
-    expect(await nights(k)).toHaveLength(1);
+    await dayLater(h);
+    expect(alerts).toHaveLength(1);
+    expect(await nights(h)).toHaveLength(1);
   });
 
   it("asks which room a renamed listing is, once", async () => {
