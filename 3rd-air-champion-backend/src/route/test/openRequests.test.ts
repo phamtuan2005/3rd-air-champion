@@ -220,3 +220,30 @@ it("refuses the phone's ask without its key, and waits for a text when told to",
   await tap(r);
   expect((await asking).message).toContain("I received your payment of $60");
 }, 20_000);
+
+// Host, 2026-12-24: "another button text the reminder", "and also show the
+// promise dated to pay".
+it("shows the day they promised, and texts a reminder that says it back", async () => {
+  const h = await house();
+  const start = addNights(arrival, 40); // a date of its own: one calendar day per date in tests
+  await ask(h, start, { duration: 2 });
+  await texts(h); // the booking confirmation
+  const payBy = addNights(houseToday(), 3);
+  await Day.updateMany({ calendar: h.calendar }, { $set: { "bookings.$[].expectedPayDate": payBy } });
+
+  const [r] = await open();
+  expect(r).toMatchObject({ waitsFor: "payment", payBy, remindedAt: null, total: 120 });
+  expect((await request(app).post("/payment-host/requests/remind").send({ id: r.id })).status).toBe(200);
+
+  const [sent, ...more] = await texts(h);
+  expect(more).toEqual([]);
+  expect(sent).toContain("Hi Rostam,");
+  expect(sent).toContain("friendly reminder");
+  expect(sent).toContain("2 nights, Chill");
+  expect(sent).toContain("Total = $120");
+  expect(sent).toContain("You mentioned you'd send payment by");
+  // Still waiting for the money, now with the day it was reminded.
+  const [after] = await open();
+  expect(after.remindedAt).toBeTruthy();
+  expect(await held(h)).toEqual([true, true]);
+});

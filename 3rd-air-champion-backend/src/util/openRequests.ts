@@ -10,7 +10,9 @@ import { redirectHost } from "./hostRedirect";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
 import { dealNights } from "./lastMinuteDeal";
 import { HeldGuest } from "./paymentMatch";
-import { PaymentError, confirmByHand, loadHeldGuests } from "./payments";
+import { PaymentError, confirmByHand, loadHeldGuests, stayLines } from "./payments";
+import OutgoingText from "../model/outgoingTextSchema";
+import { guestSignoff } from "../shared/generated/util/cleanerMessage";
 import { textablePhone } from "./reminderPhone";
 import { phoneKey } from "./usPhone";
 
@@ -36,6 +38,8 @@ export interface OpenStay {
   nights: number;
   guests: number;
   owed: number;
+  /** The day the guest said they would pay by, or "". */
+  payBy?: string;
 }
 export interface OpenRequest {
   /** The first request in it: enough to find it again on the tap. */
@@ -49,8 +53,12 @@ export interface OpenRequest {
   stays: OpenStay[];
   /** What the guest still pays: credit and earlier part payments taken off. */
   total: number;
+  /** The soonest day the guest promised to pay by, yyyy-MM-dd, or "" (host, 2026-12-24). */
+  payBy: string;
+  /** When the host last tapped "Text reminder", or null. */
+  remindedAt: Date | null;
 }
-type Found = OpenRequest & { guestId: string; requests: any[] };
+type Found = OpenRequest & { guestId: string; requests: any[]; phone: string };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -95,7 +103,7 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
       const covers = (held.find((h) => h.id === guestId)?.stays ?? []).filter((s) => s.start <= start && start < addNights(s.start, s.nights));
       const s = covers.find((x) => x.room === room?.name) ?? (covers.length === 1 ? covers[0] : undefined);
       if (!s) continue;
-      stay = { id: s.id, room: s.room, color: rooms.find((x) => x.name === s.room)?.color, start: s.start, nights: s.nights, guests: r.numberOfGuests, owed: s.owed };
+      stay = { id: s.id, room: s.room, color: rooms.find((x) => x.name === s.room)?.color, start: s.start, nights: s.nights, guests: r.numberOfGuests, owed: s.owed, payBy: s.payBy ?? "" };
     }
     // Grouped as the Requests screen groups them: unanswered by phone,
     // answered by phone and the day they were sent.
@@ -103,7 +111,9 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     const card: Found = cards.get(key) ?? {
       id: String(r._id), waitsFor: pending ? "answer" : "payment", guestId, name: g?.name ?? r.guestName,
       hasPhone: !!textablePhone(g?.phone ?? r.guestPhone), sentAt: r.createdAt, stays: [], total: 0, requests: [],
+      payBy: "", remindedAt: null, phone: textablePhone(g?.phone ?? r.guestPhone),
     };
+    if (r.remindedAt && (!card.remindedAt || r.remindedAt > card.remindedAt)) card.remindedAt = r.remindedAt;
     card.requests.push(r);
     if (pending || !card.stays.some((x) => x.id === stay.id)) card.stays.push(stay);
     cards.set(key, card);
@@ -121,6 +131,8 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     if (card.waitsFor === "payment" && sum <= 0) continue;
     card.total = round(Math.max(0, sum - off));
     card.stays.sort((a, z) => a.start.localeCompare(z.start));
+    // Several holds usually share one promise: the soonest is the one to keep.
+    card.payBy = card.stays.map((x) => x.payBy ?? "").filter(Boolean).sort()[0] ?? "";
     out.push(card);
   }
   // Whoever has no answer yet first, then whoever arrives soonest.
@@ -128,7 +140,51 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
 };
 
 export const loadOpenRequests = async (host: { _id: any; calendar?: any }, now = new Date()): Promise<OpenRequest[]> =>
-  (await findOpen(host, now)).map(({ guestId, requests, ...card }) => card);
+  (await findOpen(host, now)).map(({ guestId, requests, phone, ...card }) => card);
+
+/**
+ * The reminder to pay, in the words of the hold confirmation TiMag already
+ * sends (hooks/useMessaging, buildHoldText): the rooms, the total, and the
+ * guest's own promised day said back to them, a firmer thing than "please pay
+ * soon" (host, 2026-12-24: "another button text the reminder").
+ */
+export const reminderText = (o: { name: string; stays: { start: string; nights: number; room: string }[]; total: number; payBy: string; sender?: string; now: Date }) => {
+  const money = `$${Number.isInteger(o.total) ? o.total : o.total.toFixed(2)}`;
+  const promise = o.payBy
+    ? `You mentioned you'd send payment by ${format(new Date(`${o.payBy}T00:00:00`), "EEE, MMM d")}. Thank you!`
+    : "Just let me know when you'd like to send the payment.";
+  return [
+    `Hi ${o.name},`,
+    "Just a friendly reminder, I'm holding these rooms for you:",
+    ...stayLines(o.stays, o.now),
+    `Total = ${money}`,
+    "",
+    promise,
+    "",
+    guestSignoff(o.sender),
+  ].join("\n");
+};
+
+/** The host's "Text reminder": queues the text for the house phone, which sends it within seconds. */
+export const sendPaymentReminder = async (host: { _id: any; calendar?: any; name?: string }, o: { id: string; sender?: string }, now = new Date()) => {
+  const card = (await findOpen(host, now)).find((c) => c.id === o.id);
+  if (!card || card.waitsFor !== "payment") throw new PaymentError(REFRESH);
+  if (!card.phone) throw new PaymentError("There is no phone number to text for this guest.");
+  const message = reminderText({ name: card.name, stays: card.stays.filter((s) => s.nights > 0), total: card.total, payBy: card.payBy, sender: o.sender || host.name, now });
+  await OutgoingText.create({ host: host._id, phone: card.phone, message });
+  await BookingRequest.updateMany({ _id: { $in: card.requests.map((r) => r._id) } }, { $set: { remindedAt: now } });
+  return { message };
+};
+
+/** The next queued text for the phone, claimed, or null. A day old is no longer worth sending. */
+export const nextOutgoingText = async (hostId: any, now: Date) => {
+  const t: any = await OutgoingText.findOneAndUpdate(
+    { host: hostId, textedAt: null, createdAt: { $gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
+    { $set: { textedAt: now } },
+    { sort: { createdAt: 1 }, new: true },
+  ).lean();
+  return t ? { phone: t.phone as string, message: t.message as string, left: 0 } : null;
+};
 
 const REFRESH = "This request has changed. Refresh and look again.";
 

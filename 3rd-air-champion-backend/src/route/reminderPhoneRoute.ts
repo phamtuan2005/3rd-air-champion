@@ -13,6 +13,7 @@ import { readPhoneMessage } from "../util/paymentText";
 import { confirmPayment, depositAlert, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, nextPaidText, paymentAlert, recordPayment } from "../util/payments";
 import { confirmsItself, markedFor, suggestFor } from "../util/paymentMatch";
 import { pushToHost } from "../util/pushAlert";
+import { nextOutgoingText } from "../util/openRequests";
 import {
   PHONE_SENDER,
   dueReminders,
@@ -122,6 +123,9 @@ phoneRouter.post("/next", async (req: Request, res: any) => {
     // so nobody hears "payment received" before their booking confirmation.
     const paid = await nextPaidText(host._id, clockNow());
     if (paid) return res.status(200).json({ due: true, ...paid });
+    // Then a text the host asked for by hand, such as a payment reminder.
+    const asked = await nextOutgoingText(host._id, clockNow());
+    if (asked) return res.status(200).json({ due: true, ...asked });
 
     const clock = houseClock(clockNow());
     if (!isSendingHour(clock.hour)) {
@@ -189,7 +193,8 @@ phoneRouter.post("/confirmation", async (req: Request, res: any) => {
     const until = Date.now() + Math.min(MAX_WAIT_S, Math.max(0, Number(req.query.wait) || 0)) * 1000;
     while (!gone) {
       // In /next's order: the booking confirmation before "payment received".
-      const text = (await nextGuestText(host, clockNow())) ?? (await nextPaidText(host._id, clockNow()));
+      const text =
+        (await nextGuestText(host, clockNow())) ?? (await nextPaidText(host._id, clockNow())) ?? (await nextOutgoingText(host._id, clockNow()));
       if (text) return res.status(200).json({ due: true, ...text });
       if (Date.now() >= until) return res.status(200).json({ due: false, reason: "Nothing to send." });
       await new Promise((r) => setTimeout(r, 1000));

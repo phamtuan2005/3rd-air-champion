@@ -36,6 +36,9 @@ const bookingRequestSchema = new mongoose.Schema(
     // edited in between must not change what the guest is told they agreed.
     // The two texted-at times are claimed as the phone is handed each text,
     // as hostTextedAt is, so no guest is welcomed or confirmed twice.
+    // When the host last tapped "Text reminder" on this request's card in the
+    // To Do (util/openRequests), so the card can say so.
+    remindedAt: { type: Date, default: null },
     autoBook: {
       type: {
         at: { type: Date, required: true },
