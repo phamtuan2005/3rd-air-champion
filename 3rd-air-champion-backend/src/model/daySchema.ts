@@ -57,6 +57,11 @@ const daySchema = new mongoose.Schema(
         // delete it for being absent from the feed. Upper case. Per STAY, on every
         // night. A feed stay has its code in `description` and leaves this "".
         confirmationCode: { type: String, default: "" },
+        // An AirBnB stay entered from an alert (util/airbnbAlerts), before
+        // AirBnB's calendar listed it, usually with no code. When the calendar
+        // does list a stay in the same room from the same day, it is this one
+        // and not a second (bookAirBnB). Per STAY, on every night.
+        fromAlert: { type: Boolean, default: false },
         duration: { type: Number, default: 1 },
         numberOfGuests: { type: Number, default: 0 },
         startDate: { type: Date },

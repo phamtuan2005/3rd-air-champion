@@ -1,6 +1,7 @@
 import Host from "../model/hostSchema";
 import Room from "../model/roomSchema";
 import { runAirbnbSync } from "./airbnbSync";
+import { checkAirbnbAlerts } from "../util/airbnbAlerts";
 
 // Leave a trace of every run on the host document.
 //
@@ -57,14 +58,22 @@ const syncHost = async (host: any): Promise<boolean> => {
   if (running.has(id)) return false;
   running.add(id);
   try {
-    await syncHostOnce(host);
+    const synced = await syncHostOnce(host);
+    // AirBnB's alerts still waiting are checked against what was just read
+    // (util/airbnbAlerts). Here, inside the lock, so a stay is never entered
+    // while a sync is writing the same one; and after every sync, so an alert
+    // from before a restart is picked up by the next.
+    await checkAirbnbAlerts(host, synced).catch((err: any) =>
+      console.error(`[AirBnB alert] Host ${id}: ${err?.message ?? err}`),
+    );
     return true;
   } finally {
     running.delete(id);
   }
 };
 
-const syncHostOnce = async (host: any) => {
+/** True when AirBnB's calendar was read. */
+const syncHostOnce = async (host: any): Promise<boolean> => {
     const label = `[AutoSync] Host ${host._id}`;
     try {
       // Use the host's stored iCal links, NOT room.airbnbUrl.
@@ -101,7 +110,7 @@ const syncHostOnce = async (host: any) => {
       if (data.length === 0) {
         console.log(`${label}: no active rooms with an AirBnB iCal link, skipping.`);
         await recordRun(host._id, { added: 0, removed: 0, addedKeys: [], error: "No AirBnB link on any active room" });
-        return;
+        return false;
       }
 
       console.log(`${label}: starting sync (${data.length} room(s))`);
@@ -126,8 +135,10 @@ const syncHostOnce = async (host: any) => {
       }
 
       await recordRun(host._id, { ...changes, error: "" });
+      return true;
     } catch (err: any) {
       console.error(`${label}: sync failed — ${err.message}`);
       await recordRun(host._id, { added: 0, removed: 0, addedKeys: [], error: err.message });
+      return false;
     }
 };

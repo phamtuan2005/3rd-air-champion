@@ -19,6 +19,8 @@ import { getTodaySummary } from "../../../util/todaySummary";
 import PhoneRemindersModal from "./PhoneRemindersModal";
 import PaymentsReceived from "./PaymentsReceived";
 import { PaymentsWaiting, fetchPayments } from "../../../util/paymentOperations";
+import AirbnbAlerts from "./AirbnbAlerts";
+import { AirbnbAlertList, alertsToHandle, fetchAirbnbAlerts } from "../../../util/airbnbAlertOperations";
 import LastMinuteDealRow from "./LastMinuteDealRow";
 import { Deal, dealKey } from "../../../util/lastMinuteDeal";
 import { fetchDeals } from "../../../util/lastMinuteDealOperations";
@@ -34,11 +36,11 @@ interface ToDoListProps {
   hostId?: string;
   token?: string | null;
   senderName?: string; // who's logged in — signs the cleaner text
-  /** A payment was confirmed: the stays are paid, so read the calendar again. */
+  /** A payment was confirmed, or an AirBnB stay added: read the calendar again. */
   onPaid?: () => void;
 }
 
-type TabKey = "reminders" | "cleaning" | "payments";
+type TabKey = "reminders" | "cleaning" | "payments" | "airbnb";
 
 const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid }: ToDoListProps) => {
   // Reminders / Cleaning = today's actionable tasks.
@@ -93,6 +95,34 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     if (received.payments.length > paymentsSeen.current) setActiveTab("payments");
     paymentsSeen.current = received.payments.length;
   }, [received]);
+
+  // AirBnB's alerts, checked by the server (util/airbnbAlertOperations). Read
+  // again when the app comes back, as the payments are, and for the same reason.
+  const [airbnb, setAirbnb] = useState<AirbnbAlertList>({ alerts: [], rooms: [] });
+  const [airbnbTick, setAirbnbTick] = useState(0);
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    const load = () =>
+      fetchAirbnbAlerts(token)
+        .then((d) => { if (live) setAirbnb(d); })
+        .catch(() => {});
+    load();
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", load);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", load);
+    };
+  }, [token, airbnbTick]);
+  const airbnbWaiting = alertsToHandle(airbnb).length;
+  const airbnbSeen = useRef(0);
+  useEffect(() => {
+    if (airbnbWaiting > airbnbSeen.current) setActiveTab("airbnb");
+    airbnbSeen.current = airbnbWaiting;
+  }, [airbnbWaiting]);
 
   // Every To Do tick — reminders AND cleanings — for the ACCOUNT rather than
   // this browser. Cindy needs to see that Anh-Tuan already texted a guest or
@@ -413,6 +443,9 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     ...(overdueHolds.length + received.payments.length > 0
       ? [{ key: "payments" as const, label: "Payments", count: overdueHolds.length + received.payments.length }]
       : []),
+    // Only there while AirBnB has said something lately. The count is what
+    // waits for the host, not every alert that came in.
+    ...(airbnb.alerts.length > 0 ? [{ key: "airbnb" as const, label: "AirBnB", count: airbnbWaiting }] : []),
   ];
   // The tab being read can vanish under it — the last late stay gets marked
   // paid while Payments is open. Fall back to Reminders rather than a blank
@@ -637,6 +670,18 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
         </button>
       )}
       {isPhoneOpen && token && <PhoneRemindersModal token={token} onClose={() => setIsPhoneOpen(false)} />}
+
+      {shownTab === "airbnb" && token && (
+        <AirbnbAlerts
+          data={airbnb}
+          token={token}
+          onChanged={(added) => {
+            setAirbnbTick((t) => t + 1);
+            // The same reload a paid stay asks for: the calendar has a new one.
+            if (added) onPaid?.();
+          }}
+        />
+      )}
 
       {shownTab === "payments" && token && received.payments.length > 0 && (
         <PaymentsReceived

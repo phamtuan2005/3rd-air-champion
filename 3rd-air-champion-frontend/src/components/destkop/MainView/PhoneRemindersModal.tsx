@@ -133,7 +133,7 @@ const PhoneRemindersModal = ({ token, onClose }: PhoneRemindersModalProps) => {
         {/* Shown whenever the phone is on, not only with a new key: the phone
             already holds a key, and making another would stop its other macros. */}
         {status?.on && field("Payment texts address", phonePaymentUrl())}
-        {status?.on && field("AirBnB texts address", phoneAirbnbUrl())}
+        {status?.on && field("AirBnB texts and app alerts address", phoneAirbnbUrl())}
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 

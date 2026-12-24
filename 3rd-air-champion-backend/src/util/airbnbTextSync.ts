@@ -9,38 +9,58 @@ import { syncHostById } from "../jobs/autoSync";
 // sync reads AirBnB's own calendar, so it books only what AirBnB says is booked,
 // whatever the text says.
 //
+// Since 2026-12-24 AirBnB's app alerts come the same way, because a text does
+// not always arrive. After each sync the alerts themselves are checked and, for
+// a new booking, entered (util/airbnbAlerts).
+//
 // Not once but three times: AirBnB's calendar link can lag its text by a few
 // minutes, and a sync that runs before the booking reaches the link finds
-// nothing. Texts that arrive close together share the same three runs.
+// nothing. Texts that arrive close together share the same three runs, counted
+// from the LAST of them: one that came nine minutes into another's ten used to
+// get a single look, one minute after it arrived.
 export const SYNC_AFTER_MS = [0, 3 * 60 * 1000, 10 * 60 * 1000];
 
-const pending = new Map<string, ReturnType<typeof setTimeout>[]>();
+// A guest typing five short messages is one look now, not five.
+const MIN_GAP_MS = 60 * 1000;
+
+interface Runs {
+  timers: ReturnType<typeof setTimeout>[];
+  /** When the last of these runs began, 0 before the first. */
+  lastAt: number;
+}
+const pending = new Map<string, Runs>();
 
 type Runner = (hostId: string) => Promise<unknown>;
 let runner: Runner = syncHostById;
 /** For tests. */
 export const setTextSyncRunner = (fn: Runner | null) => {
   runner = fn ?? syncHostById;
-  for (const timers of pending.values()) timers.forEach(clearTimeout);
+  for (const { timers } of pending.values()) timers.forEach(clearTimeout);
   pending.clear();
 };
 
-/** Syncs the house now and twice more over ten minutes. False when runs are already on their way. */
+/** Syncs the house now and twice more over ten minutes. False when runs were already on their way. */
 export const syncSoon = (hostId: string): boolean => {
-  if (pending.has(hostId)) return false;
+  const before = pending.get(hostId);
+  before?.timers.forEach(clearTimeout);
+  const lastAt = before?.lastAt ?? 0;
+  const first = lastAt ? Math.max(0, lastAt + MIN_GAP_MS - Date.now()) : 0;
+  const runs: Runs = { timers: [], lastAt };
   let left = SYNC_AFTER_MS.length;
-  const timers = SYNC_AFTER_MS.map((ms) =>
+  runs.timers = SYNC_AFTER_MS.map((ms) =>
     setTimeout(() => {
+      runs.lastAt = Date.now();
       runner(hostId)
         .catch((error: any) => console.error("[AirBnB text] sync failed:", error?.message ?? error))
         .finally(() => {
           left -= 1;
-          if (left === 0) pending.delete(hostId);
+          // Only its own: a later text may have replaced these by now.
+          if (left === 0 && pending.get(hostId) === runs) pending.delete(hostId);
         });
-    }, ms),
+    }, Math.max(ms, first)),
   );
-  pending.set(hostId, timers);
-  return true;
+  pending.set(hostId, runs);
+  return !before;
 };
 
 // Kept for a few weeks so the wording AirBnB uses can be read, and the guest's

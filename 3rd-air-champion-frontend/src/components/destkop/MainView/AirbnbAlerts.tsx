@@ -1,0 +1,202 @@
+import { useRef, useState } from "react";
+import { addDays, format } from "date-fns";
+import {
+  AirbnbAlertList,
+  AirbnbAlertRow,
+  AlertStay,
+  addAlertStay,
+  alertsToHandle,
+  dismissAlert,
+  missingFromStay,
+} from "../../../util/airbnbAlertOperations";
+
+// What AirBnB's alerts came to (host, 2026-12-24: "Any AirBnB alert should come
+// to TiMag and TiMag should check what's going on").
+//
+// On top, the ones that need the host. A stay is only ever added here by a tap:
+// a guest writing about two dates may have booked them or may be asking, and
+// TiMag cannot open AirBnB to see. Under them, in one line each, the alerts that
+// needed nothing, so the host can see that they did arrive.
+
+interface Props {
+  data: AirbnbAlertList;
+  token: string;
+  /** Something changed: read the list again, and the calendar when a stay went in. */
+  onChanged: (added: boolean) => void;
+}
+
+const AirbnbAlerts = ({ data, token, onChanged }: Props) => {
+  const waiting = alertsToHandle(data);
+  const rest = data.alerts.filter((a) => a.state !== "open");
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      {waiting.map((a) => (
+        <AlertCard key={a.id} alert={a} rooms={data.rooms} token={token} onChanged={onChanged} />
+      ))}
+      {rest.length > 0 && (
+        <div className="rounded-xl border border-gray-200 bg-white px-3 py-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Checked lately</p>
+          {rest.map((a) => (
+            <div key={a.id} className="border-b border-gray-50 py-2 last:border-0">
+              <p className="text-sm font-semibold text-gray-800">{a.headline}</p>
+              <p className="text-xs text-gray-500">
+                {a.state === "done" ? a.detail : "Checking AirBnB's calendar. This takes about 10 minutes."}
+              </p>
+              <p className="text-xs text-gray-400">{format(new Date(a.receivedAt), "EEE, MMM d, h:mm a")}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const AlertCard = ({
+  alert,
+  rooms,
+  token,
+  onChanged,
+}: { alert: AirbnbAlertRow; rooms: AirbnbAlertList["rooms"] } & Omit<Props, "data">) => {
+  const [adding, setAdding] = useState(false);
+  const [stay, setStay] = useState<AlertStay>({
+    room: alert.room,
+    startDate: alert.startDate,
+    nights: alert.nights,
+    guest: alert.guest,
+    guests: Math.max(1, alert.guests),
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const writing = useRef(false);
+
+  const run = async (what: () => Promise<unknown>, added: boolean) => {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await what();
+      onChanged(added);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  };
+
+  const missing = missingFromStay(stay);
+  const checkout = missing ? null : addDays(new Date(`${stay.startDate}T00:00:00`), stay.nights);
+  const input = "mt-0.5 w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-base text-gray-900";
+  const label = "text-xs font-semibold uppercase tracking-wide text-gray-400";
+
+  return (
+    <div className="rounded-xl border border-rose-200 bg-white px-3 py-3 shadow-sm">
+      <p className="text-base font-bold text-gray-900">{alert.headline}</p>
+      {alert.words && <p className="mt-0.5 whitespace-pre-line break-words text-sm text-gray-600">“{alert.words}”</p>}
+      <p className="mt-1 text-sm text-gray-800">{alert.detail}</p>
+      <p className="text-xs text-gray-400">{format(new Date(alert.receivedAt), "EEE, MMM d, h:mm a")}</p>
+
+      {adding && (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="col-span-2 block">
+            <span className={label}>Room</span>
+            <select
+              value={stay.room}
+              disabled={busy}
+              onChange={(e) => setStay({ ...stay, room: e.target.value })}
+              className={input}
+            >
+              <option value="">Which room?</option>
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            {!alert.room && alert.listing && (
+              <span className="text-xs text-gray-500">
+                AirBnB calls it “{alert.listing}”. TiMag remembers your answer.
+              </span>
+            )}
+          </label>
+          <label className="block">
+            <span className={label}>Check-in</span>
+            <input
+              type="date"
+              value={stay.startDate}
+              disabled={busy}
+              onChange={(e) => setStay({ ...stay, startDate: e.target.value })}
+              className={input}
+            />
+          </label>
+          <label className="block">
+            <span className={label}>Nights</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={stay.nights || ""}
+              disabled={busy}
+              onChange={(e) => setStay({ ...stay, nights: Math.floor(Number(e.target.value)) || 0 })}
+              className={input}
+            />
+          </label>
+          <label className="block">
+            <span className={label}>Guest</span>
+            <input
+              type="text"
+              value={stay.guest}
+              disabled={busy}
+              onChange={(e) => setStay({ ...stay, guest: e.target.value })}
+              className={input}
+            />
+          </label>
+          <label className="block">
+            <span className={label}>How many</span>
+            <select
+              value={stay.guests}
+              disabled={busy}
+              onChange={(e) => setStay({ ...stay, guests: Number(e.target.value) })}
+              className={input}
+            >
+              {[...new Set([1, 2, 3, 4, stay.guests])].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="col-span-2 text-sm text-gray-600">
+            {missing || `Checks out ${format(checkout as Date, "EEE, MMM d")}.`}
+          </p>
+        </div>
+      )}
+
+      {error && <p className="mt-1 text-sm font-semibold text-red-600">{error}</p>}
+
+      <div className="mt-2 flex flex-col gap-2">
+        {alert.canAdd && (
+          <button
+            type="button"
+            disabled={busy || (adding && !!missing)}
+            onClick={() => (adding ? run(() => addAlertStay(alert.id, stay, token), true) : setAdding(true))}
+            className="w-full rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+          >
+            {busy ? "Saving…" : adding ? "Add to the calendar" : "It is booked, add it"}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(() => dismissAlert(alert.id, token), false)}
+          className="w-full py-1 text-sm font-semibold text-gray-500 disabled:opacity-60"
+        >
+          {alert.canAdd ? "Not a booking" : "Done"}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default AirbnbAlerts;

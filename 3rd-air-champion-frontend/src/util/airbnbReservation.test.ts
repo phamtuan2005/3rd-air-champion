@@ -314,6 +314,15 @@ describe("a listing whose name does not say its room", () => {
     expect(roomOfListing("Queen room")).toBe("Queen");
   });
 
+  // All five titles as AirBnB showed them on 2026-12-24. "Gorgeous room" has the
+  // shape of a room's name, and Cute's title is the end of Queen's.
+  it("knows every listing by the name it has now", () => {
+    expect(roomOfListing("Gorgeous room")).toBe("King");
+    expect(roomOfListing("Balcony + private bath")).toBe("Queen");
+    expect(roomOfListing("Private bath")).toBe("Cute");
+    expect(roomOfListing("Opens to the yard")).toBe("Cozy");
+  });
+
   it("gives no room for a listing it does not know, and keeps its name to say so", () => {
     const other = parseReservation(KAIN.replace("Quiet queen •", "Garden suite •"))!;
     expect(other.roomName).toBeUndefined();

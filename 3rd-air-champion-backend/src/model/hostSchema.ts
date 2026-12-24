@@ -44,6 +44,17 @@ const hostSchema = new mongoose.Schema(
       error: { type: String, default: "" },
     },
     airbnbGuestId: { type: mongoose.Schema.ObjectId, ref: "Guest" },
+    // Which room a listing's name means, learned when the host puts a stay in
+    // from an alert (util/airbnbAlerts). Listings get renamed on AirBnB, and
+    // the names TiMag was built with (LISTING_ROOMS) go stale. Lower case, up
+    // to the first bullet.
+    airbnbListingRooms: [
+      {
+        _id: false,
+        listing: { type: String, default: "" },
+        room: { type: mongoose.Schema.ObjectId, ref: "Room" },
+      },
+    ],
     doorCode: { type: String, default: "" },
     airbnbName: { type: String, default: "" },
     airbnbAddress: { type: String, default: "" },

@@ -571,6 +571,26 @@ export const dayResolvers = {
         );
         if (adopted.modifiedCount > 0) existing = await nightsOfThisStay();
       }
+
+      // A stay entered from AirBnB's alert (util/airbnbAlerts), which rarely
+      // carries the code. AirBnB sells a room once a night, so its stay in this
+      // room from this day is this one; a different code says it is not. The
+      // host's own entries without a code are left alone, as before.
+      if (existing.length === 0 && code !== description) {
+        const mine: Record<string, any> = {
+          room: roomObjectId,
+          fromAlert: true,
+          startDate: spanStart,
+          description: { $in: ["", null] },
+          confirmationCode: { $in: ["", null, code] },
+        };
+        const adopted = await Day.updateMany(
+          { calendar, bookings: { $elemMatch: mine } },
+          { $set: { "bookings.$[b].description": description } },
+          { arrayFilters: [Object.fromEntries(Object.entries(mine).map(([k, v]) => [`b.${k}`, v]))] },
+        );
+        if (adopted.modifiedCount > 0) existing = await nightsOfThisStay();
+      }
       const existingDateSet = new Set(existing.map((d) => d.date.toISOString()));
 
       // Preserve a host-set alias if one already exists on any night of this reservation,

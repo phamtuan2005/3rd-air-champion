@@ -125,7 +125,8 @@ function App() {
       if (e.data?.type !== "timag-open") return;
       if (e.data.open === "requests") setIsRequestManagerOpen(true);
       // The To Do reads the payments itself and opens on them.
-      if (e.data.open === "payments") setIsTodoModalOpen(true);
+      // The AirBnB alerts too.
+      if (e.data.open === "payments" || e.data.open === "airbnb") setIsTodoModalOpen(true);
       if (e.data.open === "hours") {
         setStaffingOnHours(true);
         setIsStaffingOpen(true);

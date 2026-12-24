@@ -26,8 +26,9 @@ export const pushConfigured = () =>
 
 // What a phone can choose to be told about. "requests": a guest's booking
 // request. "hours": a cleaner reporting their hours in TiWork. "payments":
-// money arriving from a guest (route/reminderPhoneRoute, /payment).
-export const PUSH_TOPICS = ["requests", "hours", "payments"] as const;
+// money arriving from a guest (route/reminderPhoneRoute, /payment). "airbnb":
+// what TiMag found when AirBnB alerted the phone (util/airbnbAlerts).
+export const PUSH_TOPICS = ["requests", "hours", "payments", "airbnb"] as const;
 export type PushTopic = (typeof PUSH_TOPICS)[number];
 
 /** The topics a stored row hears; a row from before topics hears requests. */

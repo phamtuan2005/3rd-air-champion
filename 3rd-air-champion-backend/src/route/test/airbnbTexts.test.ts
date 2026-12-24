@@ -83,3 +83,19 @@ it("answers a wrong key with nothing", async () => {
   await jest.advanceTimersByTimeAsync(0);
   expect(runs).toEqual([]);
 });
+
+// One that came nine minutes into another's ten got a single look, a minute
+// after it arrived, before AirBnB's calendar could have it.
+it("gives a late text its own full ten minutes", async () => {
+  const h = await house();
+  await send(h.key, BOOKED);
+  await jest.advanceTimersByTimeAsync(9 * 60 * 1000);
+  expect(runs).toHaveLength(2);
+  await send(h.key, "Airbnb: Sam Lee sent you a message.");
+  await jest.advanceTimersByTimeAsync(0);
+  expect(runs).toHaveLength(3);
+  await jest.advanceTimersByTimeAsync(9 * 60 * 1000);
+  expect(runs).toHaveLength(4);
+  await jest.advanceTimersByTimeAsync(60 * 1000);
+  expect(runs).toHaveLength(5);
+});

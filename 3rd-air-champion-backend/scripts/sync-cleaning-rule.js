@@ -71,6 +71,9 @@ const ENTRIES = [
   // Rooms and Add Guest buttons would have sent.
   "util/confirmationText.ts",
   "util/welcomeMessage.ts",
+  // Which room a listing's name means, and the guest count in a guest's name,
+  // for the alerts AirBnB sends the host's phone (util/airbnbAlertText).
+  "util/airbnbReservation.ts",
   "i18n/de/index.ts",
   "i18n/zh/index.ts",
   "i18n/ko/index.ts",
