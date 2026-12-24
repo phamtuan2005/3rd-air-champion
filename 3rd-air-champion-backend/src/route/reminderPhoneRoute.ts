@@ -300,7 +300,8 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
 // message did not arrive"), from a second macro, labelled as util/airbnbAlertText
 // describes. Those are read and checked, and one that says a booking is
 // confirmed can enter it. The phone's key is what vouches for them, and its
-// macro listens only to the AirBnB app.
+// macro listens only to the AirBnB app; it posts to ?from=app, so a TEXT,
+// which anyone can send the phone, can never pass for one.
 phoneRouter.post("/airbnb", express.text({ type: "text/plain", limit: "32kb" }), async (req: Request, res: any) => {
   const ip = req.ip ?? "";
   if (tooManyMisses(ip)) return res.status(429).json({ error: "Too many wrong keys. Try again later." });
@@ -316,7 +317,8 @@ phoneRouter.post("/airbnb", express.text({ type: "text/plain", limit: "32kb" }),
       return res.status(401).json({ error: "Wrong key" });
     }
     const text = typeof req.body === "string" ? req.body : typeof req.body?.text === "string" ? req.body.text : "";
-    const alert = readAirbnbAlert(text, houseClock(clockNow()).today);
+    // Only the app macro's address says ?from=app (see the comment above).
+    const alert = readAirbnbAlert(text, houseClock(clockNow()).today, req.query.from === "app");
     // Not stored, and no sync: it is not AirBnB's, or it is a sign-in code. A
     // guest's message is theirs to word: "what is the passcode for the door?"
     // is a question the host needs, not a code to drop.

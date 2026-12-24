@@ -3,7 +3,8 @@ import { readAirbnbAlert, readDates } from "../airbnbAlertText";
 const TODAY = "2026-12-23";
 const app = (title: string, text: string, big = "") =>
   ["Airbnb app", `@@title ${title}`, `@@text ${text}`, `@@big ${big}`, "@@lines ", "@@sub "].join("\n");
-const read = (raw: string, today = TODAY) => readAirbnbAlert(raw, today);
+// As the app macro's address sends them; a text without "Airbnb app" reads the same.
+const read = (raw: string, today = TODAY) => readAirbnbAlert(raw, today, true);
 
 // The alert the host showed (2026-12-23), with a made-up name and words.
 const LISTING = "Dec 24 – 25 • Opens to the yard • Smart toilet • Best …";

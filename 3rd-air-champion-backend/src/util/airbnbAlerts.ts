@@ -21,9 +21,12 @@ import { pushToHost } from "./pushAlert";
 //
 //  1. AirBnB's calendar has it. The sync wrote it; the alert only adds the
 //     guest's name, which AirBnB's calendar never carries.
-//  2. The alert itself says it is confirmed, with room, dates and nights. It is
-//     entered as the host enters a last-minute stay by hand. AirBnB's calendar
-//     often never lists those at all, and an empty night is one TiBook can sell.
+//  2. The AirBnB APP's alert says it is confirmed, with room, dates and nights.
+//     It is entered as the host enters a last-minute stay by hand. AirBnB's
+//     calendar often never lists those at all, and an empty night is one TiBook
+//     can sell. Never from a TEXT saying the same: anyone can text the host's
+//     phone "Airbnb: Reservation confirmed…", and a made-up stay would take the
+//     room off TiBook. A text that AirBnB's calendar does not back waits for 3.
 //  3. The host taps "Add to calendar". Used when AirBnB did not say enough: a
 //     guest's message about a stay can be a booking, a request or a question,
 //     and TiMag cannot open AirBnB to look.
@@ -342,7 +345,7 @@ const lookInto = async (
   if (a.kind === "booked") {
     // Everything known and the room empty: in it goes, without waiting for
     // AirBnB's calendar, which lists a last-minute stay late or never.
-    if (a.state === "checking" && room && a.startDate && a.nights && !taken && a.startDate >= ctx.today) {
+    if (a.state === "checking" && a.from === "app" && room && a.startDate && a.nights && !taken && a.startDate >= ctx.today) {
       await enterStay(host, { room: String(a.room), startDate: a.startDate, nights: a.nights, guest: a.guest, guests: a.guests, code: a.code });
       return {
         state: "done",
@@ -361,10 +364,13 @@ const lookInto = async (
     // Something missing. AirBnB's calendar may still fill it in.
     if (a.state === "checking" && !settled) return null;
     const missing = [!room && "the room", !a.startDate && "the dates", a.startDate && !a.nights && "how many nights"].filter(Boolean).join(" and ");
+    const byText = a.from !== "app" && !missing;
     return {
       state: "open",
       headline: `${who} booked${when ? `, ${when}` : ""}`,
-      detail: `It is not on AirBnB's calendar yet${missing ? `, and the alert did not say ${missing}` : ""}. Fill it in to add it.`,
+      detail: byText
+        ? "It came as a text and is not on AirBnB's calendar yet. If it is on AirBnB, add it."
+        : `It is not on AirBnB's calendar yet${missing ? `, and the alert did not say ${missing}` : ""}. Fill it in to add it.`,
       canAdd: true,
       tell: true,
     };

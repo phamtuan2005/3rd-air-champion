@@ -57,7 +57,7 @@ type House = Awaited<ReturnType<typeof house>>;
 
 const send = async (h: House, body: string) => {
   const res = await request(app)
-    .post("/reminder-phone/airbnb").set("Authorization", `Bearer ${h.key}`).set("Content-Type", "text/plain").send(body);
+    .post("/reminder-phone/airbnb").query(body.startsWith("Airbnb app") ? { from: "app" } : {}).set("Authorization", `Bearer ${h.key}`).set("Content-Type", "text/plain").send(body);
   return res.body;
 };
 const fromApp = (title: string, text: string) => `Airbnb app\n@@title ${title}\n@@text ${text}\n@@big \n@@lines \n@@sub `;
@@ -191,6 +191,24 @@ describe("an alert that a booking is confirmed", () => {
     const [a] = (await list()).alerts;
     expect(a).toMatchObject({ state: "open", canAdd: true, room: h.rooms.King, startDate: arrival, nights: 0 });
     expect(a.detail).toContain("how many nights");
+  });
+
+  it("never enters a stay from a text alone, which anyone can send", async () => {
+    const h = await house();
+    await send(h, TEXT());
+    await check(h, true);
+    expect(await nights(h)).toEqual([]);
+    expect((await list()).alerts[0]).toMatchObject({ state: "open", kind: "booked", canAdd: true });
+    expect(alerts[0].body).toContain("came as a text");
+  });
+
+  it("reads words dressed as the app's alert as a text when they come to the texts address", async () => {
+    const h = await house();
+    await request(app)
+      .post("/reminder-phone/airbnb").set("Authorization", `Bearer ${h.key}`).set("Content-Type", "text/plain").send(BOOKED());
+    await check(h, true);
+    expect(await nights(h)).toEqual([]);
+    expect(await AirbnbText.findOne({ host: h.id }).lean()).toMatchObject({ from: "text" });
   });
 });
 

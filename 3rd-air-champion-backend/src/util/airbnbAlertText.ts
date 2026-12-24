@@ -267,10 +267,15 @@ const readApp = (raw: string, today: string): AirbnbAlert => {
 // Android wraps names in invisible direction marks when it builds a title.
 const MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
-/** Reads an alert. `today` is the house's today, yyyy-MM-dd. */
-export const readAirbnbAlert = (text: string, today: string): AirbnbAlert => {
+/**
+ * Reads an alert. `today` is the house's today, yyyy-MM-dd. `fromApp`: it came
+ * to the app macro's own address (?from=app). Without it, words that LOOK like
+ * the app's are still a text: anyone can text the host's phone, and only the
+ * app's alerts may put a stay on the calendar by themselves (util/airbnbAlerts).
+ */
+export const readAirbnbAlert = (text: string, today: string, fromApp = false): AirbnbAlert => {
   const raw = text.replace(MARKS, "");
-  if (APP_ALERT.test(raw)) return readApp(raw, today);
+  if (fromApp && APP_ALERT.test(raw)) return readApp(raw, today);
   const line = squash(raw);
   const kind = kindOf(line);
   const says = line.replace(/^airbnb:?\s*/i, "");
