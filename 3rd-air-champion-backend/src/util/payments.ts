@@ -10,7 +10,8 @@ import { guestSignoff } from "../shared/generated/util/cleanerMessage";
 import { addNights, houseToday, keyOf } from "./houseNights";
 import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
 import { redirectHost } from "./hostRedirect";
-import { AskedFor, HandMarked, HeldGuest, HeldStay, KnownStay, payable, payerKey, readPayment } from "./paymentMatch";
+import { AskedFor, HandMarked, HeldGuest, HeldStay, KnownStay, nameFit, payable, payerKey, readPayment } from "./paymentMatch";
+import { AIRBNB_PAYOUT, PaymentText, PhoneMessage, paymentDedupeKey } from "./paymentText";
 import { SEND_UNTIL_HOUR, houseClock, textablePhone } from "./reminderPhone";
 import { phoneKey } from "./usPhone";
 
@@ -300,12 +301,86 @@ export const loadHandMarked = async (hostId: any, now = new Date()): Promise<Han
 // stays are two different payments, so claiming the payment does not stop the
 // second: both would find the stays on hold, and the guest would be texted
 // twice. One server process, as in autoBookRequest, so a promise is enough.
-let last: Promise<unknown> = Promise.resolve();
-const oneAtATime = <T>(run: () => Promise<T>): Promise<T> => {
-  const next = last.then(run);
-  last = next.catch(() => {});
-  return next;
+const queue = () => {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(run: () => Promise<T>): Promise<T> => {
+    const next = last.then(run);
+    last = next.catch(() => {});
+    return next;
+  };
 };
+const oneAtATime = queue();
+
+// ── one payment, however it is heard ────────────────────────────────────────
+//
+// The bank may say it twice, by text and in its app (host, 2026-12-24), and a
+// guest may really pay the same amount twice. So one text and one app alert
+// make one payment, and a second text, or a second app alert, makes another.
+// Counting a payment twice is worse than it looks: the copy could mark a
+// second stay of the same price paid, all by itself.
+
+/** The same words from the same place this soon are the phone repeating itself. Nobody sends money twice this fast. */
+export const REPEAT_MS = 30 * 1000;
+/** A text can trail the app's alert, or the other way round, when the phone has no signal. */
+export const BOTH_WAYS_MS = 2 * 60 * 60 * 1000;
+
+// Text and app arrive within the same second: both would look, find nothing,
+// and each write a payment.
+const oneArrival = queue();
+
+/**
+ * Writes a payment down, once. `isNew` is false when TiMag had it already;
+ * true also when the second message names the payer the first could not.
+ */
+export const recordPayment = (hostId: any, message: PhoneMessage & { payment: PaymentText }, now: Date, at = ""): Promise<{ id: string; isNew: boolean }> =>
+  oneArrival(async () => {
+    const { from, payment, text } = message;
+    const key = paymentDedupeKey(text, at);
+    const repeat: any = await Payment.findOne({
+      host: hostId,
+      heard: { $elemMatch: { from, key, ...(at ? {} : { at: { $gte: new Date(now.getTime() - REPEAT_MS) } }) } },
+    }).select("_id").lean();
+    if (repeat) return { id: String(repeat._id), isNew: false };
+
+    const heard = { from, key, at: now };
+    const kind = payment.kind ?? "guest";
+    const near: any[] = await Payment.find({
+      host: hostId,
+      kind,
+      amount: payment.amount,
+      "heard.from": { $ne: from },
+      heard: { $elemMatch: { at: { $gte: new Date(now.getTime() - BOTH_WAYS_MS) } } },
+    }).sort({ createdAt: 1 }).lean();
+    const twin =
+      near.find((p) => payerKey(p.payer) === payerKey(payment.payer)) ??
+      near.find((p) => kind === "deposit" || !p.payer || !payment.payer || nameFit(p.payer, payment.payer) > 0);
+    if (twin) {
+      const named = !twin.payer && !!payment.payer;
+      const done = await Payment.findOneAndUpdate(
+        { _id: twin._id, status: "new" },
+        { $push: { heard }, $set: { ...(named ? { payer: payment.payer, text } : {}), ...(!twin.note && payment.note ? { note: payment.note } : {}) } },
+      );
+      // Handled in the meantime: only noted, so a third message is not taken for it.
+      if (!done) await Payment.updateOne({ _id: twin._id }, { $push: { heard } });
+      return { id: String(twin._id), isNew: !!done && named };
+    }
+    try {
+      const made: any = await Payment.create({
+        ...payment, host: hostId, kind, text: text.slice(0, 500), heard: [heard],
+        dedupeKey: paymentDedupeKey(text, at || `${from} ${now.toISOString()}`),
+      });
+      return { id: String(made._id), isNew: true };
+    } catch (error: any) {
+      if (error?.code === 11000) return { id: "", isNew: false };
+      throw error;
+    }
+  });
+
+/** The alert for a direct deposit: news, nothing to do. */
+export const depositAlert = (p: PaymentText) =>
+  p.payer === AIRBNB_PAYOUT
+    ? { title: `${money(p.amount)} from Airbnb`, body: "Airbnb's payout arrived. No guest to match." }
+    : { title: `${money(p.amount)} direct deposit`, body: "It arrived in your bank. No guest to match." };
 
 interface Confirming {
   guestId: string;
@@ -328,7 +403,7 @@ export const confirmByHand = (host: { _id: any; calendar?: any; name?: string },
     const [guests, payers, waiting]: [HeldGuest[], Map<string, string>, any[]] = await Promise.all([
       loadHeldGuests(host, now),
       loadPayers(host._id),
-      Payment.find({ host: host._id, status: "new" }).sort({ createdAt: -1 }).limit(50).lean(),
+      Payment.find({ host: host._id, status: "new", kind: { $ne: "deposit" } }).sort({ createdAt: -1 }).limit(50).lean(),
     ]);
     const guest = guests.find((g) => g.id === o.guestId);
     const stays = guest?.stays.filter((s) => o.stayIds.includes(s.id)) ?? [];
@@ -372,7 +447,7 @@ const confirmIt = async (host: { _id: any; calendar?: any; name?: string }, paym
 
   // Claimed first, so two taps (or two phones) cannot confirm it twice.
   const claimed: any = await Payment.findOneAndUpdate(
-    { _id: paymentId, host: host._id, status: "new" },
+    { _id: paymentId, host: host._id, status: "new", kind: { $ne: "deposit" } },
     { $set: { status: "confirming" } },
     { new: true },
   );

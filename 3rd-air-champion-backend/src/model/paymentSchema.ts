@@ -17,6 +17,15 @@ const paymentSchema = new mongoose.Schema(
     host: { type: mongoose.Schema.ObjectId, ref: "Host", required: true },
     // One text, one row, however often the phone sends it (util/paymentText).
     dedupeKey: { type: String, required: true },
+    // Where the bank said it: its text message, its app, or both (host,
+    // 2026-12-24: "Yes, both"). The two are one payment, and this is how the
+    // second is known for what it is (util/payments, recordPayment).
+    heard: {
+      type: [{ _id: false, from: { type: String, enum: ["text", "app"] }, key: String, at: Date }],
+      default: [],
+    },
+    // deposit: a direct deposit, such as AirBnB's payout. Never a guest's.
+    kind: { type: String, enum: ["guest", "deposit"], default: "guest" },
     text: { type: String, default: "" },
     payer: { type: String, default: "" },
     amount: { type: Number, required: true, min: 0 },

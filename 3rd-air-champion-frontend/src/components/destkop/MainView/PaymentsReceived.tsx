@@ -36,11 +36,49 @@ interface Props {
 
 const PaymentsReceived = ({ data, token, senderName, onChanged, onOpenRequests }: Props) => (
   <div className="mb-3 flex flex-col gap-2">
-    {data.payments.map((p) => (
-      <PaymentCard key={p.id} payment={p} guests={data.guests} token={token} senderName={senderName} onChanged={onChanged} onOpenRequests={onOpenRequests} />
-    ))}
+    {data.payments.map((p) =>
+      p.deposit ? (
+        <DepositCard key={p.id} payment={p} token={token} onChanged={onChanged} />
+      ) : (
+        <PaymentCard key={p.id} payment={p} guests={data.guests} token={token} senderName={senderName} onChanged={onChanged} onOpenRequests={onOpenRequests} />
+      ),
+    )}
   </div>
 );
+
+// Airbnb's payout, heard from the bank's app (host, 2026-12-24). It asks for no
+// guest: picking one would mark a stay paid that nobody paid for.
+const DepositCard = ({ payment, token, onChanged }: { payment: ReceivedPayment; token: string; onChanged: Props["onChanged"] }) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const clear = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await dismissPayment(payment.id, token);
+      onChanged(false);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white px-3 py-3 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-base font-bold text-gray-900">{payment.payer}</p>
+          <p className="text-sm text-gray-600">It is in your bank. No guest to match.</p>
+          <p className="text-xs text-gray-400">{format(new Date(payment.receivedAt), "EEE, MMM d, h:mm a")}</p>
+        </div>
+        <p className="shrink-0 text-lg font-bold tabular-nums text-emerald-700">{dollars(payment.amount)}</p>
+      </div>
+      {error && <p className="mt-1 text-sm font-semibold text-red-600">{error}</p>}
+      <button type="button" disabled={busy} onClick={clear} className="mt-2 w-full rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 disabled:opacity-60">
+        Got it
+      </button>
+    </div>
+  );
+};
 
 // What the money may be for when it is not a stay on hold (host, 2026-12-24:
 // Rostam paid for his request, and TiMag only asked who he was).

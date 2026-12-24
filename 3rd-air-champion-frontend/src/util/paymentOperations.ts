@@ -44,6 +44,8 @@ export interface ReceivedPayment {
   note: string;
   text: string;
   receivedAt: string;
+  /** A direct deposit, such as Airbnb's payout: news, and no guest's payment. */
+  deposit?: boolean;
   suggestion: PaymentSuggestion | null;
   /** Missing from a server older than this screen. */
   known?: PaymentKnownStay[];
