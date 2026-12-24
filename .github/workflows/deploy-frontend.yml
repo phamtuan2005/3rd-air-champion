@@ -1,0 +1,90 @@
+# Puts the frontend (TiMag, TiBook, TiWork) live whenever it changes on main,
+# by running the same `npm run deploy` Anh-Tuan runs by hand. This file and
+# deploy.mjs are the whole deploy: bucket, region, cache headers and the 30-day
+# grace period for old assets all stay in deploy.mjs, so there is one copy.
+#
+# Why it exists (2026-12-11): a merged change sat unshipped until
+# somebody got to the computer that holds the AWS keys.
+#
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#     — a key that can list, upload and delete in the 3rd-air-champion bucket.
+#   VITE_BACKEND_ENDPOINT, VITE_TI_BOOK_HOST_ID, VITE_TI_BOOK_EMAIL,
+#   VITE_TI_BOOK_PASSWORD, VITE_TI_BOOK_COHOST_NAMES
+#     — the same values as the local .env. Vite compiles them into the bundle,
+#       so a build without them ships an app that talks to no backend. They are
+#       public once built; they are secrets here only so they stay out of logs.
+
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "3rd-air-champion-frontend/**"
+      # So the merge that adds this file deploys too, and a change to the
+      # deploy itself is tried straight away rather than on the next feature.
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+# Two deploys must never overlap: each one lists the bucket and retires files
+# the other may be uploading. A newer one waits; it never cancels an upload
+# halfway, which would leave a shell pointing at assets that are not there.
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test, build and deploy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 3rd-air-champion-frontend
+    env:
+      VITE_BACKEND_ENDPOINT: ${{ secrets.VITE_BACKEND_ENDPOINT }}
+      VITE_TI_BOOK_HOST_ID: ${{ secrets.VITE_TI_BOOK_HOST_ID }}
+      VITE_TI_BOOK_EMAIL: ${{ secrets.VITE_TI_BOOK_EMAIL }}
+      VITE_TI_BOOK_PASSWORD: ${{ secrets.VITE_TI_BOOK_PASSWORD }}
+      VITE_TI_BOOK_COHOST_NAMES: ${{ secrets.VITE_TI_BOOK_COHOST_NAMES }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 3rd-air-champion-frontend/package-lock.json
+
+      # Stop before anything is uploaded if a setting is missing. Every
+      # VITE_ value falls back to "" in the code, so a missing one builds
+      # cleanly and only breaks once it is live — for a guest.
+      - name: Check the deploy settings are there
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          missing=""
+          for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY VITE_BACKEND_ENDPOINT VITE_TI_BOOK_HOST_ID VITE_TI_BOOK_EMAIL VITE_TI_BOOK_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      # The same checks CI runs. CI already passed on the pull request, but
+      # main can differ from what was tested once two merges land close together.
+      - name: Unit tests
+        run: npm test
+
+      # `npm run deploy` = `npm run build && node deploy.mjs`, exactly as run by hand.
+      - name: Build and upload
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: npm run deploy
