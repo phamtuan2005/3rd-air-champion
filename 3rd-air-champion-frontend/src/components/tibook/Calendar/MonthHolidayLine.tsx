@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { parseISO } from "date-fns";
 import { useTiBookTheme } from "../../../contexts/TiBookThemeContext";
 import { useTiBookLang } from "../../../contexts/TiBookLanguageContext";
@@ -33,11 +33,14 @@ const MonthHolidayLine = ({
   bottom = "0px",
   large = false,
   fallback,
+  ref,
 }: {
   month?: Date;
   bottom?: string;
   large?: boolean;
   fallback?: ReactNode;
+  // The grid measures itself against this line — see util/monthPage.
+  ref?: Ref<HTMLDivElement>;
 }) => {
   const { theme } = useTiBookTheme();
   const { fmtDate } = useTiBookLang();
@@ -53,6 +56,7 @@ const MonthHolidayLine = ({
   if (monthHolidays.length === 0) {
     return (
       <div
+        ref={ref}
         aria-hidden={fallback ? undefined : true}
         className={`sticky z-20 flex ${large ? "h-8 px-3 text-[15px]" : "h-6 px-2 text-[12px]"} shrink-0 items-center overflow-x-auto overflow-y-hidden whitespace-nowrap border-t [scrollbar-width:none] [&::-webkit-scrollbar]:hidden leading-none ${theme.gridLine} ${theme.surface} ${theme.surfaceMuted}`}
         style={{ bottom }}
@@ -71,6 +75,7 @@ const MonthHolidayLine = ({
     // under the calendar once it is fully open. Opaque, or the dates
     // scrolling under it would show through.
     <div
+      ref={ref}
       className={`sticky z-20 flex ${large ? "h-8 px-3 text-[15px]" : "h-6 px-2 text-[12px]"} shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden whitespace-nowrap border-t [scrollbar-width:none] [&::-webkit-scrollbar]:hidden leading-none ${theme.gridLine} ${theme.surface} ${theme.surfaceMuted}`}
       style={{ bottom }}
     >

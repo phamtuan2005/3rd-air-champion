@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../../../styles/calendarStyle.css";
 import { addDays, format, getDay, isSameDay, isSameMonth, parseISO, startOfToday } from "date-fns";
 import { holidayLabelForGuest, usHolidayOn } from "../../../util/usHolidays";
@@ -9,6 +9,7 @@ import { roomType } from "../../../util/types/roomType";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { useTiBookTheme, useRoomChip, useCalendarView } from "../../../contexts/TiBookThemeContext";
 import { canWishListNight, nightStatus } from "../../../util/nightStatus";
+import { NUM_ROWS, buildMonthCells, hasRowsBelow, isPullBack } from "../../../util/monthPage";
 import GuestDayList from "./GuestDayList";
 import { MONTHS_FORWARD, appliedMonthTrigger, HOLD_HATCH, HOLD_HATCH_TILE } from "./calendarScroll";
 
@@ -70,9 +71,6 @@ export interface GuestCalendarProps {
   // today's week rather than from the 1st. Only Hero asks for it — see todayRow.
   todayOnTop?: boolean;
 }
-
-const NUM_ROWS = 6;
-
 
 // ── Type and bar geometry, derived from the tile height ──────────────────────
 //
@@ -202,25 +200,6 @@ const PICKED_EMS = 3.25; // "✓ 3 left", on a night the guest has picked
 // A room name on a ribbon, per letter, at bold: "King" measured 2.32em.
 const BAR_LABEL_EMS_PER_CHAR = 0.6;
 
-const buildMonthCells = (month: Date): (Date | null)[] => {
-  const cells: (Date | null)[] = Array(NUM_ROWS * 7).fill(null);
-  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
-  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const startCol = getDay(firstDay);
-
-  for (let i = 0; i < startCol; i++) {
-    cells[i] = addDays(firstDay, i - startCol);
-  }
-  for (let i = 0; i < lastDay.getDate(); i++) {
-    cells[startCol + i] = new Date(month.getFullYear(), month.getMonth(), i + 1);
-  }
-  const lastFilled = startCol + lastDay.getDate();
-  for (let i = lastFilled; i < NUM_ROWS * 7; i++) {
-    cells[i] = addDays(lastDay, i - lastFilled + 1);
-  }
-  return cells;
-};
-
 const MonthGrid = ({
   currentMonth,
   monthMap,
@@ -255,6 +234,7 @@ const MonthGrid = ({
   // size a room label that spans more than the cell it starts in.
   const [tileWidth, setTileWidth] = useState(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const holidayLineRef = useRef<HTMLDivElement>(null);
   const visibleIndexRef = useRef(0);
 
   const rowHeight = containerHeight > 0 ? Math.floor(containerHeight / NUM_ROWS) : REF_TILE;
@@ -438,6 +418,9 @@ const MonthGrid = ({
    * and shows the whole month; shrunk again on this month's 1st, it returns
    * to today.
    *
+   * Since 2026-12-24 a swipe up over the small calendar expands it rather than
+   * going to next month — see rowsBelow.
+   *
    * Two tries before this were not wanted, and are why it is an offset into
    * the ordinary month pages rather than pages of its own. Scrolling week by
    * week lost the month-by-month paging, and snapping only at the month rows
@@ -561,6 +544,118 @@ const MonthGrid = ({
       el.scrollTo({ top: posOf(0, h), behavior: "smooth" });
     }
   }, [compact]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Whether the month's last weeks are still below the screen, and so whether
+  // a swipe up belongs to the page rather than to the months (hasRowsBelow).
+  const [rowsBelow, setRowsBelow] = useState(true);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const grid = scrollContainerRef.current;
+      const line = holidayLineRef.current;
+      if (!grid || !line || grid.offsetHeight <= 0) return;
+      const pageLeft = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      setRowsBelow(hasRowsBelow(grid.getBoundingClientRect().bottom, line.getBoundingClientRect().top, pageLeft));
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    // The page also moves under the calendar without a scroll: the photos
+    // load, a deals strip appears, the browser's bar slides away.
+    const obs = new ResizeObserver(measure);
+    obs.observe(document.body);
+    if (scrollContainerRef.current) obs.observe(scrollContainerRef.current);
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      obs.disconnect();
+    };
+  }, []);
+
+  // The grid starts to scroll again as the calendar opens, and a browser may
+  // re-snap a box whose scrolling changes. In Hero that can land mid-way
+  // through the slide from today's week to the 1st, where the nearest page may
+  // be next month's — so say again where it is going.
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (rowsBelow || !el || el.offsetHeight <= 0) return;
+    const top = posOf(visibleIndexRef.current, el.offsetHeight);
+    if (Math.abs(el.scrollTop - top) > 2) el.scrollTo({ top, behavior: "smooth" });
+  }, [rowsBelow]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /*
+   * Back a month, while the page has the swipes.
+   *
+   * With the page at its very top a pull DOWN has nothing to scroll, and left
+   * to the browser it is pull-to-refresh — a reload that throws away the dates
+   * the guest has picked. It has always meant "back" over this calendar (the
+   * previous month, or the start of this one), so it still does. Anywhere
+   * else on the page the browser scrolls the photos back, as it should.
+   */
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !rowsBelow) return;
+    const back = () => {
+      const h = el.offsetHeight;
+      if (h <= 0) return;
+      if (visibleIndexRef.current > 0) {
+        const to = visibleIndexRef.current - 1;
+        offsetRowsRef.current = offsetFor(to);
+        el.scrollTo({ top: posOf(to, h), behavior: "smooth" });
+      } else if (offsetRowsRef.current > 0) {
+        // Today's week is on top: up to the 1st.
+        offsetRowsRef.current = 0;
+        el.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    };
+    const atTop = () => window.scrollY <= 1;
+    let start: { x: number; y: number } | null = null;
+    let pulling = false;
+    const onStart = (e: TouchEvent) => {
+      pulling = false;
+      start = e.touches.length === 1 && atTop() ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start) return;
+      // A second finger is a pinch, which is the guest's to have.
+      if (e.touches.length !== 1) { start = null; return; }
+      const dx = e.touches[0].clientX - start.x;
+      const dy = e.touches[0].clientY - start.y;
+      if (!pulling && (dy <= 0 || dy <= Math.abs(dx))) return;
+      pulling = true;
+      if (e.cancelable) e.preventDefault();
+    };
+    const onEnd = (e: TouchEvent) => {
+      const from = start;
+      start = null;
+      if (!from || !pulling) return;
+      const t = e.changedTouches[0];
+      if (isPullBack(t.clientX - from.x, t.clientY - from.y)) back();
+    };
+    const onCancel = () => { start = null; };
+    // One month per flick: a trackpad sends a burst of small deltas.
+    let lastWheel = 0;
+    const onWheel = (e: WheelEvent) => {
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      if (dy > -30 || !atTop()) return;
+      const now = performance.now();
+      if (now - lastWheel < 400) return;
+      lastWheel = now;
+      back();
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    // Not passive: this is what keeps the pull from becoming a refresh.
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onCancel);
+    el.addEventListener("wheel", onWheel, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onCancel);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [rowsBelow, todayRow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pageLayouts = useMemo(
     () => months.map((month) => ({ month, cells: buildMonthCells(month) })),
@@ -974,7 +1069,19 @@ const MonthGrid = ({
       // and as the grid settled from 487px to 464 its rows shrank 4px each;
       // the browser shifted scrollTop 20px to hold a tile still, and the page
       // above showed through a strip across the top (2026-10-17).
-      className="flex-1 min-h-0 overflow-y-scroll overscroll-contain snap-y snap-mandatory [overflow-anchor:none]"
+      //
+      // Three ways round, by who the swipe belongs to (see rowsBelow):
+      // rows still below the screen — the page's, so this box does not scroll
+      // and does not contain: hidden with contain would swallow the swipe and
+      // move nothing. The whole month up — the months'. And on the first
+      // month, not contained, so the pull that opened the calendar works
+      // backwards too and brings the room photos down again.
+      //
+      // The scrollbar's room is kept while it is not drawn, or a desktop's
+      // columns would jump 15px sideways as the calendar opens.
+      className={`flex-1 min-h-0 snap-y snap-mandatory [overflow-anchor:none] [scrollbar-gutter:stable] ${
+        rowsBelow ? "overflow-y-hidden" : `overflow-y-scroll ${visibleIndex > 0 ? "overscroll-contain" : ""}`
+      }`}
       onScroll={handleScroll}
     >
       {pageLayouts.map((layout, index) => {
@@ -1016,7 +1123,7 @@ const MonthGrid = ({
         );
       })}
     </div>
-    <MonthHolidayLine month={shownMonth} bottom={holidayBottom} large={largeType} fallback={holidayFallback} />
+    <MonthHolidayLine ref={holidayLineRef} month={shownMonth} bottom={holidayBottom} large={largeType} fallback={holidayFallback} />
     </div>
   );
 };
