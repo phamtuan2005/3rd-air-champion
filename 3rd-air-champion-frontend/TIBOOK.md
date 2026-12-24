@@ -728,6 +728,13 @@ them; this is the index.
    closes. It was a first visit only for its first day; the host asked for
    every visit (2026-10-17).
 
+   **Every date of the month must be reachable in both.** The calendar sits
+   under the rooms on a page that scrolls, so it opens with its last weeks
+   below the screen. Until the whole month is up, a swipe or wheel over the
+   grid scrolls the PAGE; only then does it change month (`hasRowsBelow` in
+   `util/monthPage.ts`). It used to change month at once, and a guest could
+   not pick March 29 at all (2026-12-24).
+
 9. **There are two SKINS, and neither is a second app.** A guest picks Classic
    or Neon in the nav and the choice is remembered per device, alongside the
    palette — which survives the switch rather than being replaced by it. Both
