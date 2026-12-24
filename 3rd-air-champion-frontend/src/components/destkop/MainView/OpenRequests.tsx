@@ -3,7 +3,7 @@ import { addDays, format } from "date-fns";
 import { firstName } from "../../../util/firstName";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { dollars } from "../../../util/paymentOperations";
-import { OpenRequest, canBePaid, markRequestPaid } from "../../../util/openRequestOperations";
+import { OpenRequest, canBePaid, markRequestPaid, sendPaymentReminder } from "../../../util/openRequestOperations";
 
 // The requests still open (host, 2026-12-24: "I want to have the pending
 // request appear to ToDo"). One tap on "Payment received" confirms every stay
@@ -64,6 +64,23 @@ const RequestCard = ({
   // Never cleared after a success: the card is on its way out of the list.
   const writing = useRef(false);
   const answer = r.waitsFor === "answer";
+  // "Text reminder" (host, 2026-12-24): the phone texts the guest their rooms,
+  // total and the day they promised. Shown sent until the list is read again.
+  const [reminding, setReminding] = useState(false);
+  const [reminded, setReminded] = useState<string | null>(r.remindedAt ?? null);
+  const remind = async () => {
+    if (reminding) return;
+    setReminding(true);
+    setError("");
+    try {
+      await sendPaymentReminder(r, senderName, token);
+      setReminded(new Date().toISOString());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setReminding(false);
+    }
+  };
 
   const paid = async () => {
     if (writing.current) return;
@@ -89,6 +106,11 @@ const RequestCard = ({
             {answer ? "Waiting for your answer" : "Booked, not paid yet"}
           </p>
           <p className="text-xs text-gray-400">Sent {format(new Date(r.sentAt), "EEE, MMM d, h:mm a")}</p>
+          {!answer && r.payBy && (
+            <p className="text-sm font-semibold text-indigo-700">
+              Promised to pay by {format(new Date(`${r.payBy}T00:00:00`), "EEE, MMM d")}
+            </p>
+          )}
         </div>
         {r.total > 0 && <p className="shrink-0 text-lg font-bold tabular-nums text-gray-900">{dollars(r.total)}</p>}
       </div>
@@ -128,6 +150,23 @@ const RequestCard = ({
               {answer ? "Books" : "Confirms"} {r.stays.length === 1 ? "the stay" : `all ${r.stays.length} stays`}
               {r.hasPhone ? ` and texts ${firstName(r.name)}` : ". No phone number to text"}
             </p>
+          </>
+        )}
+        {!answer && r.hasPhone && (
+          <>
+            <button
+              type="button"
+              disabled={busy || reminding}
+              onClick={remind}
+              className="w-full rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 disabled:opacity-60"
+            >
+              {reminding ? "Sending…" : reminded ? "Text reminder again" : "Text reminder"}
+            </button>
+            {reminded && (
+              <p className="text-center text-xs text-gray-500">
+                Reminder texted {format(new Date(reminded), "EEE, MMM d, h:mm a")}
+              </p>
+            )}
           </>
         )}
         {answer && onOpenRequests && (
