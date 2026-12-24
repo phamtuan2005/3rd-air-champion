@@ -1,9 +1,13 @@
 // Whose payment is this, and what does it pay for?
 //
-// Only ever a SUGGESTION: the host taps to confirm. Marking a stay paid also
-// switches on its door-code reminder (util/reminderPhone leaves held stays
-// out), so a wrong guess would hand a stranger the door code. Anything not
-// plain is said to be not plain, never guessed.
+// It started as only ever a SUGGESTION the host tapped to confirm: marking a
+// stay paid switches on its door-code reminder (util/reminderPhone leaves held
+// stays out). Host, 2026-12-24, after the first days of right matches: "the
+// money goes into my pocket", and what matters is the name and the total. So
+// when the NAME fits and the TOTAL comes within AUTO_TOLERANCE, it confirms
+// itself (confirmsItself). The door code still goes only to the phone on the
+// booking, never to whoever paid. Anything not plain is said to be not plain,
+// never guessed, and waits for the tap.
 
 export interface HeldStay {
   id: string; // the booking row on the stay's first night
@@ -120,4 +124,21 @@ export const suggestFor = (p: PaymentToMatch, guests: HeldGuest[], remembered: M
   if (first.length > 1) return null;
   const byAmount = withStays.map((g) => as(g, "amount")).filter((s) => s.fit === "exact");
   return byAmount.length === 1 ? byAmount[0] : null;
+};
+
+/** A few dollars off is a rounding or a fee, not another stay. */
+export const AUTO_TOLERANCE = 10;
+
+/**
+ * True when the host would only have tapped "confirm" anyway: the guest is
+ * known by NAME (or a payer TiMag was told before), not by the amount alone,
+ * and what they paid comes within AUTO_TOLERANCE of what those stays owe. A
+ * few dollars short still confirms; the guest's text then says what is left.
+ */
+export const confirmsItself = (p: PaymentToMatch, s: Suggestion | null, guests: HeldGuest[]): boolean => {
+  if (!s || s.why === "amount" || s.stayIds.length === 0) return false;
+  const g = guests.find((x) => x.id === s.guestId);
+  if (!g) return false;
+  const owed = sum(g.stays.filter((x) => s.stayIds.includes(x.id)));
+  return Math.abs(cents(p.amount) + cents(g.partPaid) - owed) <= cents(AUTO_TOLERANCE);
 };

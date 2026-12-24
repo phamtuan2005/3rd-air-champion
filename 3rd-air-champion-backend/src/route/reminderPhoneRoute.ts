@@ -10,7 +10,8 @@ import Room from "../model/roomSchema";
 import { bookingRequestAlert } from "../util/bookingRequestAlert";
 import { requireManager } from "../middleware/requireManager";
 import { paymentDedupeKey, parsePaymentText } from "../util/paymentText";
-import { loadHeldGuests, loadPayers, nextPaidText, paymentAlert } from "../util/payments";
+import { confirmPayment, loadHeldGuests, loadPayers, nextPaidText, paymentAlert } from "../util/payments";
+import { confirmsItself, suggestFor } from "../util/paymentMatch";
 import { pushToHost } from "../util/pushAlert";
 import {
   PHONE_SENDER,
@@ -231,9 +232,11 @@ phoneRouter.post("/request-alert", async (req: Request, res: any) => {
 });
 
 // A text from the bank or Venmo saying money arrived, passed on by the phone
-// (host, 2026-12-20). Saved for the host to confirm in TiMag; nothing is marked
-// paid from here, because a text can be faked and a paid stay gets the door
-// code.
+// (host, 2026-12-20). At first it was only saved for the host to confirm in
+// TiMag. Since 2026-12-24 it confirms itself when the name fits and the total
+// comes out (util/paymentMatch confirmsItself); anything less plain still
+// waits for the tap. The macro listens only to the bank's and Venmo's own
+// numbers, so a text from anyone else never gets here.
 //
 // The body is the text itself, as text/plain: a payer's note holds quotes
 // ("JAN 10 TT HOUSE") that would break JSON written by an automation app.
@@ -247,7 +250,7 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
     return res.status(401).json({ error: "Wrong key" });
   }
   try {
-    const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) }).select("_id calendar").lean();
+    const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) }).select("_id name calendar").lean();
     if (!host) {
       recordMiss(ip);
       return res.status(401).json({ error: "Wrong key" });
@@ -257,20 +260,31 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
     // Not stored: whatever it was, it was not a payment, and it may be private.
     if (!payment) return res.status(200).json({ saved: false, reason: "Not a payment received." });
     const at = typeof req.query.at === "string" && req.query.at ? req.query.at : houseClock(clockNow()).today;
+    let saved: any;
     try {
-      await Payment.create({ host: host._id, dedupeKey: paymentDedupeKey(text, at), text: text.slice(0, 500), ...payment });
+      saved = await Payment.create({ host: host._id, dedupeKey: paymentDedupeKey(text, at), text: text.slice(0, 500), ...payment });
     } catch (error: any) {
       if (error?.code === 11000) return res.status(200).json({ saved: true, already: true });
       throw error;
     }
-    // Saved whatever happens to the alert.
+    // Saved whatever happens to the confirming and the alert: if either
+    // fails, the payment is still on the list for the host's tap.
+    let confirmed = false;
     try {
       const [guests, payers] = await Promise.all([loadHeldGuests(host, clockNow()), loadPayers(host._id)]);
-      await pushToHost(String(host._id), { ...paymentAlert(payment, guests, payers), tag: `payment-${Date.now()}`, url: "/mag?open=payments" }, "payments");
+      const s = suggestFor(payment, guests, payers);
+      let alert = paymentAlert(payment, guests, payers);
+      if (s && confirmsItself(payment, s, guests)) {
+        const done = await confirmPayment(host, String(saved._id), { guestId: s.guestId, stayIds: s.stayIds, textGuest: true }, clockNow());
+        confirmed = true;
+        const name = guests.find((g) => g.id === s.guestId)?.name ?? "";
+        alert = { title: alert.title, body: `Confirmed: ${name}. ${done.willText ? "The phone texts them now." : "No phone to text."}` };
+      }
+      await pushToHost(String(host._id), { ...alert, tag: `payment-${Date.now()}`, url: "/mag?open=payments" }, "payments");
     } catch (error: any) {
       console.error("payment alert:", error?.message ?? error);
     }
-    return res.status(200).json({ saved: true });
+    return res.status(200).json({ saved: true, ...(confirmed ? { confirmed: true } : {}) });
   } catch (error: any) {
     return res.status(500).json({ error: error.message });
   }

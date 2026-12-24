@@ -1,5 +1,5 @@
 import { parsePaymentText, paymentDedupeKey } from "../paymentText";
-import { HeldGuest, datesInNote, nameFit, suggestFor } from "../paymentMatch";
+import { HeldGuest, confirmsItself, datesInNote, nameFit, suggestFor } from "../paymentMatch";
 
 describe("reading the bank's text", () => {
   it("reads the two wordings Bank of America sends", () => {
@@ -68,5 +68,25 @@ describe("whose payment it is", () => {
     const gs = [guest("a", "Bob Roe", [["1", "2027-01-10", 70]]), guest("b", "Ann Lee", [["2", "2027-01-10", 70]])];
     expect(suggestFor(pay("Carla Diaz", 70), gs, none)).toBeNull();
     expect(suggestFor(pay("Carla Diaz", 70), [gs[0]], none)).toMatchObject({ why: "amount" });
+  });
+});
+
+describe("when it confirms itself", () => {
+  const gs = [guest("a", "Jane Roe", [["1", "2027-01-10", 150]])];
+  const auto = (payer: string, amount: number, list = gs, remembered = none) => {
+    const p = pay(payer, amount);
+    return confirmsItself(p, suggestFor(p, list, remembered), list);
+  };
+  it("the name fits and the total comes within a few dollars", () => {
+    expect(auto("Jane Roe", 150)).toBe(true);
+    expect(auto("JANE M ROE", 145)).toBe(true);
+    expect(auto("Jane Roe", 158)).toBe(true);
+    expect(auto("Carla Diaz", 150, gs, new Map([["carla diaz", "a"]]))).toBe(true);
+  });
+  it("never on the amount alone, nor far off the total", () => {
+    expect(auto("Carla Diaz", 150)).toBe(false);
+    expect(auto("Jane Roe", 130)).toBe(false);
+    expect(auto("Jane Roe", 200)).toBe(false);
+    expect(confirmsItself(pay("Jane Roe", 150), null, gs)).toBe(false);
   });
 });
