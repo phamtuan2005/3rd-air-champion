@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { format } from "date-fns";
 import { loadTemplate } from "../../../util/reminderTemplate";
-import { fetchPhoneStatus, makePhoneKey, phoneNextUrl, phoneAirbnbUrl, phonePaymentUrl, phoneRequestAlertUrl, turnPhoneOff } from "../../../util/reminderPhoneOperations";
+import { fetchPhoneStatus, makePhoneKey, phoneNextUrl, phoneAirbnbUrl, phoneAirbnbAppUrl, phonePaymentUrl, phoneRequestAlertUrl, turnPhoneOff } from "../../../util/reminderPhoneOperations";
 
 interface PhoneRemindersModalProps {
   token: string;
@@ -134,6 +134,9 @@ const PhoneRemindersModal = ({ token, onClose }: PhoneRemindersModalProps) => {
             already holds a key, and making another would stop its other macros. */}
         {status?.on && field("Payment texts address", phonePaymentUrl())}
         {status?.on && field("AirBnB texts address", phoneAirbnbUrl())}
+        {/* Its own address: only this one may say an alert came from AirBnB's
+            app, the one source a stranger cannot write (util/airbnbAlertText). */}
+        {status?.on && field("AirBnB app alerts address", phoneAirbnbAppUrl())}
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 

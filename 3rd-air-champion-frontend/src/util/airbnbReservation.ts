@@ -98,16 +98,25 @@ const LISTING_LINE = /^\s*([^\n•·]+?)\s*[•·]/;
 //
 // When a listing is renamed on AirBnB to something without "<Room> room", add
 // its new name here, in lower case.
-const LISTING_ROOMS: Record<string, string> = {
+//
+// Read off the five public listings on 2026-12-24, when only Chill still had
+// its name here: the other four had been retitled too, and King's new title,
+// "Gorgeous room", even read as a room called Gorgeous.
+export const LISTING_ROOMS: Record<string, string> = {
   "quiet queen": "Chill",
+  "gorgeous room": "King",
+  "balcony + private bath": "Queen",
+  "private bath": "Cute",
+  "opens to the yard": "Cozy",
 };
 
 // Which room a listing's name means, or undefined when it does not say.
 export const roomOfListing = (title: string): string | undefined => {
   const name = (title ?? "").trim();
-  const plain = name.match(/^([A-Za-z]+) room$/i);
-  if (plain) return plain[1];
-  return LISTING_ROOMS[name.toLowerCase()];
+  // The list first: "Gorgeous room" has the shape of a room's name and is King.
+  const listed = LISTING_ROOMS[name.toLowerCase()];
+  if (listed) return listed;
+  return name.match(/^([A-Za-z]+) room$/i)?.[1];
 };
 
 export const parseReservation = (text: string): ParsedReservation | null => {

@@ -2,8 +2,9 @@ import { nextGuestText } from "../util/autoBookTexts";
 import express, { Request } from "express";
 import Host from "../model/hostSchema";
 import Payment from "../model/paymentSchema";
-import AirbnbText from "../model/airbnbTextSchema";
 import { isAirbnbText, isSignInCode, syncSoon } from "../util/airbnbTextSync";
+import { readAirbnbAlert } from "../util/airbnbAlertText";
+import { saveAlert } from "../util/airbnbAlerts";
 import SentReminder from "../model/sentReminderSchema";
 import BookingRequest from "../model/bookingRequestSchema";
 import Room from "../model/roomSchema";
@@ -294,7 +295,14 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
 // with AirBnB now instead of at the next half hour (util/airbnbTextSync). The
 // sync books only what AirBnB's own calendar says, so a faked text can at most
 // make TiMag look sooner. text/plain, as /payment, for the same reason.
-phoneRouter.post("/airbnb", express.text({ type: "text/plain", limit: "4kb" }), async (req: Request, res: any) => {
+//
+// Also the AirBnB APP's notifications (host, 2026-12-24: "sometimes, the text
+// message did not arrive"), from a second macro, labelled as util/airbnbAlertText
+// describes. Those are read and checked, and one that says a booking is
+// confirmed can enter it. The phone's key is what vouches for them, and its
+// macro listens only to the AirBnB app; it posts to ?from=app, so a TEXT,
+// which anyone can send the phone, can never pass for one.
+phoneRouter.post("/airbnb", express.text({ type: "text/plain", limit: "32kb" }), async (req: Request, res: any) => {
   const ip = req.ip ?? "";
   if (tooManyMisses(ip)) return res.status(429).json({ error: "Too many wrong keys. Try again later." });
   const key = bearer(req);
@@ -309,9 +317,14 @@ phoneRouter.post("/airbnb", express.text({ type: "text/plain", limit: "4kb" }), 
       return res.status(401).json({ error: "Wrong key" });
     }
     const text = typeof req.body === "string" ? req.body : typeof req.body?.text === "string" ? req.body.text : "";
-    // Not stored, and no sync: it is not AirBnB's, or it is a sign-in code.
-    if (!isAirbnbText(text) || isSignInCode(text)) return res.status(200).json({ saved: false, syncing: false });
-    await AirbnbText.create({ host: host._id, text: text.slice(0, 1000) });
+    // Only the app macro's address says ?from=app (see the comment above).
+    const alert = readAirbnbAlert(text, houseClock(clockNow()).today, req.query.from === "app");
+    // Not stored, and no sync: it is not AirBnB's, or it is a sign-in code. A
+    // guest's message is theirs to word: "what is the passcode for the door?"
+    // is a question the host needs, not a code to drop.
+    if (!isAirbnbText(text) || (alert.kind !== "message" && isSignInCode(text)))
+      return res.status(200).json({ saved: false, syncing: false });
+    await saveAlert(host._id, text, alert);
     syncSoon(String(host._id));
     return res.status(200).json({ saved: true, syncing: true });
   } catch (error: any) {

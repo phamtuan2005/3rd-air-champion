@@ -43,6 +43,7 @@ import roomPagesRoute, { guidePagesRouter } from "./route/roomPagesRoute";
 import stayChangeRoute from "./route/stayChangeRoute";
 import stayChangeHostRoute from "./route/stayChangeHostRoute";
 import paymentHostRoute from "./route/paymentHostRoute";
+import airbnbAlertHostRoute from "./route/airbnbAlertHostRoute";
 import guestAppMessageRoute from "./route/guestAppMessageRoute";
 import { phoneRouter as reminderPhoneRoute, hostRouter as reminderPhoneHostRoute } from "./route/reminderPhoneRoute";
 import lastMinuteDealRoute from "./route/lastMinuteDealRoute";
@@ -214,6 +215,8 @@ const startServer = async () => {
     apiRouter.use("/guest-app-message", guestAppMessageRoute);
     // Payments received, read from the bank's texts by the host's phone.
     apiRouter.use("/payment-host", paymentHostRoute);
+    // What AirBnB's alerts to the host's phone came to (util/airbnbAlerts).
+    apiRouter.use("/airbnb-alert-host", airbnbAlertHostRoute);
     apiRouter.use("/reminder-phone-host", reminderPhoneHostRoute);
     apiRouter.use("/last-minute-deal", lastMinuteDealRoute);
     // Phone alerts for new booking requests (util/pushAlert).

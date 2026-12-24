@@ -23,6 +23,8 @@ export const phonePaymentUrl = () =>
 
 export const phoneAirbnbUrl = () =>
   new URL(`${BACKEND_ENDPOINT}/reminder-phone/airbnb`, window.location.origin).toString();
+/** For the AirBnB APP's alerts only: a text must never be able to pass as one. */
+export const phoneAirbnbAppUrl = () => `${phoneAirbnbUrl()}?from=app`;
 
 export const fetchPhoneStatus = async (token: string): Promise<{ on: boolean; since: string | null }> =>
   (await axios.get(`${BACKEND_ENDPOINT}/reminder-phone-host/status`, auth(token))).data;

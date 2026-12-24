@@ -329,7 +329,7 @@ describe("phone notifications", () => {
 
     it("a new phone hears both, and a cleaner's hours open Staffing", async () => {
       const { host } = await house();
-      expect((await subscribe(host)).body).toEqual({ on: true, topics: ["requests", "hours", "payments"] });
+      expect((await subscribe(host)).body).toEqual({ on: true, topics: ["requests", "hours", "payments", "airbnb"] });
       await hoursFrom(host);
       expect(sent).toHaveLength(1);
       expect(sent[0].payload).toMatchObject({
@@ -381,7 +381,7 @@ describe("phone notifications", () => {
       const endpoint = "https://fcm.googleapis.com/fcm/send/a2";
       await subscribe(a.host, endpoint);
       expect((await setTopics(b.host, endpoint, [])).status).toBe(400);
-      expect((await PushSubscription.findOne({ endpoint }).lean() as any).topics).toEqual(["requests", "hours", "payments"]);
+      expect((await PushSubscription.findOne({ endpoint }).lean() as any).topics).toEqual(["requests", "hours", "payments", "airbnb"]);
     });
   });
 });
