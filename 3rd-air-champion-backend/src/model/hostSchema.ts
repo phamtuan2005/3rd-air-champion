@@ -85,6 +85,9 @@ const hostSchema = new mongoose.Schema(
     // phone numbers and the door code, so it is shown once when made and never
     // stored. "" = no phone is set up, and the phone routes answer nothing.
     reminderPhoneKeyHash: { type: String, default: "" },
+    // The secret in the calendar addresses AirBnB imports to block the nights
+    // booked outside it (util/airbnbBlockFeed). "" until TiMag first shows them.
+    calendarExportToken: { type: String, default: "" },
     reminderPhoneKeyCreatedAt: { type: Date },
     phone: { type: String, default: "" },
     contactEmail: { type: String, default: "" },
