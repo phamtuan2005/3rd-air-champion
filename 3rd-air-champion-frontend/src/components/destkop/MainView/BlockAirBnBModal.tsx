@@ -182,12 +182,12 @@ const BlockAirBnBModal = ({ monthMap, rooms, blockedAirBnBDates, token, onDaysUp
       </h2>
 
       {/* Two tabs (host, 2026-12-24): what is still to block by hand, and
-          the calendar links that have AirBnB block it by itself. Once every
+          the links that export TiMag's calendar to AirBnB, so it blocks by itself. Once every
           room is linked the first one mostly stays empty. */}
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
         {([
           ["block", "To block", blockedAirBnBDates ? totalPending : 0],
-          ["links", "Calendar links", 0],
+          ["links", "Export to AirBnB", 0],
         ] as const).map(([key, label, count]) => (
           <button
             key={key}
