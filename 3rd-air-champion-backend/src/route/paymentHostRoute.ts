@@ -3,8 +3,9 @@ import mongoose from "mongoose";
 import Host from "../model/hostSchema";
 import Payment from "../model/paymentSchema";
 import { requireManager } from "../middleware/requireManager";
-import { suggestFor } from "../util/paymentMatch";
-import { PaymentError, confirmPayment, loadHeldGuests, loadPayers, rememberPayer } from "../util/payments";
+import { markedFor, readPayment } from "../util/paymentMatch";
+import { loadOpenRequests, markRequestPaid } from "../util/openRequests";
+import { PaymentError, confirmPayment, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, rememberPayer, withAsked } from "../util/payments";
 
 // TiMag's list of payments received (To Do → Payments). Behind the JWT gate
 // and requireManager: TiBook signs in too, and this is who paid what.
@@ -33,8 +34,19 @@ router.get("/", safe(async (_req, res, host) => {
     loadHeldGuests(host),
     loadPayers(host._id),
   ]);
+  // Read only when there is a payment to explain: TiMag asks for this list
+  // every time it comes to the front. A hint: without it the list still works.
+  const none = { asked: [], paid: [] };
+  const { asked, paid } = waiting.length > 0 ? await loadAsked(host).catch(() => none) : none;
+  const marked = waiting.length > 0 ? await loadHandMarked(host._id) : [];
+  const read = (waiting as any[]).map((p) => {
+    // Money the host already marked received: named, and offered to no stay.
+    const by = markedFor(p, marked, payers);
+    return by ? { suggestion: null, known: [], marked: by.name } : readPayment(p, guests, payers, asked, paid);
+  });
+  const shown = withAsked(guests, asked, new Set(read.flatMap((r) => r.suggestion?.stayIds ?? [])));
   res.status(200).json({
-    payments: (waiting as any[]).map((p) => ({
+    payments: (waiting as any[]).map((p, i) => ({
       id: String(p._id),
       payer: p.payer,
       amount: p.amount,
@@ -42,10 +54,24 @@ router.get("/", safe(async (_req, res, host) => {
       // Only when it could not be read: the host needs the words then.
       text: p.payer ? "" : p.text,
       receivedAt: p.createdAt,
-      suggestion: suggestFor(p, guests, payers),
+      // suggestion, and known: their stays that are not on hold.
+      ...read[i],
     })),
-    guests: guests.map(({ phone, ...g }) => ({ ...g, hasPhone: !!phone })),
+    guests: shown.map(({ phone, ...g }) => ({ ...g, hasPhone: !!phone })),
   });
+}));
+
+// To Do → Requests: who still waits for an answer, and who has not paid yet.
+router.get("/requests", safe(async (_req, res, host) => {
+  res.status(200).json({ requests: await loadOpenRequests(host) });
+}));
+
+// "Payment received" on one of those: books it if nobody had, marks every stay
+// in it paid and texts the guest. One tap (host, 2026-12-24).
+router.post("/requests/paid", safe(async (req, res, host) => {
+  const { id, total, sender } = req.body ?? {};
+  if (typeof id !== "string" || typeof total !== "number") return res.status(400).json({ error: "Which request?" });
+  res.status(200).json(await markRequestPaid(host, { id, total, sender: typeof sender === "string" ? sender.slice(0, 60) : undefined }));
 }));
 
 router.post("/:id/confirm", safe(async (req, res, host) => {

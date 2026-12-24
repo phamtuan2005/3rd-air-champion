@@ -68,11 +68,17 @@ const oneAtATime = <T>(key: string, run: () => Promise<T>): Promise<T> => {
   return next;
 };
 
-export const autoBookRequest = (request: any, now = new Date()): Promise<AutoBookResult> =>
-  oneAtATime(`${request.host}|${phoneKey(request.guestPhone)}`, () => bookIt(request, now));
+/**
+ * `byHost`: the host tapped "Payment received" on a request nobody had answered
+ * (util/openRequests). Booked the same way, whatever the off switch says, but
+ * the two texts below count as sent: that guest gets one text, the final
+ * confirmation, not "on hold, please pay" a moment before it.
+ */
+export const autoBookRequest = (request: any, now = new Date(), byHost = false): Promise<AutoBookResult> =>
+  oneAtATime(`${request.host}|${phoneKey(request.guestPhone)}`, () => bookIt(request, now, byHost));
 
-const bookIt = async (request: any, now: Date): Promise<AutoBookResult> => {
-  if (!autoBookEnabled()) return { booked: false, reason: "switched off" };
+const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBookResult> => {
+  if (!byHost && !autoBookEnabled()) return { booked: false, reason: "switched off" };
   const nights = Number(request.duration);
   if (!Number.isInteger(nights) || nights < 1) return { booked: false, reason: "no nights (wish list)" };
 
@@ -177,7 +183,7 @@ const bookIt = async (request: any, now: Date): Promise<AutoBookResult> => {
     {
       $set: {
         status: "confirmed",
-        autoBook: { at: now, guest: guest._id, newGuest, price, fees, creditUsed, welcomeTextedAt: null, confirmTextedAt: null },
+        autoBook: { at: now, guest: guest._id, newGuest, price, fees, creditUsed, welcomeTextedAt: byHost ? now : null, confirmTextedAt: byHost ? now : null },
       },
     },
   );

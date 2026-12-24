@@ -11,8 +11,8 @@ import Room from "../model/roomSchema";
 import { bookingRequestAlert } from "../util/bookingRequestAlert";
 import { requireManager } from "../middleware/requireManager";
 import { paymentDedupeKey, parsePaymentText } from "../util/paymentText";
-import { confirmPayment, loadHeldGuests, loadPayers, nextPaidText, paymentAlert } from "../util/payments";
-import { confirmsItself, suggestFor } from "../util/paymentMatch";
+import { confirmPayment, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, nextPaidText, paymentAlert } from "../util/payments";
+import { confirmsItself, markedFor, suggestFor } from "../util/paymentMatch";
 import { pushToHost } from "../util/pushAlert";
 import {
   PHONE_SENDER,
@@ -156,6 +156,50 @@ phoneRouter.post("/next", async (req: Request, res: any) => {
   }
 });
 
+// The guest's confirmation, seconds after the host's tap (host, 2026-12-24:
+// "text message send right the way to the guest", and of a half-hour wait, "no
+// business can accept"). /next hands out the same texts, but its macro also
+// does the reminders and comes round slowly; this one only ever has a
+// confirmation. Both claim a text as they hand it out, so having the two
+// macros on never sends one twice.
+//
+// ?wait=20 keeps the request open until there is a text to send, so the phone
+// has it a second after the tap instead of at its next round. Under 30 s: the
+// macro asks every 30, and CloudFront gives up on an answer after 30.
+export const MAX_WAIT_S = 20;
+phoneRouter.post("/confirmation", async (req: Request, res: any) => {
+  const ip = req.ip ?? "";
+  if (tooManyMisses(ip)) return res.status(429).json({ error: "Too many wrong keys. Try again later." });
+  const key = bearer(req);
+  if (!looksLikePhoneKey(key)) {
+    recordMiss(ip);
+    return res.status(401).json({ error: "Wrong key" });
+  }
+  // The phone hung up: hand out nothing more, or the text would be claimed
+  // with nobody there to send it.
+  let gone = false;
+  res.on("close", () => { gone = true; });
+  try {
+    const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) })
+      .select("_id name cancellationFullRefundDays cancellationHalfRefundDays")
+      .lean();
+    if (!host) {
+      recordMiss(ip);
+      return res.status(401).json({ error: "Wrong key" });
+    }
+    const until = Date.now() + Math.min(MAX_WAIT_S, Math.max(0, Number(req.query.wait) || 0)) * 1000;
+    while (!gone) {
+      // In /next's order: the booking confirmation before "payment received".
+      const text = (await nextGuestText(host, clockNow())) ?? (await nextPaidText(host._id, clockNow()));
+      if (text) return res.status(200).json({ due: true, ...text });
+      if (Date.now() >= until) return res.status(200).json({ due: false, reason: "Nothing to send." });
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  } catch (error: any) {
+    if (!gone) return res.status(500).json({ error: error.message });
+  }
+});
+
 // A text to the HOST, from the same phone, when a guest sends a booking
 // request (host, 2026-12-13: "we are able to send the text auto to the guest"
 // — so the phone that already does that can text them too). Free, unlike an
@@ -274,8 +318,13 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
     try {
       const [guests, payers] = await Promise.all([loadHeldGuests(host, clockNow()), loadPayers(host._id)]);
       const s = suggestFor(payment, guests, payers);
-      let alert = paymentAlert(payment, guests, payers);
-      if (s && confirmsItself(payment, s, guests)) {
+      const marked = markedFor(payment, await loadHandMarked(host._id, clockNow()), payers);
+      const auto = !!s && !marked && confirmsItself(payment, s, guests);
+      const none = { asked: [], paid: [] };
+      const { asked, paid } = auto ? none : await loadAsked(host, clockNow()).catch(() => none);
+      let alert = paymentAlert(payment, guests, payers, asked, paid);
+      if (marked) alert = { title: alert.title, body: `You already marked ${marked.name}'s payment received. Tap to look.` };
+      if (s && auto) {
         const done = await confirmPayment(host, String(saved._id), { guestId: s.guestId, stayIds: s.stayIds, textGuest: true }, clockNow());
         confirmed = true;
         const name = guests.find((g) => g.id === s.guestId)?.name ?? "";

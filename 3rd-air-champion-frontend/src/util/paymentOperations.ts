@@ -12,6 +12,8 @@ export interface PaymentStay {
   start: string; // yyyy-MM-dd
   nights: number;
   owed: number;
+  /** Accepted without a hold, so TiMag already calls it paid. Confirming records the money. */
+  paid?: boolean;
 }
 export interface PaymentGuest {
   id: string;
@@ -22,9 +24,18 @@ export interface PaymentGuest {
 }
 export interface PaymentSuggestion {
   guestId: string;
-  why: "remembered" | "name" | "first-name" | "amount";
+  why: "remembered" | "name" | "request" | "first-name" | "partly" | "amount";
   stayIds: string[];
   fit: "exact" | "short" | "over" | "choose";
+}
+/** The payer's own, but not on hold: a request to answer, or a stay already marked paid. */
+export interface PaymentKnownStay {
+  kind: "request" | "paid";
+  name: string;
+  room: string;
+  start: string; // yyyy-MM-dd
+  nights: number;
+  total: number;
 }
 export interface ReceivedPayment {
   id: string;
@@ -34,6 +45,10 @@ export interface ReceivedPayment {
   text: string;
   receivedAt: string;
   suggestion: PaymentSuggestion | null;
+  /** Missing from a server older than this screen. */
+  known?: PaymentKnownStay[];
+  /** The guest whose payment of this amount the host already marked received by hand. */
+  marked?: string;
 }
 export interface PaymentsWaiting {
   payments: ReceivedPayment[];

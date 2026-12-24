@@ -21,6 +21,11 @@ export const phoneRequestAlertUrl = () =>
 export const phonePaymentUrl = () =>
   new URL(`${BACKEND_ENDPOINT}/reminder-phone/payment`, window.location.origin).toString();
 
+// The guest's confirmation, seconds after "Payment received". The server holds
+// each ask up to 20 seconds until there is one (/confirmation).
+export const phoneConfirmationUrl = () =>
+  new URL(`${BACKEND_ENDPOINT}/reminder-phone/confirmation?wait=20`, window.location.origin).toString();
+
 export const phoneAirbnbUrl = () =>
   new URL(`${BACKEND_ENDPOINT}/reminder-phone/airbnb`, window.location.origin).toString();
 /** For the AirBnB APP's alerts only: a text must never be able to pass as one. */
