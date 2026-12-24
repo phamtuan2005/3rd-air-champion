@@ -19,6 +19,8 @@ import { getTodaySummary } from "../../../util/todaySummary";
 import PhoneRemindersModal from "./PhoneRemindersModal";
 import PaymentsReceived from "./PaymentsReceived";
 import { PaymentsWaiting, fetchPayments } from "../../../util/paymentOperations";
+import OpenRequests from "./OpenRequests";
+import { OpenRequest, fetchOpenRequests } from "../../../util/openRequestOperations";
 import AirbnbAlerts from "./AirbnbAlerts";
 import { AirbnbAlertList, alertsToHandle, fetchAirbnbAlerts } from "../../../util/airbnbAlertOperations";
 import LastMinuteDealRow from "./LastMinuteDealRow";
@@ -38,13 +40,15 @@ interface ToDoListProps {
   senderName?: string; // who's logged in — signs the cleaner text
   /** A payment was confirmed, or an AirBnB stay added: read the calendar again. */
   onPaid?: () => void;
-  /** Close the To Do and open Requests, from a payment that came for one. */
+  /** Close the To Do and open Requests, from a request or a payment that came for one. */
   onOpenRequests?: () => void;
+  /** Changes whenever a request arrives or is answered: read the open ones again. */
+  requestsKey?: string;
 }
 
-type TabKey = "reminders" | "cleaning" | "payments" | "airbnb";
+type TabKey = "reminders" | "cleaning" | "requests" | "payments" | "airbnb";
 
-const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid, onOpenRequests }: ToDoListProps) => {
+const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid, onOpenRequests, requestsKey }: ToDoListProps) => {
   // Reminders / Cleaning = today's actionable tasks.
   const [activeTab, setActiveTab] = useState<TabKey>("reminders");
   const [isPhoneOpen, setIsPhoneOpen] = useState(false);
@@ -103,6 +107,41 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
   useEffect(() => {
     if (paymentsSeen.current > 0) setPaymentsTick((t) => t + 1);
   }, [monthMap]);
+
+  // Requests still open. Read again when one arrives (requestsKey, from the
+  // poll MainView already runs), when the calendar changes, since accepting or
+  // unbooking a stay moves it, and when the app comes back.
+  const [openRequests, setOpenRequests] = useState<OpenRequest[]>([]);
+  const [requestsTick, setRequestsTick] = useState(0);
+  // What the last "Payment received" did. Keeps the tab there to say it when
+  // that was the only request, until the host looks at another tab.
+  const [requestDone, setRequestDone] = useState("");
+  useEffect(() => {
+    if (activeTab !== "requests") setRequestDone("");
+  }, [activeTab]);
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    const load = () =>
+      fetchOpenRequests(token)
+        .then((rows) => { if (live) setOpenRequests(rows); })
+        .catch(() => {});
+    load();
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [token, requestsTick, requestsKey, monthMap]);
+  const unanswered = openRequests.filter((r) => r.waitsFor === "answer").length;
+  // A guest newly waiting for an answer brings the tab to the front, once.
+  // Holds waiting for money do not: they can wait for weeks.
+  const unansweredSeen = useRef(0);
+  useEffect(() => {
+    if (unanswered > unansweredSeen.current) setActiveTab("requests");
+    unansweredSeen.current = unanswered;
+  }, [unanswered]);
 
   // AirBnB's alerts, checked by the server (util/airbnbAlertOperations). Read
   // again when the app comes back, as the payments are, and for the same reason.
@@ -399,7 +438,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
   useEffect(() => {
     if (autoTabDone.current || monthMap.size === 0) return;
     autoTabDone.current = true;
-    if (reminderBookings.length === 0 && cleaningItems.length > 0 && paymentsSeen.current === 0) setActiveTab("cleaning");
+    if (reminderBookings.length === 0 && cleaningItems.length > 0 && paymentsSeen.current === 0 && unansweredSeen.current === 0) setActiveTab("cleaning");
   }, [monthMap, reminderBookings, cleaningItems]);
 
 
@@ -432,6 +471,8 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     extrasLeft,
     pendingReminders,
     overduePayments: overdueHolds.length,
+    unansweredRequests: unanswered,
+    unpaidRequests: openRequests.length - unanswered,
   });
 
   const tabs: { key: TabKey; label: string; count: number }[] = [
@@ -439,6 +480,8 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     // beside it, which has always counted only what's outstanding.
     { key: "reminders", label: "Reminders", count: pendingReminders },
     { key: "cleaning", label: "Cleaning", count: cleaningCounts.max + extrasLeft },
+    // Only there while a request is open, like the two after it.
+    ...(openRequests.length > 0 || requestDone ? [{ key: "requests" as const, label: "Requests", count: openRequests.length }] : []),
     // Money promised and not arrived. Its own tab because it is chased at a
     // different moment from a reminder or a clean — and because a hold nobody
     // looks at is a room quietly not earning.
@@ -527,7 +570,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
       </div>
 
       <div
-        className={`mb-3 grid shrink-0 ${tabs.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl bg-gray-100 p-1`}
+        className={`mb-3 grid shrink-0 ${tabs.length === 3 || tabs.length === 5 ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl bg-gray-100 p-1`}
       >
         {tabs.map(({ key, label, count }) => (
           <button
@@ -678,6 +721,23 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
         </button>
       )}
       {isPhoneOpen && token && <PhoneRemindersModal token={token} onClose={() => setIsPhoneOpen(false)} />}
+
+      {shownTab === "requests" && token && (
+        <OpenRequests
+          requests={openRequests}
+          done={requestDone}
+          token={token}
+          senderName={senderName}
+          onChanged={(done = "") => {
+            setRequestDone(done);
+            setRequestsTick((t) => t + 1);
+            // A bank text for these stays was confirmed with them.
+            setPaymentsTick((t) => t + 1);
+            onPaid?.();
+          }}
+          onOpenRequests={onOpenRequests}
+        />
+      )}
 
       {shownTab === "airbnb" && token && (
         <AirbnbAlerts

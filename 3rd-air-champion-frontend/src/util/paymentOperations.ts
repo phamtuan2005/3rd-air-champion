@@ -47,6 +47,8 @@ export interface ReceivedPayment {
   suggestion: PaymentSuggestion | null;
   /** Missing from a server older than this screen. */
   known?: PaymentKnownStay[];
+  /** The guest whose payment of this amount the host already marked received by hand. */
+  marked?: string;
 }
 export interface PaymentsWaiting {
   payments: ReceivedPayment[];

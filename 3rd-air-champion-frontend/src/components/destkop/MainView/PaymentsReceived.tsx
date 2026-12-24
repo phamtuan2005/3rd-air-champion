@@ -96,7 +96,7 @@ const PaymentCard = ({
   const left = guest && stayIds.length > 0 ? leftToPay(payment, guest, stayIds) : null;
   const known = payment.known ?? [];
   // Money for a stay the host has already marked paid IS a guest's payment.
-  const alreadyPaid = !guestId && known.length > 0 && known.every((k) => k.kind === "paid");
+  const alreadyPaid = !guestId && (!!payment.marked || (known.length > 0 && known.every((k) => k.kind === "paid")));
   const willText = textGuest && !!guest?.hasPhone;
 
   const run = async (what: () => Promise<unknown>, paid: boolean) => {
@@ -126,6 +126,12 @@ const PaymentCard = ({
         </div>
         <p className="shrink-0 text-lg font-bold tabular-nums text-emerald-700">{dollars(payment.amount)}</p>
       </div>
+
+      {payment.marked && !picked && (
+        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-gray-800">
+          You already marked {payment.marked}'s payment received. If this is that money, clear it.
+        </p>
+      )}
 
       {known.length > 0 && !picked && <KnownStays known={known} onOpenRequests={onOpenRequests} />}
 

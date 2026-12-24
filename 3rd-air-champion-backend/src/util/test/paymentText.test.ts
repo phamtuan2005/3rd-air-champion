@@ -1,5 +1,5 @@
 import { parsePaymentText, paymentDedupeKey } from "../paymentText";
-import { AskedFor, HeldGuest, KnownStay, confirmsItself, datesInNote, nameFit, readPayment, suggestFor } from "../paymentMatch";
+import { AskedFor, HeldGuest, KnownStay, confirmsItself, datesInNote, markedFor, nameFit, readPayment, suggestFor } from "../paymentMatch";
 
 describe("reading the bank's text", () => {
   it("reads the two wordings Bank of America sends", () => {
@@ -187,5 +187,16 @@ describe("a payer TiMag half knows", () => {
     const paid: KnownStay = { kind: "paid", guestId: "r", name: "Rostam", room: "Chill", start: "2026-12-16", nights: 1, total: 60 };
     expect(read([], [], [paid]).known).toEqual([paid]);
     expect(read([], [asked({}, { open: true })], [paid]).known.every((k) => k.kind === "request")).toBe(true);
+  });
+});
+
+describe("money the host already marked received", () => {
+  const marked = [{ guestId: "r", name: "Rostam", amount: 360 }];
+  it("is known by the name and about the amount, or by a payer told before", () => {
+    expect(markedFor({ payer: "Rostam Dinyari", amount: 360 }, marked, new Map())?.guestId).toBe("r");
+    expect(markedFor({ payer: "Rostam Dinyari", amount: 355 }, marked, new Map())?.guestId).toBe("r");
+    expect(markedFor({ payer: "Rostam Dinyari", amount: 300 }, marked, new Map())).toBeNull();
+    expect(markedFor({ payer: "Carla Diaz", amount: 360 }, marked, new Map())).toBeNull();
+    expect(markedFor({ payer: "Carla Diaz", amount: 360 }, marked, new Map([["carla diaz", "r"]]))?.guestId).toBe("r");
   });
 });

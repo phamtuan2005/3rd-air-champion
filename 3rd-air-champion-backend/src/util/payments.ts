@@ -10,7 +10,7 @@ import { guestSignoff } from "../shared/generated/util/cleanerMessage";
 import { addNights, houseToday, keyOf } from "./houseNights";
 import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
 import { redirectHost } from "./hostRedirect";
-import { AskedFor, HeldGuest, HeldStay, KnownStay, payable, payerKey, readPayment } from "./paymentMatch";
+import { AskedFor, HandMarked, HeldGuest, HeldStay, KnownStay, payable, payerKey, readPayment } from "./paymentMatch";
 import { SEND_UNTIL_HOUR, houseClock, textablePhone } from "./reminderPhone";
 import { phoneKey } from "./usPhone";
 
@@ -27,6 +27,8 @@ const ASKED_BACK_DAYS = 60;
 const PAID_BACK_NIGHTS = 14;
 // A confirmation older than this is no longer news (as autoBookTexts).
 const TEXT_WINDOW_MS = 24 * 60 * 60 * 1000;
+// How long after the host's own tap a bank text can still be that money.
+const HAND_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -285,13 +287,78 @@ export const paidText = (o: {
 
 export class PaymentError extends Error {}
 
+/** Payments the host marked received by hand lately, for paymentMatch's markedFor. */
+export const loadHandMarked = async (hostId: any, now = new Date()): Promise<HandMarked[]> => {
+  const rows: any[] = await Payment.find({ host: hostId, byHand: true, status: "confirmed", confirmedAt: { $gte: new Date(now.getTime() - HAND_WINDOW_MS) } })
+    .populate("guest", "name alias")
+    .sort({ confirmedAt: -1 })
+    .lean();
+  return rows.filter((r) => r.guest).map((r) => ({ guestId: String(r.guest._id), name: r.guest.name ?? "", alias: r.guest.alias ?? "", amount: r.amount }));
+};
+
+// One confirmation at a time. A bank text and the host's tap for the same
+// stays are two different payments, so claiming the payment does not stop the
+// second: both would find the stays on hold, and the guest would be texted
+// twice. One server process, as in autoBookRequest, so a promise is enough.
+let last: Promise<unknown> = Promise.resolve();
+const oneAtATime = <T>(run: () => Promise<T>): Promise<T> => {
+  const next = last.then(run);
+  last = next.catch(() => {});
+  return next;
+};
+
+interface Confirming {
+  guestId: string;
+  stayIds: string[];
+  textGuest: boolean;
+  sender?: string;
+}
+
 /** The host's tap: marks the stays paid, remembers the payer, queues the text. */
-export const confirmPayment = async (
-  host: { _id: any; calendar?: any; name?: string },
-  paymentId: string,
-  o: { guestId: string; stayIds: string[]; textGuest: boolean; sender?: string },
-  now = new Date(),
-) => {
+export const confirmPayment = (host: { _id: any; calendar?: any; name?: string }, paymentId: string, o: Confirming, now = new Date()) =>
+  oneAtATime(() => confirmIt(host, paymentId, o, now));
+
+/**
+ * The same, for money the bank said nothing about: the host knows it came. If
+ * a bank text for exactly these stays IS waiting, that payment is confirmed,
+ * so it does not stay on the list asking who it is from.
+ */
+export const confirmByHand = (host: { _id: any; calendar?: any; name?: string }, o: Omit<Confirming, "textGuest">, now = new Date()) =>
+  oneAtATime(async () => {
+    const [guests, payers, waiting]: [HeldGuest[], Map<string, string>, any[]] = await Promise.all([
+      loadHeldGuests(host, now),
+      loadPayers(host._id),
+      Payment.find({ host: host._id, status: "new" }).sort({ createdAt: -1 }).limit(50).lean(),
+    ]);
+    const guest = guests.find((g) => g.id === o.guestId);
+    const stays = guest?.stays.filter((s) => o.stayIds.includes(s.id)) ?? [];
+    // On hold, every one of them: a second tap finds them paid and stops here.
+    if (!guest || stays.length === 0 || stays.length !== o.stayIds.length)
+      throw new PaymentError("Those stays are not on hold any more. Refresh and look again.");
+
+    if (waiting.length > 0) {
+      const { asked, paid } = await loadAsked(host, now);
+      const theirs = waiting.find((p) => {
+        const s = readPayment(p, guests, payers, asked, paid).suggestion;
+        return s && s.guestId === guest.id && s.fit === "exact" && s.why !== "amount" && s.stayIds.length === stays.length && s.stayIds.every((id) => o.stayIds.includes(id));
+      });
+      if (theirs) return confirmIt(host, String(theirs._id), { ...o, textGuest: true }, now);
+    }
+
+    const amount = round(Math.max(0, stays.reduce((s, x) => s + x.owed, 0) - guest.partPaid));
+    const made: any = await Payment.create({
+      host: host._id, dedupeKey: `hand|${stays[0].id}|${now.getTime()}`, text: "Marked received in TiMag", amount, byHand: true,
+    });
+    try {
+      return await confirmIt(host, String(made._id), { ...o, textGuest: true }, now);
+    } catch (error) {
+      // No bank text stands behind it, so it must not stay on the list as one.
+      await Payment.deleteOne({ _id: made._id, status: "new" });
+      throw error;
+    }
+  });
+
+const confirmIt = async (host: { _id: any; calendar?: any; name?: string }, paymentId: string, o: Confirming, now: Date) => {
   const held = await loadHeldGuests(host, now);
   let guest = held.find((g) => g.id === o.guestId);
   let stays = guest?.stays.filter((s) => o.stayIds.includes(s.id)) ?? [];

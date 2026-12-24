@@ -241,3 +241,18 @@ describe("getTodaySummary", () => {
     expect(lines.map((l) => l.tab)).toEqual(["cleaning", "reminders", "payments"]);
   });
 });
+
+describe("booking requests", () => {
+  it("asks for the answer before the cleaning, and for the money after it", () => {
+    const lines = getTodaySummary(input({ cleaningItems: [item()], unansweredRequests: 1, unpaidRequests: 3 })).filter((l) => l.tab);
+    expect(lines.map((l) => [l.text, l.tab])).toEqual([
+      ["Answer 1 booking request", "requests"],
+      ["Clean 1 room, nobody arrives into it today", "cleaning"],
+      ["Check payment for 3 booked requests", "requests"],
+    ]);
+  });
+
+  it("is not all done while a request is open", () => {
+    expect(getTodaySummary(input({ unpaidRequests: 1 })).map((l) => l.text)).toEqual(["Check payment for 1 booked request"]);
+  });
+});

@@ -29,6 +29,10 @@ const paymentSchema = new mongoose.Schema(
     message: { type: String, default: "" },
     phone: { type: String, default: "" },
     textedAt: { type: Date, default: null },
+    // The host tapped "Payment received" on a request, with no bank text to go
+    // by (util/openRequests). A bank text for the same money may still arrive
+    // later; this is how it is known for what it is (paymentMatch, markedFor).
+    byHand: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

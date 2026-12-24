@@ -330,6 +330,9 @@ const MainView = ({
   // Some counts can't be derived from monthMap alone: completed to-dos live in
   // localStorage, and the wish list is its own fetch.
   const [badgeTick, setBadgeTick] = useState(0);
+  // Which requests there are and where each stands, so the To Do reads its
+  // open ones again only when one arrived or was answered.
+  const [requestsKey, setRequestsKey] = useState("");
   useEffect(() => {
     setBadgeTick((t) => t + 1);
   }, [
@@ -960,7 +963,8 @@ const MainView = ({
     if (!token) return;
     const fetchCount = () => {
       fetchBookingRequestsByHost(hostId, token)
-        .then((reqs: { status: string }[]) => {
+        .then((reqs: { id: string; status: string }[]) => {
+          setRequestsKey((reqs ?? []).map((r) => `${r.id}${r.status}`).join());
           const count = (reqs ?? []).filter((r) => r.status === "pending").length;
           if (prevPendingCountRef.current !== null && count > prevPendingCountRef.current) {
             playAlert();
@@ -1890,6 +1894,7 @@ const MainView = ({
             token={token}
             senderName={senderName}
             onPaid={() => setIsCalendarLoading(true)}
+            requestsKey={requestsKey}
             onOpenRequests={() => {
               setIsTodoModalOpen(false);
               setIsRequestManagerOpen(true);
@@ -2044,6 +2049,7 @@ const MainView = ({
           token={token}
           senderName={senderName}
           onPaid={() => setIsCalendarLoading(true)}
+          requestsKey={requestsKey}
           onOpenRequests={() => {
             setIsTodoModalOpen(false);
             setIsRequestManagerOpen(true);

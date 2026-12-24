@@ -269,6 +269,25 @@ export const readPayment = (
 /** A few dollars off is a rounding or a fee, not another stay. */
 export const AUTO_TOLERANCE = 10;
 
+/** Money the host marked received by hand, on a request in the To Do. */
+export interface HandMarked {
+  guestId: string;
+  name: string;
+  alias?: string;
+  amount: number;
+}
+/**
+ * The bank's text can come after the host's own tap. It is the same money, so
+ * it must not confirm this guest's NEXT stay as well: a guest who asks for the
+ * same Mondays every month owes the same total each time.
+ */
+export const markedFor = (p: { payer: string; amount: number }, marked: HandMarked[], remembered: Map<string, string>): HandMarked | null =>
+  marked.find(
+    (m) =>
+      Math.abs(cents(m.amount) - cents(p.amount)) <= AUTO_TOLERANCE * 100 &&
+      (remembered.get(payerKey(p.payer)) === m.guestId || personFit(m, p.payer) > 0),
+  ) ?? null;
+
 /**
  * True when the host would only have tapped "confirm" anyway: the guest is
  * known by NAME (or a payer TiMag was told before), not by part of a name or

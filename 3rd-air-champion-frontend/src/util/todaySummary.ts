@@ -13,7 +13,7 @@ import { CleaningItem } from "./cleaningTasks";
 // Kept apart from the component so it can be tested: every number here is one
 // somebody acts on, and a summary that miscounts is worse than none.
 
-export type SummaryTab = "reminders" | "cleaning" | "payments";
+export type SummaryTab = "reminders" | "cleaning" | "requests" | "payments";
 
 export interface SummaryLine {
   text: string;
@@ -50,6 +50,9 @@ export interface TodaySummaryInput {
   extrasLeft: number;
   pendingReminders: number;
   overduePayments: number;
+  // Booking requests nobody has answered, and booked ones not paid yet.
+  unansweredRequests?: number;
+  unpaidRequests?: number;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -136,6 +139,8 @@ export const getTodaySummary = ({
   extrasLeft,
   pendingReminders,
   overduePayments,
+  unansweredRequests = 0,
+  unpaidRequests = 0,
 }: TodaySummaryInput): SummaryLine[] => {
   const pending = cleaningItems.filter((it) => !it.isCompleted);
   const due = pending.filter((it) => it.mustCleanToday).length;
@@ -156,7 +161,7 @@ export const getTodaySummary = ({
 
   const lines: SummaryLine[] = [];
 
-  if (!anyEmpty && rooms === 0 && extrasLeft === 0 && pendingReminders === 0 && overduePayments === 0) {
+  if (!anyEmpty && rooms === 0 && extrasLeft === 0 && pendingReminders === 0 && overduePayments === 0 && unansweredRequests === 0 && unpaidRequests === 0) {
     lines.push({
       text: vacancy.length ? "Every room is booked and nothing is left to do" : "All done for today",
       tab: null,
@@ -195,7 +200,11 @@ export const getTodaySummary = ({
     });
   }
 
-  // 3. Cleaning, in plain words. "Due before check-in" read as a deadline
+  // 3. A guest waiting for an answer, who may be asking somewhere else too.
+  if (unansweredRequests > 0)
+    lines.push({ text: `Answer ${plural(unansweredRequests, "booking request")}`, tab: "requests", tone: "warn" });
+
+  // 4. Cleaning, in plain words. "Due before check-in" read as a deadline
   // nobody could place; "ready for today's arrivals" says why it matters.
   const cleaning: string[] = [];
   if (due > 0) cleaning.push(`Get ${plural(due, "room")} ready for today's arrivals`);
@@ -214,7 +223,7 @@ export const getTodaySummary = ({
     });
   }
 
-  // 4. What changes how the cleaning is done.
+  // 5. What changes how the cleaning is done.
   if (unassignedRooms > 0)
     lines.push({ text: `Find a cleaner for ${plural(unassignedRooms, "room")}`, tab: "cleaning", tone: "warn" });
   const order: string[] = [];
@@ -222,9 +231,11 @@ export const getTodaySummary = ({
   if (late > 0) order.push(`${plural(late, "late checkout")}: clean ${late === 1 ? "that room" : "those rooms"} last`);
   if (order.length) lines.push({ text: order.join(" · "), tab: "cleaning", tone: "plain" });
 
-  // 5. Texts and money.
+  // 6. Texts and money.
   if (pendingReminders > 0)
     lines.push({ text: `Send ${plural(pendingReminders, "reminder")} for tomorrow`, tab: "reminders", tone: "plain" });
+  if (unpaidRequests > 0)
+    lines.push({ text: `Check payment for ${plural(unpaidRequests, "booked request")}`, tab: "requests", tone: "plain" });
   if (overduePayments > 0)
     lines.push({ text: `Chase ${plural(overduePayments, "overdue payment")}`, tab: "payments", tone: "warn" });
 
