@@ -15,6 +15,8 @@ export interface HeldStay {
   start: string; // yyyy-MM-dd
   nights: number;
   owed: number;
+  /** Already marked paid. Never matched on its own, only through its request (AskedFor). */
+  paid?: boolean;
 }
 export interface HeldGuest {
   id: string;
@@ -47,10 +49,29 @@ export interface KnownStay {
   nights: number;
   total: number;
 }
+/**
+ * What a guest asked for in one go, as TiMag's Requests shows it: one name, one
+ * total, however many stays. Host, 2026-12-24: "You just go to request and
+ * check name, total amount".
+ */
+export interface AskedFor {
+  /** "" for a request from a phone that is not on the guest list. */
+  guestId: string;
+  name: string;
+  alias?: string;
+  /** The name typed on the request, which may be fuller than the one on file. */
+  asked?: string;
+  phone: string;
+  partPaid: number;
+  /** Money of theirs was confirmed after they asked, so a paid stay here is really paid. */
+  settled: boolean;
+  /** open: not answered yet, so on no calendar. */
+  stays: (HeldStay & { open?: boolean })[];
+}
 export interface Suggestion {
   guestId: string;
-  /** Why this guest: told before, the name fits, only the first name, part of the name, only the amount. */
-  why: "remembered" | "name" | "first-name" | "partly" | "amount";
+  /** Why this guest: told before, the name fits, their request's name and total, only the first name, part of the name, only the amount. */
+  why: "remembered" | "name" | "request" | "first-name" | "partly" | "amount";
   stayIds: string[];
   /** exact: pays those stays in full. short / over: it does not come out even. choose: several ways. */
   fit: "exact" | "short" | "over" | "choose";
@@ -86,9 +107,11 @@ export const nameFit = (guest: string, payer: string): 0 | 1 | 2 => {
  *  1  one name, and an initial that agrees: "Jane R" and "Jane Roe"
  *  0  no
  */
-const personFit = (g: { name: string; alias?: string }, payer: string): 0 | 1 | 2 | 3 => {
+type Named = { name: string; alias?: string; asked?: string };
+const namesOf = (g: Named) => [g.name, g.alias ?? "", g.asked ?? ""];
+const personFit = (g: Named, payer: string): 0 | 1 | 2 | 3 => {
   let best: 0 | 1 | 2 | 3 = 0;
-  for (const name of [g.name, g.alias ?? ""]) {
+  for (const name of namesOf(g)) {
     const fit = nameFit(name, payer);
     const now = fit === 2 ? 3 : fit === 1 ? 2 : initialFits(name, payer) ? 1 : 0;
     if (now > best) best = now;
@@ -105,9 +128,9 @@ const initialFits = (a: string, b: string): boolean => {
   return agree(words(a), words(b)) || agree(words(b), words(a));
 };
 /** The same first name with something else after it: "Jane Nurse", "Jane Smith". */
-const sameFirstName = (g: { name: string; alias?: string }, payer: string): boolean => {
+const sameFirstName = (g: Named, payer: string): boolean => {
   const first = words(payer)[0] ?? "";
-  return first.length > 1 && [g.name, g.alias ?? ""].some((n) => words(n)[0] === first);
+  return first.length > 1 && namesOf(g).some((n) => words(n)[0] === first);
 };
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -153,7 +176,7 @@ const pickStays = (stays: HeldStay[], money: number, note: string): { stayIds: s
 
 /** The one guest this is most plainly from, or null when nobody or several fit. */
 export const suggestFor = (p: PaymentToMatch, guests: HeldGuest[], remembered: Map<string, string>): Suggestion | null => {
-  const withStays = guests.filter((g) => g.stays.length > 0);
+  const withStays = guests.map((g) => ({ ...g, stays: g.stays.filter((s) => !s.paid) })).filter((g) => g.stays.length > 0);
   const as = (g: HeldGuest, why: Suggestion["why"]): Suggestion => ({
     guestId: g.id,
     why,
@@ -162,8 +185,12 @@ export const suggestFor = (p: PaymentToMatch, guests: HeldGuest[], remembered: M
   const known = p.payer ? remembered.get(payerKey(p.payer)) : undefined;
   if (known) {
     const g = withStays.find((x) => x.id === known);
+    if (g) return as(g, "remembered");
     // Somebody TiMag knows with nothing on hold: do not offer it to a stranger.
-    return g ? as(g, "remembered") : null;
+    // A guest of the same name is no stranger (one person, on file twice), but
+    // the host looks first.
+    const same = withStays.filter((x) => personFit(x, p.payer) > 0);
+    return same.length === 1 ? as(same[0], "partly") : null;
   }
   // Two people the name could be: only the total can tell them apart, and that
   // is a guess the host looks at (confirmsItself never takes "partly").
@@ -193,16 +220,15 @@ export const suggestFor = (p: PaymentToMatch, guests: HeldGuest[], remembered: M
   return null;
 };
 
-/**
- * The payer's stays that are not on hold. Requests first; a paid stay only
- * when there is no request, since every returning guest has paid ones.
- */
-const elsewhere = (p: PaymentToMatch, known: KnownStay[], remembered: Map<string, string>): KnownStay[] => {
+/** Can be confirmed from a payment: every stay is on the calendar, and none has had its money. */
+export const payable = (r: AskedFor) => r.stays.length > 0 && r.stays.every((s) => !s.open && !(s.paid && r.settled));
+
+/** The requests of this payer, the best fitting name only. */
+const askedBy = (p: PaymentToMatch, asked: AskedFor[], remembered: Map<string, string>): AskedFor[] => {
   const who = p.payer ? remembered.get(payerKey(p.payer)) : undefined;
-  const sure = known.filter((k) => (!!who && k.guestId === who) || personFit(k, p.payer) > 0);
-  const theirs = sure.length > 0 || who ? sure : known.filter((k) => sameFirstName(k, p.payer));
-  const requests = theirs.filter((k) => k.kind === "request");
-  return (requests.length > 0 ? requests : theirs).sort((a, z) => a.start.localeCompare(z.start)).slice(0, 4);
+  const fits = asked.map((r) => ({ r, fit: who && r.guestId === who ? 4 : personFit(r, p.payer) || (sameFirstName(r, p.payer) ? 0.5 : 0) }));
+  const best = Math.max(0, ...fits.map((x) => x.fit));
+  return best > 0 ? fits.filter((x) => x.fit === best).map((x) => x.r) : [];
 };
 
 /** Who a payment is from, and what else of theirs it may be for. */
@@ -210,13 +236,34 @@ export const readPayment = (
   p: PaymentToMatch,
   guests: HeldGuest[],
   remembered: Map<string, string>,
-  known: KnownStay[],
+  asked: AskedFor[],
+  paid: KnownStay[],
 ): { suggestion: Suggestion | null; known: KnownStay[] } => {
   const s = suggestFor(p, guests, remembered);
   if (s && s.fit === "exact" && (s.why === "remembered" || s.why === "name" || s.why === "first-name")) return { suggestion: s, known: [] };
-  const theirs = elsewhere(p, known, remembered);
+
+  // The name and the total of one request: all of its stays, whether they are
+  // on hold or were accepted without a hold.
+  const evenTo = (r: AskedFor) => sum(r.stays) === cents(p.amount) + cents(r.partPaid);
+  const theirs = askedBy(p, asked, remembered);
+  const even = askedBy(p, asked.filter(evenTo), remembered);
+  if (even.length === 1 && payable(even[0]))
+    return { suggestion: { guestId: even[0].guestId, why: "request", stayIds: even[0].stays.map((x) => x.id), fit: "exact" }, known: [] };
+
+  // Only to be named. The request with the right total alone, if there is one;
+  // a stay already marked paid only when no request is open, since every
+  // returning guest has those.
+  const open = (even.length > 0 ? even : theirs).flatMap((r) =>
+    r.stays
+      .filter((x) => x.open)
+      .map((x): KnownStay => ({ kind: "request", guestId: r.guestId, name: r.name, room: x.room, start: x.start, nights: x.nights, total: x.owed })),
+  );
+  const who = p.payer ? remembered.get(payerKey(p.payer)) : undefined;
+  const sure = paid.filter((k) => (!!who && k.guestId === who) || personFit(k, p.payer) > 0);
+  const paidTheirs = sure.length > 0 || who ? sure : paid.filter((k) => sameFirstName(k, p.payer));
+  const known = (open.length > 0 ? open : paidTheirs).sort((a, z) => a.start.localeCompare(z.start)).slice(0, 12);
   // A payer TiMag can name is not a stranger who happens to owe the same.
-  return { suggestion: s?.why === "amount" && theirs.length > 0 ? null : s, known: theirs };
+  return { suggestion: s?.why === "amount" && known.length > 0 ? null : s, known };
 };
 
 /** A few dollars off is a rounding or a fee, not another stay. */
@@ -225,12 +272,12 @@ export const AUTO_TOLERANCE = 10;
 /**
  * True when the host would only have tapped "confirm" anyway: the guest is
  * known by NAME (or a payer TiMag was told before), not by part of a name or
- * the amount alone,
+ * the amount alone, nor through a request, whose stays may be marked paid already,
  * and what they paid comes within AUTO_TOLERANCE of what those stays owe. A
  * few dollars short still confirms; the guest's text then says what is left.
  */
 export const confirmsItself = (p: PaymentToMatch, s: Suggestion | null, guests: HeldGuest[]): boolean => {
-  if (!s || s.why === "amount" || s.why === "partly" || s.stayIds.length === 0) return false;
+  if (!s || s.why === "amount" || s.why === "partly" || s.why === "request" || s.stayIds.length === 0) return false;
   const g = guests.find((x) => x.id === s.guestId);
   if (!g) return false;
   const owed = sum(g.stays.filter((x) => s.stayIds.includes(x.id)));

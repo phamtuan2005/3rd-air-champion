@@ -18,6 +18,7 @@ import {
 
 const WHY: Record<string, string> = {
   remembered: "They paid for this guest before.",
+  request: "The name and the total match their request.",
   "first-name": "Only one name matches. Check it is them.",
   partly: "Only part of the name matches. Check it is them.",
   amount: "A different name, but the amount matches. Check it is them.",
@@ -153,7 +154,7 @@ const PaymentCard = ({
                 ))}
             </select>
           </label>
-          {!picked && s && WHY[s.why] && <p className="mt-1 text-sm font-semibold text-amber-700">{WHY[s.why]}</p>}
+          {!picked && s && WHY[s.why] && <p className={`mt-1 text-sm font-semibold ${s.why === "request" ? "text-emerald-700" : "text-amber-700"}`}>{WHY[s.why]}</p>}
 
           {guest && (
             <div className="mt-2 flex flex-col gap-1">
@@ -175,6 +176,7 @@ const PaymentCard = ({
                     />
                     <span className="min-w-0 flex-1">
                       <b>{x.room}</b> · {format(from, "MMM d")} to {format(addDays(from, x.nights), "MMM d")}
+                      {x.paid && <span className="text-gray-500"> · marked paid</span>}
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums">{dollars(x.owed)}</span>
                   </label>

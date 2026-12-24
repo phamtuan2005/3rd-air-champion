@@ -4,7 +4,7 @@ import Host from "../model/hostSchema";
 import Payment from "../model/paymentSchema";
 import { requireManager } from "../middleware/requireManager";
 import { readPayment } from "../util/paymentMatch";
-import { PaymentError, confirmPayment, loadHeldGuests, loadKnownStays, loadPayers, rememberPayer } from "../util/payments";
+import { PaymentError, confirmPayment, loadAsked, loadHeldGuests, loadPayers, rememberPayer, withAsked } from "../util/payments";
 
 // TiMag's list of payments received (To Do → Payments). Behind the JWT gate
 // and requireManager: TiBook signs in too, and this is who paid what.
@@ -35,9 +35,12 @@ router.get("/", safe(async (_req, res, host) => {
   ]);
   // Read only when there is a payment to explain: TiMag asks for this list
   // every time it comes to the front. A hint: without it the list still works.
-  const known = waiting.length > 0 ? await loadKnownStays(host).catch(() => []) : [];
+  const none = { asked: [], paid: [] };
+  const { asked, paid } = waiting.length > 0 ? await loadAsked(host).catch(() => none) : none;
+  const read = (waiting as any[]).map((p) => readPayment(p, guests, payers, asked, paid));
+  const shown = withAsked(guests, asked, new Set(read.flatMap((r) => r.suggestion?.stayIds ?? [])));
   res.status(200).json({
-    payments: (waiting as any[]).map((p) => ({
+    payments: (waiting as any[]).map((p, i) => ({
       id: String(p._id),
       payer: p.payer,
       amount: p.amount,
@@ -46,9 +49,9 @@ router.get("/", safe(async (_req, res, host) => {
       text: p.payer ? "" : p.text,
       receivedAt: p.createdAt,
       // suggestion, and known: their stays that are not on hold.
-      ...readPayment(p, guests, payers, known),
+      ...read[i],
     })),
-    guests: guests.map(({ phone, ...g }) => ({ ...g, hasPhone: !!phone })),
+    guests: shown.map(({ phone, ...g }) => ({ ...g, hasPhone: !!phone })),
   });
 }));
 

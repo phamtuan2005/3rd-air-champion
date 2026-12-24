@@ -12,6 +12,8 @@ export interface PaymentStay {
   start: string; // yyyy-MM-dd
   nights: number;
   owed: number;
+  /** Accepted without a hold, so TiMag already calls it paid. Confirming records the money. */
+  paid?: boolean;
 }
 export interface PaymentGuest {
   id: string;
@@ -22,7 +24,7 @@ export interface PaymentGuest {
 }
 export interface PaymentSuggestion {
   guestId: string;
-  why: "remembered" | "name" | "first-name" | "partly" | "amount";
+  why: "remembered" | "name" | "request" | "first-name" | "partly" | "amount";
   stayIds: string[];
   fit: "exact" | "short" | "over" | "choose";
 }

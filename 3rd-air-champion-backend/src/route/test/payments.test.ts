@@ -208,6 +208,46 @@ it("says which request a payment is for, marks nothing paid, and finds the stay 
   expect(again.known).toEqual([]);
 });
 
+// The request in the host's own screenshot: six Mondays in Chill, $360 in all,
+// accepted at 11:18, paid at 11:28.
+it.each([true, false])("knows an accepted request of six stays by its name and total (on hold: %s)", async (reserved) => {
+  const h = await house();
+  const chill: any = await new Room({ host: h.host, name: "Chill", price: 70, roomCode: "C1" }).save();
+  const rostam: any = await new Guest({ name: "Rostam", phone: "(408) 555-0199", host: h.host, numberOfGuests: 1, pricing: [{ room: chill._id, price: 60 }] }).save();
+  const starts = [0, 14, 21, 28, 35, 42].map((n) => addNights(arrival, n));
+  const book = (start: string, held: boolean) =>
+    dayResolvers.Mutation.bookDays(null, {
+      calendar: h.calendar, date: `${start}T00:00:00`, guest: rostam._id, isAirBnB: false, numberOfGuests: 1, room: chill._id, duration: 1, reserved: held,
+    } as any);
+  for (const start of starts) {
+    await BookingRequest.create({ host: h.host, guestName: "Rostam", guestPhone: "4085550199", date: new Date(`${start}T00:00:00Z`), room: chill._id, duration: 1, numberOfGuests: 1, status: "confirmed" });
+    await book(start, reserved);
+  }
+  // An older stay of his, not in this request, on hold too: $420 on hold, $360 paid.
+  await book(addNights(arrival, 7), true);
+
+  expect((await text(h.key, 'BofA: Rostam Dinyari sent you $360.00 for "Mon". STOP to end account texts')).body).toEqual({ saved: true });
+  const { payments, guests } = (await list()).body;
+  const p = payments[0];
+  expect(p.suggestion).toMatchObject({ guestId: String(rostam._id), why: "request", fit: "exact" });
+  const his = guests.find((g: any) => g.id === String(rostam._id));
+  expect(his.stays.filter((s: any) => p.suggestion.stayIds.includes(s.id)).map((s: any) => s.start).sort()).toEqual(starts);
+  expect((await next(h.key)).body.due).toBe(false); // nothing is texted before the tap
+
+  expect((await request(app).post(`/payment-host/${p.id}/confirm`).send({ guestId: his.id, stayIds: p.suggestion.stayIds })).status).toBe(200);
+  const sent = (await next(h.key)).body;
+  expect(sent.phone).toBe("+14085550199");
+  expect(sent.message).toContain("I received your payment of $360");
+  expect(sent.message.match(/1 night, Chill/g)).toHaveLength(6);
+  // The stay that was not in the request is still on hold, and so is Jane's.
+  expect((await held(h.calendar)).filter(Boolean)).toHaveLength(3);
+
+  // The same request is not offered for his next payment.
+  await text(h.key, "BofA: Rostam Dinyari sent you $360.00. STOP to end account texts", "later");
+  const later = (await list()).body.payments[0];
+  expect(later.suggestion?.why).not.toBe("request");
+});
+
 it("says so when the payer's stay is already marked paid, even with another held the same night", async () => {
   const h = await house();
   const cute: any = await new Room({ host: h.host, name: "Cute", price: 60, roomCode: "C1" }).save();

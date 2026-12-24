@@ -10,7 +10,7 @@ import { guestSignoff } from "../shared/generated/util/cleanerMessage";
 import { addNights, houseToday, keyOf } from "./houseNights";
 import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
 import { redirectHost } from "./hostRedirect";
-import { HeldGuest, HeldStay, KnownStay, payerKey, readPayment } from "./paymentMatch";
+import { AskedFor, HeldGuest, HeldStay, KnownStay, payable, payerKey, readPayment } from "./paymentMatch";
 import { SEND_UNTIL_HOUR, houseClock, textablePhone } from "./reminderPhone";
 import { phoneKey } from "./usPhone";
 
@@ -21,6 +21,8 @@ import { phoneKey } from "./usPhone";
 // A stay already over can still be unpaid; a year ahead covers every booking.
 const BACK_NIGHTS = 60;
 const AHEAD_NIGHTS = 400;
+// A request older than this is no longer what today's money is for.
+const ASKED_BACK_DAYS = 60;
 // A stay marked paid before its money came: only recent ones are worth naming.
 const PAID_BACK_NIGHTS = 14;
 // A confirmation older than this is no longer news (as autoBookTexts).
@@ -34,7 +36,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
  * pays for those, never the guest.
  */
 const staysStarting = (days: any[], want: (b: any) => boolean) => {
-  const out: { key: string; guest: any; stay: HeldStay }[] = [];
+  const out: { key: string; guest: any; held: boolean; stay: HeldStay }[] = [];
   const seen = new Set<string>();
   for (const day of days) {
     const start = keyOf(day.date);
@@ -47,10 +49,25 @@ const staysStarting = (days: any[], want: (b: any) => boolean) => {
       const last = b.endDate ? keyOf(b.endDate) : start;
       const nights = Math.max(1, Math.round((Date.parse(last) - Date.parse(start)) / 86_400_000) + 1);
       const fees = (b.fees ?? []).reduce((s: number, f: any) => s + (Number(f.amount) || 0), 0);
-      out.push({ key, guest: b.guest, stay: { id: String(b._id), room: b.room.name ?? "Room", start, nights, owed: round((Number(b.price) || 0) * nights + fees) } });
+      out.push({ key, guest: b.guest, held: !!b.reserved, stay: { id: String(b._id), room: b.room.name ?? "Room", start, nights, owed: round((Number(b.price) || 0) * nights + fees) } });
     }
   }
   return out;
+};
+
+// Credit taken off when the server booked it is on the request, not on the
+// stay (util/autoBookRequest), and the guest was told the lower total.
+const takeOffCredit = async (hostId: any, guestIds: string[], stayKey: Map<string, HeldStay>) => {
+  const credited: any[] = await BookingRequest.find({
+    host: hostId,
+    "autoBook.guest": { $in: guestIds },
+    "autoBook.creditUsed": { $gt: 0 },
+    status: "confirmed",
+  }).lean();
+  for (const r of credited) {
+    const stay = stayKey.get(`${r.autoBook.guest}|${r.room}|${keyOf(r.date)}`);
+    if (stay) stay.owed = round(Math.max(0, stay.owed - Number(r.autoBook.creditUsed)));
+  }
 };
 
 /** Every guest with a held stay, and what each stay still costs them. */
@@ -78,18 +95,7 @@ export const loadHeldGuests = async (host: { _id: any; calendar?: any }, now = n
   }
   if (guests.size === 0) return [];
 
-  // Credit taken off when the server booked it is on the request, not on the
-  // stay (util/autoBookRequest), and the guest was told the lower total.
-  const credited: any[] = await BookingRequest.find({
-    host: host._id,
-    "autoBook.guest": { $in: [...guests.keys()] },
-    "autoBook.creditUsed": { $gt: 0 },
-    status: "confirmed",
-  }).lean();
-  for (const r of credited) {
-    const stay = stayKey.get(`${r.autoBook.guest}|${r.room}|${keyOf(r.date)}`);
-    if (stay) stay.owed = round(Math.max(0, stay.owed - Number(r.autoBook.creditUsed)));
-  }
+  await takeOffCredit(host._id, [...guests.keys()], stayKey);
 
   const parts: any[] = await Payment.find({ host: host._id, status: "part" }).lean();
   for (const p of parts) {
@@ -100,64 +106,119 @@ export const loadHeldGuests = async (host: { _id: any; calendar?: any }, now = n
 };
 
 /**
- * What a payer may be paying for that is not on hold (util/paymentMatch,
- * KnownStay). Rostam's $360 arrived for his request and TiMag only asked who
- * he was (host, 2026-12-24): a request the server could not book by itself
- * (util/autoBookRequest) is on no calendar, so nothing here knew his name.
- *
- * To be named only. Nothing on this list can be marked paid from a payment.
+ * What TiMag's Requests shows, for matching a payment to it, and the stays
+ * already marked paid. Rostam asked for six Mondays, $360, was accepted, paid
+ * ten minutes later, and TiMag asked who he was (host, 2026-12-24): only stays
+ * on hold were ever looked at, never the request with his name and his total.
  */
-export const loadKnownStays = async (host: { _id: any; calendar?: any }, now = new Date()): Promise<KnownStay[]> => {
+export const loadAsked = async (host: { _id: any; calendar?: any }, now = new Date()): Promise<{ asked: AskedFor[]; paid: KnownStay[] }> => {
   const today = houseToday(now);
-  const [requests, rooms, days]: [any[], any[], any[]] = await Promise.all([
+  const [requests, rooms, people, days]: [any[], any[], any[], any[]] = await Promise.all([
     BookingRequest.find({
       host: host._id,
-      status: { $in: ["pending", "reserved"] },
       duration: { $gte: 1 }, // 0 nights is a wish-list request
-      date: { $gte: new Date(`${today}T00:00:00Z`) },
-    }).lean(),
+      $or: [
+        { status: { $in: ["pending", "reserved"] }, date: { $gte: new Date(`${today}T00:00:00Z`) } },
+        { status: "confirmed", createdAt: { $gte: new Date(now.getTime() - ASKED_BACK_DAYS * 24 * 60 * 60 * 1000) } },
+      ],
+    }).sort({ date: 1 }).lean(),
     Room.find({ host: host._id }).select("name price").lean(),
+    Guest.find({ host: redirectHost(String(host._id)) }).select("name alias phone pricing loyaltyDiscountPerNight").lean(),
     host.calendar
       ? Day.find({
           calendar: host.calendar,
-          date: { $gte: new Date(`${addNights(today, -PAID_BACK_NIGHTS)}T00:00:00Z`), $lt: new Date(`${addNights(today, AHEAD_NIGHTS)}T00:00:00Z`) },
-          // One booking that is not held: `"bookings.reserved": { $ne: true }`
-          // would skip a night because ANOTHER room on it is.
-          bookings: { $elemMatch: { reserved: { $ne: true } } },
+          date: { $gte: new Date(`${addNights(today, -BACK_NIGHTS)}T00:00:00Z`), $lt: new Date(`${addNights(today, AHEAD_NIGHTS)}T00:00:00Z`) },
+          "bookings.0": { $exists: true },
         })
-          .populate("bookings.guest", "name alias")
+          .select("date bookings._id bookings.guest bookings.room bookings.startDate bookings.endDate bookings.price bookings.fees bookings.reserved")
+          .populate("bookings.guest", "name alias phone")
           .populate("bookings.room", "name")
           .sort({ date: 1 })
           .lean()
       : Promise.resolve([]),
   ]);
+  const booked = staysStarting(days, () => true);
+  await takeOffCredit(host._id, [...new Set(booked.map((b) => String(b.guest._id)))], new Map(booked.map((b) => [b.key, b.stay])));
 
-  const paid = staysStarting(days, (b) => !b.reserved).map(
-    ({ guest, stay }): KnownStay => ({
+  const since = addNights(today, -PAID_BACK_NIGHTS);
+  const paid = booked
+    .filter((b) => !b.held && b.stay.start >= since)
+    .map(({ guest, stay }): KnownStay => ({
       kind: "paid", guestId: String(guest._id), name: guest.name ?? "", alias: guest.alias ?? "",
       room: stay.room, start: stay.start, nights: stay.nights, total: stay.owed,
-    }),
-  );
-  if (requests.length === 0) return paid;
+    }));
+  if (requests.length === 0) return { asked: [], paid };
 
-  // Found by phone, as the booking will find them, so the total is at their rate.
-  const byPhone = new Map(
-    (await Guest.find({ host: redirectHost(String(host._id)) }).select("name alias phone pricing loyaltyDiscountPerNight").lean()).map(
-      (g: any) => [phoneKey(g.phone), g] as const,
-    ),
-  );
-  const asked = requests.map((r): KnownStay => {
-    const g: any = byPhone.get(phoneKey(r.guestPhone));
+  // Found by phone, as the booking finds them, so the total is at their rate.
+  const byPhone = new Map(people.map((g) => [phoneKey(g.phone), g] as const));
+  const byId = new Map(people.map((g) => [String(g._id), g] as const));
+  const money: any[] = await Payment.find({ host: host._id, status: { $in: ["part", "confirmed"] }, guest: { $ne: null } })
+    .select("guest amount status confirmedAt")
+    .lean();
+
+  // One card per phone and day sent, as the Requests screen groups them, so
+  // the total here is the total the host reads there.
+  const cards = new Map<string, { asked: AskedFor; at: number }>();
+  for (const r of requests) {
+    const g: any = byId.get(String(r.autoBook?.guest ?? "")) ?? byPhone.get(phoneKey(r.guestPhone));
+    const id = g ? String(g._id) : "";
+    const start = keyOf(r.date);
     const room = rooms.find((x) => String(x._id) === String(r.room));
-    // A $0 rate is family's, and stays $0.
-    const rate = Number(g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price ?? room?.price ?? 0);
-    const off = loyaltyFee(Number(g?.loyaltyDiscountPerNight) || 0, r.duration)?.amount ?? 0;
-    return {
-      kind: "request", guestId: g ? String(g._id) : "", name: r.guestName, alias: g?.name ?? "",
-      room: room?.name ?? "Room", start: keyOf(r.date), nights: r.duration, total: round(rate * r.duration + off),
+    let stay: AskedFor["stays"][number] | undefined;
+    if (r.status === "confirmed") {
+      // In the room asked for, or the one the host moved them to.
+      const there = booked.filter((b) => String(b.guest._id) === id && b.stay.start === start);
+      const b = there.find((x) => String(x.guest._id) + "|" + String(r.room) + "|" + start === x.key) ?? (there.length === 1 ? there[0] : undefined);
+      // Accepted, then taken off the calendar: nothing to pay for, and the
+      // Requests screen leaves it out of the total too.
+      if (!b) continue;
+      stay = { ...b.stay, ...(b.held ? {} : { paid: true }) };
+    } else {
+      // A $0 rate is family's, and stays $0.
+      const rate = Number(g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price ?? room?.price ?? 0);
+      const off = loyaltyFee(Number(g?.loyaltyDiscountPerNight) || 0, r.duration)?.amount ?? 0;
+      stay = { id: "", room: room?.name ?? "Room", start, nights: r.duration, owed: round(rate * r.duration + off), open: true };
+    }
+    const key = `${phoneKey(r.guestPhone)}|${keyOf(r.createdAt)}`;
+    const at = new Date(r.createdAt).getTime();
+    const card = cards.get(key) ?? {
+      asked: {
+        guestId: id, name: g?.name ?? r.guestName, alias: g?.alias ?? "", asked: r.guestName, phone: g?.phone ?? r.guestPhone,
+        partPaid: round(money.filter((m) => m.status === "part" && String(m.guest) === id).reduce((s, m) => s + m.amount, 0)),
+        settled: false, stays: [],
+      },
+      at,
     };
-  });
-  return [...asked, ...paid];
+    card.at = Math.min(card.at, at);
+    if (stay.open || !card.asked.stays.some((x) => x.id === stay!.id)) card.asked.stays.push(stay);
+    cards.set(key, card);
+  }
+  return {
+    asked: [...cards.values()].map(({ asked, at }) => ({
+      ...asked,
+      settled: money.some((m) => m.status === "confirmed" && String(m.guest) === asked.guestId && m.confirmedAt && new Date(m.confirmedAt).getTime() >= at),
+    })),
+    paid,
+  };
+};
+
+/**
+ * The held guests, plus the stays of requests that were accepted without a
+ * hold and whose money has not come. `only` keeps the plain list plain: every
+ * accepted stay of two months would bury the few names the host picks from.
+ */
+export const withAsked = (guests: HeldGuest[], asked: AskedFor[], only?: Set<string>): HeldGuest[] => {
+  const all = new Map<string, HeldGuest>(guests.map((g): [string, HeldGuest] => [g.id, { ...g, stays: [...g.stays] }]));
+  for (const r of asked) {
+    if (!r.guestId || !payable(r)) continue;
+    for (const s of r.stays) {
+      if (!s.paid || (only && !only.has(s.id))) continue;
+      const g = all.get(r.guestId) ?? { id: r.guestId, name: r.name, alias: r.alias, phone: r.phone, stays: [], partPaid: r.partPaid };
+      if (!g.stays.some((x) => x.id === s.id)) g.stays.push(s);
+      all.set(r.guestId, g);
+    }
+  }
+  return [...all.values()];
 };
 
 export const loadPayers = async (hostId: any) =>
@@ -166,9 +227,9 @@ export const loadPayers = async (hostId: any) =>
 const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
 /** The alert on the host's phone. */
-export const paymentAlert = (p: { payer: string; amount: number; note: string }, guests: HeldGuest[], payers: Map<string, string>, known: KnownStay[] = []) => {
-  const { suggestion: s, known: theirs } = readPayment(p, guests, payers, known);
-  const g = s && guests.find((x) => x.id === s.guestId);
+export const paymentAlert = (p: { payer: string; amount: number; note: string }, guests: HeldGuest[], payers: Map<string, string>, asked: AskedFor[] = [], paid: KnownStay[] = []) => {
+  const { suggestion: s, known: theirs } = readPayment(p, guests, payers, asked, paid);
+  const g = s && withAsked(guests, asked).find((x) => x.id === s.guestId);
   const title = `${money(p.amount)} from ${p.payer || "a payment text"}`;
   if (!s || !g) {
     const k = theirs[0];
@@ -180,7 +241,7 @@ export const paymentAlert = (p: { payer: string; amount: number; note: string },
     };
   }
   const stays = g.stays.filter((x) => s.stayIds.includes(x.id)).map((x) => `${x.room} ${format(new Date(`${x.start}T00:00:00`), "MMM d")}`);
-  const who = s.why === "name" || s.why === "remembered" ? g.name : `Maybe ${g.name}`;
+  const who = s.why === "name" || s.why === "remembered" || s.why === "request" ? g.name : `Maybe ${g.name}`;
   return {
     title,
     body: s.fit === "exact" ? `${who}: pays for ${stays.join(", ")}. Tap to confirm.` : `${who}, but the amount does not match. Tap to look.`,
@@ -231,8 +292,14 @@ export const confirmPayment = async (
   o: { guestId: string; stayIds: string[]; textGuest: boolean; sender?: string },
   now = new Date(),
 ) => {
-  const guest = (await loadHeldGuests(host, now)).find((g) => g.id === o.guestId);
-  const stays = guest?.stays.filter((s) => o.stayIds.includes(s.id)) ?? [];
+  const held = await loadHeldGuests(host, now);
+  let guest = held.find((g) => g.id === o.guestId);
+  let stays = guest?.stays.filter((s) => o.stayIds.includes(s.id)) ?? [];
+  if (stays.length !== new Set(o.stayIds).size) {
+    // Not all on hold: the stays of a request accepted without one count too.
+    guest = withAsked(held, (await loadAsked(host, now)).asked).find((g) => g.id === o.guestId);
+    stays = guest?.stays.filter((s) => o.stayIds.includes(s.id)) ?? [];
+  }
   if (!guest || stays.length === 0 || stays.length !== new Set(o.stayIds).size)
     throw new PaymentError("Those stays are not on hold any more. Refresh and look again.");
 
@@ -244,7 +311,7 @@ export const confirmPayment = async (
   );
   if (!claimed) throw new PaymentError("This payment was already handled.");
   try {
-    for (const s of stays) await dayResolvers.Mutation.setBookingReserved(null, { _id: s.id, reserved: false });
+    for (const s of stays) if (!s.paid) await dayResolvers.Mutation.setBookingReserved(null, { _id: s.id, reserved: false });
   } catch (error) {
     // Some stays may be paid already; the payment goes back on the list so the
     // host sees it, rather than being stuck half done.
