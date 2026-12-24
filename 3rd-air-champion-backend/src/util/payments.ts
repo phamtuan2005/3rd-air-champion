@@ -332,7 +332,12 @@ const oneArrival = queue();
  * Writes a payment down, once. `isNew` is false when TiMag had it already;
  * true also when the second message names the payer the first could not.
  */
-export const recordPayment = (hostId: any, message: PhoneMessage & { payment: PaymentText }, now: Date, at = ""): Promise<{ id: string; isNew: boolean }> =>
+export const recordPayment = (
+  hostId: any,
+  message: PhoneMessage & { payment: PaymentText },
+  now: Date,
+  at = "",
+): Promise<{ id: string; isNew: boolean; recheck?: boolean }> =>
   oneArrival(async () => {
     const { from, fromBank, payment, text } = message;
     const key = paymentDedupeKey(text, at);
@@ -365,7 +370,10 @@ export const recordPayment = (hostId: any, message: PhoneMessage & { payment: Pa
       );
       // Handled in the meantime: only noted, so a third message is not taken for it.
       if (!done) await Payment.updateOne({ _id: twin._id }, { $push: { heard } });
-      return { id: String(twin._id), isNew: !!done && named };
+      // `recheck`: the app's alert for a payment so far only TEXTED. Only the
+      // app's word may confirm it by itself (route/reminderPhoneRoute), so it is
+      // looked at again; the host is told only if that confirms it.
+      return { id: String(twin._id), isNew: !!done && named, recheck: !!done && !named && from === "app" };
     }
     try {
       const made: any = await Payment.create({

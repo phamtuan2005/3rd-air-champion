@@ -31,9 +31,11 @@ export interface PhoneMessage {
   from: HeardFrom;
   /**
    * The bank's own words: its app, or a text that begins "BofA:" (host,
-   * 2026-12-24: "BofA from the beginning"). Only these may confirm a stay by
-   * themselves. Any phone can text the host "Jane Roe sent you $75", and a
-   * guest knows their own name and total. Venmo's texts wait for the tap too.
+   * 2026-12-24: "BofA from the beginning"). Used to tell the bank's text of a
+   * payment from its app alert of the same one (util/payments recordPayment).
+   * NOT what confirms a stay by itself: anyone can begin a text "BofA:", a
+   * guest who knows their own name and total included. Only from === "app"
+   * does that (route/reminderPhoneRoute).
    */
   fromBank: boolean;
   /** null: not money received. Nothing of it may be stored. */
@@ -138,14 +140,30 @@ const readDeposit = (s: string): PaymentText | null => {
  *
  * The text comes first and bare, so a body from the older macro, which is the
  * text alone, reads the same.
+ *
+ * "app" matters: only the bank APP's alert may confirm a stay by itself
+ * (route/reminderPhoneRoute), because anyone can text the host's phone
+ * "BofA: Jane Roe sent you $150.00", a guest included, and the macro passes
+ * texts on whoever sent them. So it is "app" only when the text's place came
+ * EMPTY ("[sms_message]", unfilled) and the macro's one "@@app" is the only
+ * one. A text written to look like an app alert fills the text's place, and
+ * the macro adds its own "@@app" after it: two, so it is a text.
  */
+const UNFILLED = /^\s*[[{]\w+[\]}]\s*$/;
 export const readPhoneMessage = (raw: string): PhoneMessage => {
-  const filled = (s: string) => (/^\s*[[{]\w+[\]}]\s*$/.test(s) ? "" : s.trim());
+  const filled = (s: string) => (UNFILLED.test(s) ? "" : s.trim());
   const body = String(raw ?? "");
-  // The last one: the macro's own part comes after whatever a text says.
-  const cut = [...body.matchAll(/^@@app\s*$/gm)].pop()?.index ?? -1;
-  const sms = filled(cut < 0 ? body : body.slice(0, cut));
-  if (cut < 0 || sms) return { from: "text", fromBank: /^BofA\s?:/i.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
+  const cut = body.search(/^@@app\s*$/m);
+  const marks = body.match(/^@@app\s*$/gm)?.length ?? 0;
+  const isApp = cut >= 0 && marks === 1 && UNFILLED.test(body.slice(0, cut));
+  if (!isApp) {
+    // A text: the words before the macro's own "@@app" (the last one).
+    const last = body.search(/^@@app\s*$(?![\s\S]*^@@app\s*$)/m);
+    const sms = filled(last < 0 ? body : body.slice(0, last));
+    // fromBank: the bank's own wording, to tell its text of a payment from
+    // its app alert of the same one. Never trust: anyone can begin "BofA:".
+    return { from: "text", fromBank: /^BofA\s?:/i.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
+  }
 
   const part = (name: string) => filled(new RegExp(String.raw`^@@${name}[ \t]*([\s\S]*?)(?=^@@\w+|(?![\s\S]))`, "m").exec(body.slice(cut))?.[1] ?? "");
   const title = part("title");
