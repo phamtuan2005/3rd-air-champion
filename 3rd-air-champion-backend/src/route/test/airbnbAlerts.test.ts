@@ -337,6 +337,19 @@ describe("the other alerts", () => {
     expect(alerts[1].title).toContain("Sam cancelled");
   });
 
+  it("a line under Checked lately can be deleted, and stays gone", async () => {
+    const h = await house();
+    await send(h, BOOKED());
+    await check(h);
+    const [a] = (await list()).alerts;
+    expect(a.state).toBe("done");
+    expect((await request(app).post(`/airbnb-alert-host/${a.id}/dismiss`)).status).toBe(200);
+    expect((await list()).alerts).toEqual([]);
+    await check(h, true);
+    expect((await list()).alerts).toEqual([]);
+    expect(await nights(h)).toHaveLength(2); // the stay itself stays
+  });
+
   it("anything else is only listed", async () => {
     const h = await house();
     await send(h, fromApp("Sam left you a review", "Read it on Airbnb"));
