@@ -100,8 +100,8 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     // Grouped as the Requests screen groups them: unanswered by phone,
     // answered by phone and the day they were sent.
     const key = pending ? `answer|${phoneKey(r.guestPhone)}` : `payment|${phoneKey(r.guestPhone)}|${keyOf(r.createdAt)}`;
-    const card = cards.get(key) ?? {
-      id: String(r._id), waitsFor: pending ? ("answer" as const) : ("payment" as const), guestId, name: g?.name ?? r.guestName,
+    const card: Found = cards.get(key) ?? {
+      id: String(r._id), waitsFor: pending ? "answer" : "payment", guestId, name: g?.name ?? r.guestName,
       hasPhone: !!textablePhone(g?.phone ?? r.guestPhone), sentAt: r.createdAt, stays: [], total: 0, requests: [],
     };
     card.requests.push(r);
