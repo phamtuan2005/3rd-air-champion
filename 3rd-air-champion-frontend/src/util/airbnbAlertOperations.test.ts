@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AirbnbAlertRow, alertsToHandle, missingFromStay } from "./airbnbAlertOperations";
+import { AirbnbAlertRow, alertCards, alertsToHandle, missingFromStay } from "./airbnbAlertOperations";
 
 const stay = { room: "r1", startDate: "2026-12-24", nights: 1, guest: "Sam", guests: 1 };
 
@@ -16,5 +16,17 @@ describe("adding a stay from an AirBnB alert", () => {
   it("counts only what waits for the host", () => {
     const alerts = (["checking", "open", "adding", "done"] as const).map((state) => ({ id: state, state }) as AirbnbAlertRow);
     expect(alertsToHandle({ alerts, rooms: [] }).map((a) => a.id)).toEqual(["open"]);
+  });
+
+  it("shows a stay that can be added while it is still being checked", () => {
+    const checking = { id: "c", state: "checking", canAdd: true } as AirbnbAlertRow;
+    expect(alertsToHandle({ alerts: [checking], rooms: [] })).toEqual([checking]);
+  });
+
+  it("shows a stay TiMag put in as a card, without counting it as work", () => {
+    const entered = { id: "e", state: "checking", canAdd: false, canFree: true } as AirbnbAlertRow;
+    const list = { alerts: [entered], rooms: [] };
+    expect(alertCards(list)).toEqual([entered]);
+    expect(alertsToHandle(list)).toEqual([]);
   });
 });

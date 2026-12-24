@@ -93,6 +93,12 @@ afterEach(() => {
   setTextSyncRunner(null);
 });
 
+const last = () => alerts[alerts.length - 1];
+/** A look a day later, by when AirBnB's calendar has what it will ever have. */
+const dayLater = async (h: House, synced = true) =>
+  checkAirbnbAlerts(await Host.findById(h.id).lean(), synced, new Date(Date.now() + 25 * 60 * 60 * 1000));
+const freeNight = (id: string) => request(app).post(`/airbnb-alert-host/${id}/free`);
+
 const BOOKED = () => fromApp("Reservation confirmed!", `Sam's group of 2 arrives ${span(2)} • Balcony + private bath • Smart toilet`);
 const TEXT = () => `Airbnb: Reservation confirmed. Sam arrives ${span(2)} at Balcony + private bath.`;
 const MESSAGE = (listing = "Opens to the yard") => fromApp(`${span(1)} • ${listing} • Smart toilet • Best …: Sam`, "Just staying for a day");
@@ -100,15 +106,19 @@ const MESSAGE = (listing = "Opens to the yard") => fromApp(`${span(1)} • ${lis
 describe("an alert that a booking is confirmed", () => {
   it("puts it on the calendar and tells the host", async () => {
     const h = await house();
+    // Before any sync: the night must not stay open on TiBook until one runs.
     expect(await send(h, BOOKED())).toEqual({ saved: true, syncing: true });
-    await check(h);
     expect(await nights(h)).toEqual([
       { night: arrival, room: h.rooms.Queen, alias: "Sam", guests: 2, feed: false },
       { night: addNights(arrival, 1), room: h.rooms.Queen, alias: "Sam", guests: 2, feed: false },
     ]);
     expect(alerts).toHaveLength(1);
     expect(alerts[0].title).toContain("Sam booked Queen");
-    expect((await list()).alerts[0]).toMatchObject({ state: "done", kind: "booked", canAdd: false });
+    expect((await list()).alerts[0]).toMatchObject({ state: "checking", kind: "booked", canAdd: false, canFree: true });
+    await check(h);
+    await check(h, true);
+    expect(await nights(h)).toHaveLength(2);
+    expect(alerts).toHaveLength(1);
   });
 
   it("adds it once when the text comes too, and the same alert again", async () => {
@@ -186,7 +196,7 @@ describe("an alert that a booking is confirmed", () => {
     await send(h, fromApp("New reservation confirmed!", `Sam arrives ${words(arrival)} at Gorgeous room.`));
     await check(h);
     expect(await nights(h)).toEqual([]);
-    expect((await list()).alerts[0].state).toBe("checking");
+    expect((await list()).alerts[0]).toMatchObject({ state: "checking", canAdd: true });
     await check(h, true);
     const [a] = (await list()).alerts;
     expect(a).toMatchObject({ state: "open", canAdd: true, room: h.rooms.King, startDate: arrival, nights: 0 });
@@ -196,10 +206,11 @@ describe("an alert that a booking is confirmed", () => {
   it("never enters a stay from a text alone, which anyone can send", async () => {
     const h = await house();
     await send(h, TEXT());
+    expect(alerts[0].body).toContain("came as a text");
     await check(h, true);
     expect(await nights(h)).toEqual([]);
     expect((await list()).alerts[0]).toMatchObject({ state: "open", kind: "booked", canAdd: true });
-    expect(alerts[0].body).toContain("came as a text");
+    expect(alerts).toHaveLength(1);
   });
 
   it("reads words dressed as the app's alert as a text when they come to the texts address", async () => {
@@ -213,85 +224,169 @@ describe("an alert that a booking is confirmed", () => {
 });
 
 describe("a guest's message", () => {
-  it("about a stay on the calendar needs nothing and does not buzz", async () => {
+  // Nadia, 2026-12-24: her message came the minute her booking was confirmed.
+  // TiMag said nothing for ten minutes and the night stayed open on TiBook.
+  it("puts the stay on the calendar at once and says so", async () => {
     const h = await house();
-    await sync(h, "Cozy", 1);
     await send(h, MESSAGE());
+    expect(await nights(h)).toEqual([{ night: arrival, room: h.rooms.Cozy, alias: "Sam", guests: 1, feed: false }]);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].title).toContain("Sam booked Cozy");
+    expect(alerts[0].body).toContain("does not say how many");
+    expect((await list()).alerts[0]).toMatchObject({ canFree: true, canAdd: false, words: "Just staying for a day" });
     await check(h);
-    expect((await list()).alerts[0]).toMatchObject({ state: "done", words: "Just staying for a day" });
-    expect(alerts).toEqual([]);
+    await check(h, true);
+    expect(alerts).toHaveLength(1);
   });
 
-  it("about a stay that is not there waits ten minutes, then asks, and adds nothing", async () => {
+  it("frees the night with one tap when they only asked, and does not fill it again", async () => {
     const h = await house();
     await send(h, MESSAGE());
-    await check(h);
-    expect((await list()).alerts[0].state).toBe("checking");
-    await check(h, true);
+    const [a] = (await list()).alerts;
+    expect((await freeNight(a.id)).status).toBe(200);
+    expect(await nights(h)).toEqual([]);
+    expect((await freeNight(a.id)).status).toBe(409);
+    await send(h, MESSAGE().replace("Just staying for a day", "Hello?"));
     expect(await nights(h)).toEqual([]);
     expect(alerts).toHaveLength(1);
-    expect((await list()).alerts[0]).toMatchObject({ state: "open", canAdd: true, room: h.rooms.Cozy, nights: 1, guest: "Sam" });
-    // Asked once: the next sync does not buzz again.
-    await check(h, true);
+  });
+
+  it("becomes AirBnB's own stay, once, and can no longer be freed here", async () => {
+    const h = await house();
+    await send(h, MESSAGE());
+    const [a] = (await list()).alerts;
+    await sync(h, "Cozy", 1);
+    expect((await freeNight(a.id)).status).toBe(409);
+    await check(h);
+    expect(await nights(h)).toEqual([{ night: arrival, room: h.rooms.Cozy, alias: "Sam", guests: 1, feed: true }]);
+    expect((await list()).alerts[0]).toMatchObject({ state: "done", canFree: false });
     expect(alerts).toHaveLength(1);
   });
 
-  it("goes in with the host's tap, once, and merges with AirBnB's calendar", async () => {
+  it("gives way to AirBnB's dates when its calendar has the stay from another day", async () => {
     const h = await house();
     await send(h, MESSAGE());
-    await check(h, true);
+    await sync(h, "Cozy", 2, "HMLATE1234", addNights(arrival, -1));
+    await check(h);
+    expect(await nights(h)).toEqual([
+      { night: addNights(arrival, -1), room: h.rooms.Cozy, alias: "Sam", guests: 1, feed: true },
+      { night: arrival, room: h.rooms.Cozy, alias: "Sam", guests: 1, feed: true },
+    ]);
+  });
+
+  it("takes the number of guests from the host, and turns on the sofa bed at three", async () => {
+    const h = await house();
+    await send(h, MESSAGE());
     const [a] = (await list()).alerts;
-    const add = () => request(app).post(`/airbnb-alert-host/${a.id}/add`).send({ room: a.room, startDate: a.startDate, nights: a.nights, guest: a.guest, guests: 1 });
-    expect((await add()).status).toBe(200);
-    expect((await add()).status).toBe(409);
-    expect(await nights(h)).toEqual([{ night: arrival, room: h.rooms.Cozy, alias: "Sam", guests: 1, feed: false }]);
-    await sync(h, "Cozy", 1);
-    expect(await nights(h)).toEqual([{ night: arrival, room: h.rooms.Cozy, alias: "Sam", guests: 1, feed: true }]);
+    expect((await request(app).post(`/airbnb-alert-host/${a.id}/guests`).send({ guests: 3 })).status).toBe(200);
+    const [day]: any[] = await Day.find({ calendar: h.calendar }).lean();
+    expect(day.bookings[0]).toMatchObject({ numberOfGuests: 3, sofaBed: true });
+    expect((await request(app).post(`/airbnb-alert-host/${a.id}/guests`).send({ guests: 0 })).status).toBe(400);
   });
 
-  it("closes itself when AirBnB's calendar brings the stay later", async () => {
+  it("changes nothing when somebody has the room, and says so at once", async () => {
+    const h = await house();
+    await direct(h, "Cozy");
+    await send(h, MESSAGE());
+    expect((await nights(h)).map((n) => n.alias)).toEqual([""]);
+    expect(alerts[0].body).toContain("Jane Roe");
+    expect(alerts[0].body).toContain("double booking");
+    expect((await list()).alerts[0]).toMatchObject({ state: "open", canAdd: false, canFree: false });
+  });
+
+  it("about a stay on the calendar changes nothing, and buzzes once for the conversation", async () => {
+    const h = await house();
+    await sync(h, "Cozy", 1);
+    await send(h, MESSAGE());
+    await send(h, MESSAGE().replace("Just staying for a day", "What time is check-in?"));
+    expect(await nights(h)).toHaveLength(1);
+    expect((await list()).alerts.map((x: any) => x.state)).toEqual(["done", "done"]);
+    expect(alerts).toHaveLength(1);
+  });
+
+  it("does not bring back a stay the host took off, or one that was cancelled", async () => {
     const h = await house();
     await send(h, MESSAGE());
-    await check(h, true);
-    await sync(h, "Cozy", 1);
-    await check(h, true);
+    await Day.updateMany({ calendar: h.calendar }, { $set: { bookings: [] } });
+    await check(h);
+    await send(h, MESSAGE().replace("Just staying for a day", "So sorry"));
+    expect(await nights(h)).toEqual([]);
+    expect((await list()).alerts[0]).toMatchObject({ state: "open", canAdd: true });
+
+    const k = await house();
+    await send(k, fromApp("Reservation canceled", `Sam cancelled ${span(1)} at Opens to the yard`));
+    await send(k, MESSAGE());
+    expect(await nights(k)).toEqual([]);
+  });
+
+  it("comes off again when AirBnB says it is only a request", async () => {
+    const h = await house();
+    await send(h, MESSAGE());
+    await send(h, fromApp("Reservation request", `Sam wants to stay ${span(1)} at Opens to the yard`));
+    expect(await nights(h)).toEqual([]);
+    expect(last().title).toContain("asks to book Cozy");
+  });
+
+  it("after a request is not a booking", async () => {
+    const h = await house();
+    await send(h, fromApp("Reservation request", `Sam wants to stay ${span(1)} at Opens to the yard`));
+    await send(h, MESSAGE());
+    expect(await nights(h)).toEqual([]);
+  });
+
+  it("says so when AirBnB's calendar still has not got it a day later, and keeps the night", async () => {
+    const h = await house();
+    await send(h, MESSAGE());
+    // Not on the word of a calendar that could not be read.
+    await dayLater(h, false);
+    expect(alerts).toHaveLength(1);
+    await dayLater(h);
+    await dayLater(h);
+    expect(alerts).toHaveLength(2);
+    expect(last().body).toContain("After a day");
+    expect((await list()).alerts[0]).toMatchObject({ state: "open", canFree: true });
+    expect(await nights(h)).toHaveLength(1);
+  });
+
+  it("lets a last-minute stay be: AirBnB's calendar often never lists it", async () => {
+    const h = await house();
+    const tomorrow = addNights(houseToday(), 1);
+    await send(h, fromApp(`${span(1, tomorrow)} • Opens to the yard • Smart toilet: Sam`, "Hi"));
+    await dayLater(h);
+    expect(alerts).toHaveLength(1);
     expect((await list()).alerts[0].state).toBe("done");
+    expect(await nights(h)).toHaveLength(1);
   });
 
-  it("does not come back once the host said it is not a booking", async () => {
+  it("hidden as right, still follows AirBnB's dates", async () => {
     const h = await house();
     await send(h, MESSAGE());
-    await check(h, true);
     const [a] = (await list()).alerts;
     expect((await request(app).post(`/airbnb-alert-host/${a.id}/dismiss`)).status).toBe(200);
-    await send(h, MESSAGE().replace("Just staying for a day", "Hello?"));
-    await check(h, true);
-    expect((await list()).alerts.filter((x: any) => x.state === "open")).toEqual([]);
-    expect(alerts).toHaveLength(1);
+    expect((await list()).alerts).toEqual([]);
+    await sync(h, "Cozy", 2, "HMLATE1234", addNights(arrival, -1));
+    await check(h);
+    expect((await nights(h)).map((n) => n.feed)).toEqual([true, true]);
   });
 
-  it("refuses to add over a guest who has the room, and leaves the alert open", async () => {
+  it("hidden as right is not asked about again a day later", async () => {
     const h = await house();
     await send(h, MESSAGE());
-    await check(h, true);
-    await direct(h, "Cozy");
-    const [a] = (await list()).alerts;
-    const res = await request(app).post(`/airbnb-alert-host/${a.id}/add`).send({ room: a.room, startDate: a.startDate, nights: 1, guest: "Sam", guests: 1 });
-    expect(res.status).toBe(409);
-    expect(res.body.error).toContain("Jane Roe");
-    expect((await list()).alerts[0].state).toBe("open");
+    await request(app).post(`/airbnb-alert-host/${(await list()).alerts[0].id}/dismiss`);
+    await dayLater(h);
+    expect(alerts).toHaveLength(1);
+    expect(await nights(h)).toHaveLength(1);
   });
 
   it("asks which room a renamed listing is, once", async () => {
     const h = await house();
     await send(h, MESSAGE("Garden suite"));
-    await check(h, true);
     const [a] = (await list()).alerts;
-    expect(a).toMatchObject({ room: "", listing: "Garden suite" });
+    expect(a).toMatchObject({ room: "", listing: "Garden suite", canAdd: true });
+    expect(await nights(h)).toEqual([]);
     await request(app).post(`/airbnb-alert-host/${a.id}/add`).send({ room: h.rooms.Chill, startDate: a.startDate, nights: 1, guest: "Sam", guests: 1 });
     await send(h, fromApp(`${span(1, addNights(arrival, 3))} • Garden suite • Smart toilet: Lee`, "Hi"));
-    await check(h, true);
-    expect((await list()).alerts[0]).toMatchObject({ guest: "Lee", room: h.rooms.Chill });
+    expect((await list()).alerts[0]).toMatchObject({ guest: "Lee", room: h.rooms.Chill, canFree: true });
   });
 
   // Another guest's stay on the same dates must not hide a booking.
@@ -334,12 +429,13 @@ describe("the other alerts", () => {
     await send(h, fromApp("Reservation canceled", `Sam cancelled ${span(2)} at Balcony + private bath`));
     await check(h, true);
     expect(await nights(h)).toHaveLength(2);
-    expect(alerts[1].title).toContain("Sam cancelled");
+    expect(last().title).toContain("Sam cancelled");
   });
 
   it("a line under Checked lately can be deleted, and stays gone", async () => {
     const h = await house();
     await send(h, BOOKED());
+    await sync(h, "Queen", 2);
     await check(h);
     const [a] = (await list()).alerts;
     expect(a.state).toBe("done");

@@ -33,6 +33,11 @@ const airbnbTextSchema = new mongoose.Schema(
     headline: { type: String, default: "" },
     detail: { type: String, default: "" },
     canAdd: { type: Boolean, default: false },
+    // Acted on when it arrived (util/airbnbAlerts, arrived).
+    seen: { type: Boolean, default: false },
+    // TiMag put the stay on the calendar for this alert, and the host can still
+    // free the night.
+    entered: { type: Boolean, default: false },
     // The host said there is nothing to do: the same guest writing again about
     // the same dates does not bring it back.
     dismissed: { type: Boolean, default: false },
