@@ -6,6 +6,7 @@ import { roomType } from "../../../util/types/roomType";
 import { bookingType } from "../../../util/types/bookingType";
 import RoomBadge from "../../shared/RoomBadge";
 import { markAirBnBBlocked } from "../../../util/bookingOperations";
+import AirbnbBlockFeed from "./AirbnbBlockFeed";
 
 type BlockedAirBnBDates = Record<string, { start: string; duration: number }[]>;
 
@@ -250,6 +251,7 @@ const BlockAirBnBModal = ({ monthMap, rooms, blockedAirBnBDates, token, onDaysUp
         Select a date, press <span className="text-emerald-600 font-medium">Done</span> after
         blocking it on AirBnB. Synced across devices.
       </p>
+      <AirbnbBlockFeed token={token} />
     </div>
   );
 };

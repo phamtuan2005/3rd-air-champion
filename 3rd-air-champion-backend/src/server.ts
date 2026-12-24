@@ -44,6 +44,7 @@ import stayChangeRoute from "./route/stayChangeRoute";
 import stayChangeHostRoute from "./route/stayChangeHostRoute";
 import paymentHostRoute from "./route/paymentHostRoute";
 import airbnbAlertHostRoute from "./route/airbnbAlertHostRoute";
+import { publicRouter as calendarExportRoute, hostRouter as calendarExportHostRoute } from "./route/calendarExportRoute";
 import guestAppMessageRoute from "./route/guestAppMessageRoute";
 import { phoneRouter as reminderPhoneRoute, hostRouter as reminderPhoneHostRoute } from "./route/reminderPhoneRoute";
 import lastMinuteDealRoute from "./route/lastMinuteDealRoute";
@@ -181,6 +182,10 @@ const startServer = async () => {
     // because an automation app has no login; its key is the proof — see
     // route/reminderPhoneRoute. Turning it on is /reminder-phone-host, below.
     apiRouter.use("/reminder-phone", reminderPhoneRoute);
+    // The calendars AirBnB imports to block nights taken outside it. Public
+    // because AirBnB has no login; the secret in the address is the proof
+    // (route/calendarExportRoute). The addresses themselves: below the gate.
+    apiRouter.use("/calendar-export", calendarExportRoute);
     // TiBook: a guest reading their own year — stays, charges, the total.
     // Public for the same reason as /booking-request/get/guest/calendar, which
     // already answers a phone number with the same stays. The host's side is
@@ -217,6 +222,8 @@ const startServer = async () => {
     apiRouter.use("/payment-host", paymentHostRoute);
     // What AirBnB's alerts to the host's phone came to (util/airbnbAlerts).
     apiRouter.use("/airbnb-alert-host", airbnbAlertHostRoute);
+    // The addresses of those calendars, for TiMag's Block AirBnB window.
+    apiRouter.use("/calendar-export-host", calendarExportHostRoute);
     apiRouter.use("/reminder-phone-host", reminderPhoneHostRoute);
     apiRouter.use("/last-minute-deal", lastMinuteDealRoute);
     // Phone alerts for new booking requests (util/pushAlert).
