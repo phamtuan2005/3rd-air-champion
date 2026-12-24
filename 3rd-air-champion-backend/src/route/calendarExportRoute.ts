@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import Host from "../model/hostSchema";
 import Room from "../model/roomSchema";
 import { requireManager } from "../middleware/requireManager";
-import { blockCalendar, blockFeedAddresses, takenNights } from "../util/airbnbBlockFeed";
+import { blockCalendar, blockFeedAddresses, markRefreshed, takenNights } from "../util/airbnbBlockFeed";
 
 // The calendars AirBnB imports to block the nights taken outside it
 // (util/airbnbBlockFeed). Public, because AirBnB fetches them with no login:
@@ -38,6 +38,18 @@ hostRouter.get("/", async (req: Request, res: any) => {
     res.status(200).json({ rooms: await blockFeedAddresses((req as any).user.hostId) });
   } catch (error: any) {
     console.error("calendar export host:", error?.message ?? error);
+    res.status(500).json({ error: "That did not work. Try again in a moment." });
+  }
+});
+
+// The tick: "Refreshed on AirBnB" for one room.
+hostRouter.post("/:room/refreshed", async (req: Request, res: any) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.room)) return res.status(400).json({ error: "Which room?" });
+    if (!(await markRefreshed((req as any).user.hostId, req.params.room))) return res.status(404).json({ error: "Which room?" });
+    res.status(200).json({ ok: true });
+  } catch (error: any) {
+    console.error("calendar export refreshed:", error?.message ?? error);
     res.status(500).json({ error: "That did not work. Try again in a moment." });
   }
 });

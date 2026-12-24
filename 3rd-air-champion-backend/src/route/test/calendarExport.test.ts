@@ -73,6 +73,21 @@ it("lists every night taken outside AirBnB, and only for the right secret", asyn
 
   const other = await request(app).get(path(rooms[0].url).replace(/\/[a-f0-9]{48}\//, `/${"0".repeat(48)}/`));
   expect(other.status).toBe(404);
+
+  // Tonight or tomorrow: AirBnB may not have read it yet, so the box is empty
+  // until the host taps Refresh on AirBnB and ticks it.
+  const rows = async () =>
+    Object.fromEntries(((await request(app).get("/calendar-export-host")).body.rooms as any[]).map((r) => [r.room, r]));
+  expect((await rows()).Queen).toMatchObject({ soon: false, refreshed: false });
+  await book(queen, jane, 1, 1);
+  expect((await rows()).Queen).toMatchObject({ soon: true, refreshed: false });
+  expect((await request(app).post(`/calendar-export-host/${queen._id}/refreshed`)).status).toBe(200);
+  expect((await rows()).Queen).toMatchObject({ soon: true, refreshed: true });
+  // Another booking for tonight: AirBnB has to read again.
+  await book(queen, jane, 0, 1);
+  expect((await rows()).Queen).toMatchObject({ soon: true, refreshed: false });
+  expect((await rows()).King).toMatchObject({ soon: false });
+
   user = { hostId: String(host._id), role: "guest" };
   expect((await request(app).get("/calendar-export-host")).status).toBe(403);
 });
