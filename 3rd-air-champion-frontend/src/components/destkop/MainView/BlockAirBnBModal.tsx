@@ -94,6 +94,7 @@ const BlockAirBnBModal = ({ monthMap, rooms, blockedAirBnBDates, token, onDaysUp
 
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [localDone, setLocalDone] = useState<Set<string>>(new Set());
+  const [tab, setTab] = useState<"block" | "links">("block");
 
   const markBookingBlocked = (bookingId: string, rangeKey: string) => {
     setLocalDone((prev) => new Set(prev).add(rangeKey));
@@ -180,78 +181,113 @@ const BlockAirBnBModal = ({ monthMap, rooms, blockedAirBnBDates, token, onDaysUp
         )}
       </h2>
 
-      {!blockedAirBnBDates ? (
-        // Until the sync returns we can't tell what's already reflected on AirBnB —
-        // listing everything as pending here would mirror the bogus first-load badge.
-        <p className="text-xs text-gray-400 font-medium mt-2 animate-pulse">
-          Syncing with AirBnB…
-        </p>
-      ) : roomStats.length === 0 ? (
-        <p className="text-xs text-emerald-600 font-medium mt-2">
-          All bookings and blocked rooms are already reflected on AirBnB.
-        </p>
-      ) : (
-        <table className="w-full text-xs border-collapse">
-          <thead>
-            <tr className="text-left text-gray-500 border-b">
-              <th className="pb-1 font-semibold">Room</th>
-              <th className="pb-1 font-semibold" colSpan={2}>Dates</th>
-            </tr>
-          </thead>
-          <tbody>
-            {roomStats.map(({ room, items }) => {
-              const currentKey = selected[room.id] ?? items[0].key;
-              const currentItem = items.find((i) => i.key === currentKey) ?? items[0];
-              const isLoading = localDone.has(currentKey);
+      {/* Two tabs (host, 2026-12-24): what is still to block by hand, and
+          the calendar links that have AirBnB block it by itself. Once every
+          room is linked the first one mostly stays empty. */}
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
+        {([
+          ["block", "To block", blockedAirBnBDates ? totalPending : 0],
+          ["links", "Calendar links", 0],
+        ] as const).map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition-colors ${
+              tab === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"
+            }`}
+          >
+            {label}
+            {count > 0 && (
+              <span
+                className={`min-w-[1.25rem] rounded-full px-1 py-0.5 text-center text-[12px] font-bold leading-none ${
+                  tab === key ? "bg-gray-900 text-white" : "bg-gray-200 text-gray-600"
+                }`}
+              >
+                {count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
 
-              return (
-                <tr key={room.id} className="border-b border-gray-100">
-                  <td className="py-2 pr-1 align-middle">
-                    <RoomBadge room={room} rooms={roomStats.map(s => s.room)} />
-                  </td>
-                  <td className="py-2 pr-1 align-middle">
-                    <select
-                      className="text-[10px] border border-gray-200 rounded px-1 py-0.5 w-full max-w-[130px] bg-white"
-                      value={currentKey}
-                      onChange={(e) =>
-                        setSelected((prev) => ({ ...prev, [room.id]: e.target.value }))
-                      }
-                    >
-                      {items.map((item) => (
-                        <option key={item.key} value={item.key}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="py-2 align-middle">
-                    <button
-                      type="button"
-                      disabled={isLoading}
-                      className="text-[10px] px-1.5 py-0.5 rounded text-white bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50"
-                      onClick={() => {
-                        if (currentItem.kind === "booking") {
-                          markBookingBlocked(currentItem.bookingId, currentKey);
-                        } else {
-                          markLocalDone(currentKey);
+      {tab === "block" ? (
+        <>
+        {!blockedAirBnBDates ? (
+          // Until the sync returns we can't tell what's already reflected on AirBnB —
+          // listing everything as pending here would mirror the bogus first-load badge.
+          <p className="text-xs text-gray-400 font-medium mt-2 animate-pulse">
+            Syncing with AirBnB…
+          </p>
+        ) : roomStats.length === 0 ? (
+          <p className="text-xs text-emerald-600 font-medium mt-2">
+            All bookings and blocked rooms are already reflected on AirBnB.
+          </p>
+        ) : (
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="text-left text-gray-500 border-b">
+                <th className="pb-1 font-semibold">Room</th>
+                <th className="pb-1 font-semibold" colSpan={2}>Dates</th>
+              </tr>
+            </thead>
+            <tbody>
+              {roomStats.map(({ room, items }) => {
+                const currentKey = selected[room.id] ?? items[0].key;
+                const currentItem = items.find((i) => i.key === currentKey) ?? items[0];
+                const isLoading = localDone.has(currentKey);
+
+                return (
+                  <tr key={room.id} className="border-b border-gray-100">
+                    <td className="py-2 pr-1 align-middle">
+                      <RoomBadge room={room} rooms={roomStats.map(s => s.room)} />
+                    </td>
+                    <td className="py-2 pr-1 align-middle">
+                      <select
+                        className="text-[10px] border border-gray-200 rounded px-1 py-0.5 w-full max-w-[130px] bg-white"
+                        value={currentKey}
+                        onChange={(e) =>
+                          setSelected((prev) => ({ ...prev, [room.id]: e.target.value }))
                         }
-                      }}
-                    >
-                      {isLoading ? "…" : "Done"}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
+                      >
+                        {items.map((item) => (
+                          <option key={item.key} value={item.key}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="py-2 align-middle">
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        className="text-[10px] px-1.5 py-0.5 rounded text-white bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50"
+                        onClick={() => {
+                          if (currentItem.kind === "booking") {
+                            markBookingBlocked(currentItem.bookingId, currentKey);
+                          } else {
+                            markLocalDone(currentKey);
+                          }
+                        }}
+                      >
+                        {isLoading ? "…" : "Done"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
 
-      <p className="text-[10px] text-gray-400 mt-auto">
-        Select a date, press <span className="text-emerald-600 font-medium">Done</span> after
-        blocking it on AirBnB. Synced across devices.
-      </p>
-      <AirbnbBlockFeed token={token} />
+        <p className="text-[10px] text-gray-400 mt-auto">
+          Select a date, press <span className="text-emerald-600 font-medium">Done</span> after
+          blocking it on AirBnB. Synced across devices.
+        </p>
+        </>
+      ) : (
+        <AirbnbBlockFeed token={token} />
+      )}
     </div>
   );
 };

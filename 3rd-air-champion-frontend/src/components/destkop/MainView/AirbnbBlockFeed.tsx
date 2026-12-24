@@ -30,7 +30,7 @@ const AirbnbBlockFeed = ({ token }: { token: string }) => {
     );
 
   return (
-    <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
       <p className="text-sm font-bold text-emerald-900">Let AirBnB block these by itself</p>
       <p className="mt-1 text-xs text-emerald-800">
         Once for each room: on AirBnB open the listing, then Availability, Connect calendars, Import calendar.
