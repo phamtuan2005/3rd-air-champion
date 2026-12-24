@@ -202,7 +202,8 @@ it("leaves family's $0 stays and other houses' requests out", async () => {
   await ask(other, arrival);
   const h = await house();
   await Guest.updateOne({ _id: h.rostam }, { $set: { "pricing.0.price": 0 } });
-  await ask(h, arrival);
+  await ask(h, addNights(arrival, 1)); // two houses cannot share a test date
+  expect(await held(h)).toEqual([true]);
   expect(await open()).toEqual([]);
   user = { hostId: h.host, role: "guest" };
   expect((await request(app).get("/payment-host/requests")).status).toBe(403);
