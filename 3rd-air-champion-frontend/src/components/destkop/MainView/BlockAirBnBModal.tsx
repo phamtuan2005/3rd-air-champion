@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { isAfter, startOfToday, format, parseISO, addDays, isBefore } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { dayType } from "../../../util/types/dayType";
@@ -7,6 +7,7 @@ import { bookingType } from "../../../util/types/bookingType";
 import RoomBadge from "../../shared/RoomBadge";
 import { markAirBnBBlocked } from "../../../util/bookingOperations";
 import AirbnbBlockFeed from "./AirbnbBlockFeed";
+import { BlockFeedRoom, fetchBlockFeedAddresses, toRefresh } from "../../../util/calendarExportOperations";
 
 type BlockedAirBnBDates = Record<string, { start: string; duration: number }[]>;
 
@@ -95,6 +96,19 @@ const BlockAirBnBModal = ({ monthMap, rooms, blockedAirBnBDates, token, onDaysUp
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [localDone, setLocalDone] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<"block" | "links">("block");
+  // The export links and which rooms need a Refresh on AirBnB, loaded here so
+  // the tab can show the count before it is opened.
+  const [feedRooms, setFeedRooms] = useState<BlockFeedRoom[] | null>(null);
+  const [feedError, setFeedError] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetchBlockFeedAddresses(token)
+      .then((r) => live && setFeedRooms(r))
+      .catch(() => live && setFeedError("The links did not load. Close this and open it again."));
+    return () => {
+      live = false;
+    };
+  }, [token]);
 
   const markBookingBlocked = (bookingId: string, rangeKey: string) => {
     setLocalDone((prev) => new Set(prev).add(rangeKey));
@@ -187,7 +201,7 @@ const BlockAirBnBModal = ({ monthMap, rooms, blockedAirBnBDates, token, onDaysUp
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
         {([
           ["block", "To block", blockedAirBnBDates ? totalPending : 0],
-          ["links", "Export to AirBnB", 0],
+          ["links", "Export to AirBnB", feedRooms ? toRefresh(feedRooms) : 0],
         ] as const).map(([key, label, count]) => (
           <button
             key={key}
@@ -286,7 +300,7 @@ const BlockAirBnBModal = ({ monthMap, rooms, blockedAirBnBDates, token, onDaysUp
         </p>
         </>
       ) : (
-        <AirbnbBlockFeed token={token} />
+        <AirbnbBlockFeed token={token} rooms={feedRooms} setRooms={setFeedRooms} loadError={feedError} />
       )}
     </div>
   );

@@ -88,6 +88,17 @@ const hostSchema = new mongoose.Schema(
     // The secret in the calendar addresses AirBnB imports to block the nights
     // booked outside it (util/airbnbBlockFeed). "" until TiMag first shows them.
     calendarExportToken: { type: String, default: "" },
+    // Per room, the nights of tonight and tomorrow that were taken when the
+    // host last ticked "Refreshed on AirBnB" (util/airbnbBlockFeed). Different
+    // nights now: AirBnB may not have read them yet, so the box is empty again.
+    airbnbRefreshed: [
+      {
+        _id: false,
+        room: { type: mongoose.Schema.ObjectId, ref: "Room" },
+        nights: { type: [String], default: [] },
+        at: { type: Date },
+      },
+    ],
     reminderPhoneKeyCreatedAt: { type: Date },
     phone: { type: String, default: "" },
     contactEmail: { type: String, default: "" },
