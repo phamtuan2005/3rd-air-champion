@@ -9,6 +9,8 @@ import {
   dismissAlert,
   missingFromStay,
 } from "../../../util/airbnbAlertOperations";
+import SwipeToDelete from "../../shared/SwipeToDelete";
+import { DANGER_BUTTON } from "../../shared/dangerButton";
 
 // What AirBnB's alerts came to (host, 2026-12-24: "Any AirBnB alert should come
 // to TiMag and TiMag should check what's going on").
@@ -28,6 +30,33 @@ interface Props {
 const AirbnbAlerts = ({ data, token, onChanged }: Props) => {
   const waiting = alertsToHandle(data);
   const rest = data.alerts.filter((a) => a.state !== "open");
+  // Host, 2026-12-24: swipe left for Delete, then "one more popup to ask for
+  // sure". The swipe is the only way to it, as on a cleaner's Pay tab.
+  const [deleteAsk, setDeleteAsk] = useState<AirbnbAlertRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const remove = async (a: AirbnbAlertRow) => {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await dismissAlert(a.id, token);
+      setDeleteAsk(null);
+      onChanged(false);
+    } catch (err: any) {
+      setDeleteError(err?.message || "That did not work. Try again in a moment.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const line = (a: AirbnbAlertRow) => (
+    <div className="bg-white py-2">
+      <p className="text-sm font-semibold text-gray-800">{a.headline}</p>
+      <p className="text-xs text-gray-500">
+        {a.state === "done" ? a.detail : "Checking AirBnB's calendar. This takes about 10 minutes."}
+      </p>
+      <p className="text-xs text-gray-400">{format(new Date(a.receivedAt), "EEE, MMM d, h:mm a")}</p>
+    </div>
+  );
   return (
     <div className="mb-3 flex flex-col gap-2">
       {waiting.map((a) => (
@@ -36,15 +65,41 @@ const AirbnbAlerts = ({ data, token, onChanged }: Props) => {
       {rest.length > 0 && (
         <div className="rounded-xl border border-gray-200 bg-white px-3 py-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Checked lately</p>
-          {rest.map((a) => (
-            <div key={a.id} className="border-b border-gray-50 py-2 last:border-0">
-              <p className="text-sm font-semibold text-gray-800">{a.headline}</p>
-              <p className="text-xs text-gray-500">
-                {a.state === "done" ? a.detail : "Checking AirBnB's calendar. This takes about 10 minutes."}
-              </p>
-              <p className="text-xs text-gray-400">{format(new Date(a.receivedAt), "EEE, MMM d, h:mm a")}</p>
+          {rest.map((a) =>
+            // One still being checked is not offered: the check would bring it back.
+            a.state === "done" ? (
+              <SwipeToDelete key={a.id} className="border-b border-gray-50 last:border-0" onDelete={() => setDeleteAsk(a)}>
+                {line(a)}
+              </SwipeToDelete>
+            ) : (
+              <div key={a.id} className="border-b border-gray-50 last:border-0">
+                {line(a)}
+              </div>
+            ),
+          )}
+        </div>
+      )}
+      {deleteAsk && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" onClick={() => setDeleteAsk(null)}>
+          <div className="w-full max-w-xs rounded-2xl bg-white p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <p className="text-base font-bold text-gray-900">Delete this alert?</p>
+            <p className="mt-1 text-sm text-gray-600">
+              "{deleteAsk.headline}" goes off the list. The calendar stays as it is.
+            </p>
+            {deleteError && <p className="mt-2 text-sm text-red-600">{deleteError}</p>}
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteAsk(null)}
+                className="rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-600 hover:bg-gray-100"
+              >
+                Keep
+              </button>
+              <button type="button" disabled={deleting} onClick={() => remove(deleteAsk)} className={DANGER_BUTTON}>
+                {deleting ? "Deleting…" : "Delete"}
+              </button>
             </div>
-          ))}
+          </div>
         </div>
       )}
     </div>

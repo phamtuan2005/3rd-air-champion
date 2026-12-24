@@ -82,9 +82,12 @@ router.post("/:id/add", safe(async (req, res, host) => {
   res.status(200).json({ ok: true });
 }));
 
+// Also a line under "Checked lately", swiped away (host, 2026-12-24: "swipe
+// left to show delete button"). Not one still "checking": the next look at
+// AirBnB's calendar would write over it.
 router.post("/:id/dismiss", safe(async (req, res, host) => {
   const a = await AirbnbText.findOneAndUpdate(
-    { _id: req.params.id, host: host._id, state: "open" },
+    { _id: req.params.id, host: host._id, state: { $in: ["open", "done"] } },
     { $set: { state: "done", dismissed: true, canAdd: false } },
   );
   if (!a) throw new AlertError("This one was already handled.");
