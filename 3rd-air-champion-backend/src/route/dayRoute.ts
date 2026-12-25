@@ -1,5 +1,7 @@
 import express, { Request, Response } from "express";
 import { sendGraphQLRequest } from "./util/sendToGraphQL";
+import Day from "../model/daySchema";
+import Host from "../model/hostSchema";
 
 const router = express.Router();
 
@@ -218,6 +220,26 @@ router.post("/get/host", async (req: Request, res: any) => {
       // Handle errors from the helper function
       res.status(500).json({ error: error.message });
     });
+});
+
+// When the calendar last changed, so TiMag can ask every few seconds and read
+// the days again only when something moved (frontend util/calendarWatch). Any
+// write to a night moves it, whoever made it: an AirBnB alert, a sync, another
+// phone. The number of nights is in it for a night that was removed whole.
+router.get("/stamp", async (req: any, res: any) => {
+  if (!req.user) return res.status(401).json({ error: "Invalid or expired token" });
+  try {
+    const host: any = await Host.findById(req.user.hostId).select("calendar").lean();
+    if (!host?.calendar) return res.status(404).json({ error: "Calendar not found" });
+    const [last, nights] = await Promise.all([
+      Day.findOne({ calendar: host.calendar }).sort({ updatedAt: -1 }).select("updatedAt").lean(),
+      Day.countDocuments({ calendar: host.calendar }),
+    ]);
+    const at = (last as any)?.updatedAt;
+    res.status(200).json({ stamp: `${nights}-${at ? new Date(at).getTime() : 0}` });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 router.post("/get/airbnb/count", async (req: Request, res: any) => {

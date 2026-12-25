@@ -583,6 +583,7 @@ describe("the confirmation code of a hand-entered AirBnB stay", () => {
   let calendarId: string;
   let roomId: string;
   let airbnbGuestId: string;
+  let hostId: string;
 
   const FEED = "Reservation URL: https://www.airbnb.com/hosting/reservations/details/HMLATE123\nPhone Number (Last 4 Digits): 2275";
 
@@ -592,6 +593,7 @@ describe("the confirmation code of a hand-entered AirBnB stay", () => {
 
   beforeEach(async () => {
     const host = await createMockHost("airbnb-code@example.com");
+    hostId = String(host._id);
     calendarId = (await new Calendar({ host: host._id }).save())._id.toString();
     roomId = (await new Room({ host: host._id, name: "King", price: 150, roomCode: "KI1" }).save())._id.toString();
     airbnbGuestId = (
@@ -674,12 +676,39 @@ describe("the confirmation code of a hand-entered AirBnB stay", () => {
     expect(bookings.find((b: any) => b.description === "").alias).toBe("Emily");
   });
 
-  it("a hand-entered stay with no code stays separate, as before", async () => {
+  // It used to stay separate. AirBnB sells a room once a night, so a second
+  // copy only ever counted the room twice (Kunal, King, 2026-12-25).
+  it("a hand-entered stay with no code becomes the feed's too, when its nights are the same", async () => {
+    await handEntered(2, "");
+
+    await fromFeed(FEED, 2);
+
+    for (const bookings of await rows()) {
+      expect(bookings).toHaveLength(1);
+      expect(bookings[0].description).toBe(FEED);
+      expect(bookings[0].alias).toBe("Emily");
+      expect(bookings[0].airbnbPrice).toBe(76.05);
+    }
+  });
+
+  it("with no code and other nights, it stays separate for the host to look at", async () => {
     await handEntered(1, "");
+
+    await fromFeed(FEED, 2);
+
+    expect((await rows())[0]).toHaveLength(2);
+  });
+
+  it("never takes a direct guest's stay for AirBnB's", async () => {
+    const jane: any = await new Guest({ name: "Jane Roe", phone: "4080000009", host: hostId }).save();
+    await handEntered(1, "");
+    await Day.updateMany({ calendar: calendarId }, { $set: { "bookings.$[].guest": jane._id } });
 
     await fromFeed(FEED, 1);
 
-    expect((await rows())[0]).toHaveLength(2);
+    const [bookings] = await rows();
+    expect(bookings).toHaveLength(2);
+    expect(bookings.find((b: any) => String(b.guest) === String(jane._id)).description).toBe("");
   });
 
   it("does not mistake a code that merely begins the same", async () => {
@@ -708,7 +737,7 @@ describe("the confirmation code of a hand-entered AirBnB stay", () => {
   });
 
   it("is never stamped on another reservation on the same night", async () => {
-    await handEntered(1, "");
+    await handEntered(1, "HMOLD5555");
     await fromFeed(FEED, 1);
 
     await setCode("HMNEW7777", (b) => b.description === "");

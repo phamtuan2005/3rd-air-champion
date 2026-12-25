@@ -572,14 +572,19 @@ export const dayResolvers = {
         if (adopted.modifiedCount > 0) existing = await nightsOfThisStay();
       }
 
-      // A stay entered from AirBnB's alert (util/airbnbAlerts), which rarely
-      // carries the code. AirBnB sells a room once a night, so its stay in this
-      // room from this day is this one; a different code says it is not. The
-      // host's own entries without a code are left alone, as before.
-      if (existing.length === 0 && code !== description) {
+      // A stay entered without the code: from AirBnB's alert (util/airbnbAlerts),
+      // which rarely carries it, or by the host, who may not type it. AirBnB
+      // sells a room once a night, so its stay in this room from this day is
+      // this one; a different code says it is not. The host's own only when the
+      // nights agree too (2026-12-25: a stay added by hand because its alert's
+      // did not show would have been there twice once the feed listed it).
+      for (const whose of [{ fromAlert: true }, { duration }]) {
+        if (existing.length > 0 || code === description) break;
         const mine: Record<string, any> = {
+          // Never a direct guest's stay: those have no description or code either.
+          guest: new mongoose.Types.ObjectId(String(guest)),
           room: roomObjectId,
-          fromAlert: true,
+          ...whose,
           startDate: spanStart,
           description: { $in: ["", null] },
           confirmationCode: { $in: ["", null, code] },

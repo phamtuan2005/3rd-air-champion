@@ -1,9 +1,10 @@
-import express, { Request } from "express";
+import express from "express";
 import { runAirbnbSync } from "../jobs/airbnbSync";
+import { whenFree } from "../util/houseLock";
 
 const router = express.Router();
 
-router.post("/sync", async (req: Request, res: any) => {
+router.post("/sync", async (req: any, res: any) => {
   if (!("user" in req))
     return res.status(401).json({ error: "Invalid or expired token" });
 
@@ -26,7 +27,10 @@ router.post("/sync", async (req: Request, res: any) => {
   }
 
   try {
-    const result = await runAirbnbSync({ calendar, guest, data: deduped });
+    // TiMag syncs when it opens, and the host opens it on the buzz of an alert,
+    // while the server is syncing for that same alert. Side by side the two
+    // could each write the new stay (2026-12-25, util/houseLock).
+    const result = await whenFree(String(req.user.hostId), () => runAirbnbSync({ calendar, guest, data: deduped }));
     res.status(200).json({ success: true, ...result });
   } catch (error: any) {
     console.error("Error during AirBnB sync:", error.message);

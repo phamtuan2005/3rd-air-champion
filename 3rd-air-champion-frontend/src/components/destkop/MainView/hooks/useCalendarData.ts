@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   fetchAirBnBBookingCount,
+  fetchCalendarStamp,
   fetchDays,
   fetchGuestBookingCount,
 } from "../../../../util/dayOperations";
@@ -12,6 +13,8 @@ import { dayType } from "../../../../util/types/dayType";
 import { roomType } from "../../../../util/types/roomType";
 import { guestType } from "../../../../util/types/guestType";
 import { joinBackToBackStays } from "../../../../util/joinStays";
+import { calendarWatch } from "../../../../util/calendarWatch";
+import { startLivePoll } from "../../../../util/livePoll";
 
 interface UseCalendarDataParams {
   calendarId: string;
@@ -151,6 +154,31 @@ export const useCalendarData = ({
         });
     }
   }, [isCalendarLoading]);
+
+  // Changes made anywhere else: an AirBnB alert, a sync, another phone. Read in
+  // place, without the "Loading..." that takes the grid off the screen, because
+  // the host may be in the middle of something.
+  // The token by ref: it is renewed when TiMag comes back after a while, and
+  // starting over then would take the changed calendar for the one on screen.
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const signedIn = !!token;
+  useEffect(() => {
+    if (!calendarId || !signedIn) return;
+    let live = true;
+    const check = calendarWatch(
+      () => fetchCalendarStamp(tokenRef.current),
+      async () => {
+        const fetched = await fetchDays(calendarId, tokenRef.current);
+        if (live) setDays(fetched);
+      },
+    );
+    const stop = startLivePoll(() => void check(), { visibleMs: 10_000, hiddenMs: 60_000 });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [calendarId, signedIn]);
 
   useEffect(() => {
     if (guests.length > 0) {

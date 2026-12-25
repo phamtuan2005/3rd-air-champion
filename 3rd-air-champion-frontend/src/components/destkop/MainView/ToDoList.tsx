@@ -146,7 +146,6 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
 
   // AirBnB's alerts, checked by the server (util/airbnbAlertOperations).
   const [airbnb, setAirbnb] = useState<AirbnbAlertList>({ alerts: [], rooms: [] });
-  const [airbnbRead, setAirbnbRead] = useState(false);
   const [airbnbTick, setAirbnbTick] = useState(0);
   useEffect(() => {
     if (!token) return;
@@ -156,7 +155,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     const stop = startLivePoll(
       () => {
         fetchAirbnbAlerts(token)
-          .then((d) => { if (live) { setAirbnb(d); setAirbnbRead(true); } })
+          .then((d) => { if (live) setAirbnb(d); })
           .catch(() => {});
       },
       { visibleMs: 10_000, hiddenMs: 60_000 },
@@ -175,18 +174,6 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
     if (airbnbCards > airbnbSeen.current) setActiveTab("airbnb");
     airbnbSeen.current = airbnbCards;
   }, [airbnbCards]);
-  // A stay TiMag put in while the host is looking: the calendar behind this list
-  // was read before it. Not for the first list, which the calendar came with.
-  const airbnbEntered = airbnb.alerts.filter((a) => a.canFree).map((a) => a.id).join(" ");
-  const enteredSeen = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    if (!airbnbRead) return;
-    const ids = airbnbEntered.split(" ").filter(Boolean);
-    const fresh = enteredSeen.current && ids.some((id) => !enteredSeen.current!.has(id));
-    enteredSeen.current = new Set([...(enteredSeen.current ?? []), ...ids]);
-    if (fresh) onPaid?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [airbnbRead, airbnbEntered]);
 
   // Every To Do tick — reminders AND cleanings — for the ACCOUNT rather than
   // this browser. Cindy needs to see that Anh-Tuan already texted a guest or
