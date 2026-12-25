@@ -3,6 +3,7 @@ import request from "supertest";
 import { format } from "date-fns";
 import { phoneRouter, hostRouter, resetPhoneMisses } from "../reminderPhoneRoute";
 import airbnbAlertHostRoute from "../airbnbAlertHostRoute";
+import dayRoute from "../dayRoute";
 import AirbnbText from "../../model/airbnbTextSchema";
 import Host from "../../model/hostSchema";
 import Calendar from "../../model/calendarSchema";
@@ -31,6 +32,7 @@ app.use((req: any, _res, next) => {
 });
 app.use("/reminder-phone-host", hostRouter);
 app.use("/airbnb-alert-host", airbnbAlertHostRoute);
+app.use("/day", dayRoute);
 
 const arrival = addNights(houseToday(), 5);
 const words = (key: string) => format(localDate(key), "MMM d");
@@ -237,6 +239,26 @@ describe("a guest's message", () => {
     await check(h);
     await check(h, true);
     expect(alerts).toHaveLength(1);
+  });
+
+  // Kunal, 2026-12-25: the phone said the stay was added and TiMag, open since
+  // before it, went on showing King empty. TiMag asks for this stamp.
+  it("moves the calendar's stamp, so a TiMag already open reads the stay", async () => {
+    const h = await house();
+    const stamp = async () => (await request(app).get("/day/stamp")).body.stamp;
+    const before = await stamp();
+    expect(await stamp()).toBe(before);
+    await send(h, MESSAGE());
+    const entered = await stamp();
+    expect(entered).not.toBe(before);
+    await new Promise((r) => setTimeout(r, 5));
+    // Also when AirBnB's calendar takes the stay over, and when it comes off.
+    await sync(h, "Cozy", 1);
+    const taken = await stamp();
+    expect(taken).not.toBe(entered);
+    await new Promise((r) => setTimeout(r, 5));
+    await dayResolvers.Mutation.unbookAirBnB(null, { calendar: h.calendar, guest: h.airbnb, bookings: [{ room: h.rooms.Cozy, date: arrival }] });
+    expect(await stamp()).not.toBe(taken);
   });
 
   it("frees the night with one tap when they only asked, and does not fill it again", async () => {

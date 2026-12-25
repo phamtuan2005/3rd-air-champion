@@ -24,6 +24,10 @@ export const fetchDays = async (calendarId: string, token: string) => {
     });
 };
 
+/** Moves whenever any night changes, whoever changed it (util/calendarWatch). */
+export const fetchCalendarStamp = async (token: string): Promise<string> =>
+  (await axios.get(`${BACKEND_ENDPOINT}/day/stamp`, { headers: { Authorization: `Bearer ${token}` } })).data.stamp;
+
 export const fetchGuestBookingCount = async (calendarId: string, token: string) => {
   return axios
     .post(
