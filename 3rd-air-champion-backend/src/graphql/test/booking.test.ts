@@ -583,6 +583,7 @@ describe("the confirmation code of a hand-entered AirBnB stay", () => {
   let calendarId: string;
   let roomId: string;
   let airbnbGuestId: string;
+  let hostId: string;
 
   const FEED = "Reservation URL: https://www.airbnb.com/hosting/reservations/details/HMLATE123\nPhone Number (Last 4 Digits): 2275";
 
@@ -592,6 +593,7 @@ describe("the confirmation code of a hand-entered AirBnB stay", () => {
 
   beforeEach(async () => {
     const host = await createMockHost("airbnb-code@example.com");
+    hostId = String(host._id);
     calendarId = (await new Calendar({ host: host._id }).save())._id.toString();
     roomId = (await new Room({ host: host._id, name: "King", price: 150, roomCode: "KI1" }).save())._id.toString();
     airbnbGuestId = (
@@ -698,7 +700,7 @@ describe("the confirmation code of a hand-entered AirBnB stay", () => {
   });
 
   it("never takes a direct guest's stay for AirBnB's", async () => {
-    const jane: any = await new Guest({ name: "Jane Roe", phone: "4080000009", host: airbnbGuestId }).save();
+    const jane: any = await new Guest({ name: "Jane Roe", phone: "4080000009", host: hostId }).save();
     await handEntered(1, "");
     await Day.updateMany({ calendar: calendarId }, { $set: { "bookings.$[].guest": jane._id } });
 
