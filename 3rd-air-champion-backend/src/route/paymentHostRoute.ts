@@ -5,7 +5,8 @@ import Payment from "../model/paymentSchema";
 import { requireManager } from "../middleware/requireManager";
 import { markedFor, readPayment } from "../util/paymentMatch";
 import { loadOpenRequests, markRequestPaid, sendPaymentReminder } from "../util/openRequests";
-import { PaymentError, confirmPayment, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, rememberPayer, withAsked } from "../util/payments";
+import { PaymentError, confirmPayment, loadHeldGuests, rememberPayer, withAsked } from "../util/payments";
+import { CLEAR_NOW, NOT_THE_BANK, judge, loadBooks } from "../util/settlePayment";
 
 // TiMag's list of payments received (To Do → Payments). Behind the JWT gate
 // and requireManager: TiBook signs in too, and this is who paid what.
@@ -29,16 +30,12 @@ const safe =
   };
 
 router.get("/", safe(async (_req, res, host) => {
-  const [waiting, guests, payers] = await Promise.all([
-    Payment.find({ host: host._id, status: "new" }).sort({ createdAt: -1 }).limit(50).lean(),
-    loadHeldGuests(host),
-    loadPayers(host._id),
-  ]);
-  // Read only when there is a payment to explain: TiMag asks for this list
-  // every time it comes to the front. A hint: without it the list still works.
-  const none = { asked: [], paid: [] };
-  const { asked, paid } = waiting.length > 0 ? await loadAsked(host).catch(() => none) : none;
-  const marked = waiting.length > 0 ? await loadHandMarked(host._id) : [];
+  const waiting = await Payment.find({ host: host._id, status: "new" }).sort({ createdAt: -1 }).limit(50).lean();
+  // The rest is read only when there is a payment to explain: TiMag asks for
+  // this list every time it comes to the front.
+  const books = waiting.length > 0 ? await loadBooks(host, new Date()) : null;
+  const guests = books?.guests ?? (await loadHeldGuests(host));
+  const { payers, marked, asked, paid } = books ?? { payers: new Map<string, string>(), marked: [], asked: [], paid: [] };
   const read = (waiting as any[]).map((p) => {
     // A direct deposit is no guest's, however well the amount fits somebody.
     if (p.kind === "deposit") return { suggestion: null, known: [] };
@@ -57,6 +54,8 @@ router.get("/", safe(async (_req, res, host) => {
       // Only when it could not be read: the host needs the words then.
       text: p.payer ? "" : p.text,
       receivedAt: p.createdAt,
+      // Why it did not confirm itself (host, 2026-12-27).
+      waits: p.kind === "deposit" || !books ? "" : !p.fromBank ? NOT_THE_BANK : judge(p, books).waits || p.waits || CLEAR_NOW,
       // suggestion, and known: their stays that are not on hold.
       ...read[i],
     })),

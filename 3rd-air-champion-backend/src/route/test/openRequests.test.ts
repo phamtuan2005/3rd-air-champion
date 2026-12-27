@@ -166,10 +166,9 @@ it("does nothing when the total has moved since the host looked", async () => {
 
 it("uses the bank text that is already waiting, so it does not stay on the list", async () => {
   const h = await house();
-  // Two guests called Rostam on hold: the payment waits for the host's tap.
-  await new Guest({ name: "Rostam", phone: "(408) 555-0188", host: h.host, numberOfGuests: 1, pricing: [{ room: h.chill, price: 60 }] }).save();
-  await ask(h, arrival, { duration: 2 });
-  await ask(h, addNights(arrival, 7), { phone: "4085550188" });
+  // Another last name than the bank's: the payment waits for the host's tap.
+  await Guest.updateOne({ _id: h.rostam }, { $set: { name: "Rostam Chill" } });
+  await ask(h, arrival, { duration: 2, name: "Rostam Chill" });
   await texts(h);
   await bank(h.key, 120, "2026-12-24 11:28");
   expect(await Payment.countDocuments({ host: h.host, status: "new" })).toBe(1);

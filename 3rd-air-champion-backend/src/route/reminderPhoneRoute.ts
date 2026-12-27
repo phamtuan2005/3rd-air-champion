@@ -10,8 +10,9 @@ import Room from "../model/roomSchema";
 import { bookingRequestAlert } from "../util/bookingRequestAlert";
 import { requireManager } from "../middleware/requireManager";
 import { readPhoneMessage } from "../util/paymentText";
-import { confirmPayment, depositAlert, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, nextPaidText, paymentAlert, recordPayment, withAsked } from "../util/payments";
-import { anotherAskedTheSame, confirmsItself, markedFor, readPayment, requestConfirmsItself, suggestFor } from "../util/paymentMatch";
+import { depositAlert, nextPaidText, paymentAlert, recordPayment } from "../util/payments";
+import { markedFor } from "../util/paymentMatch";
+import { confirmedAlert, judge, loadBooks, settle, settleWaiting } from "../util/settlePayment";
 import { pushToHost } from "../util/pushAlert";
 import { nextOutgoingText } from "../util/openRequests";
 import {
@@ -113,6 +114,7 @@ phoneRouter.post("/next", async (req: Request, res: any) => {
       return res.status(401).json({ error: "Wrong key" });
     }
 
+    await settleWaiting(host, clockNow()).catch((e) => console.error("waiting payments:", e?.message ?? e));
     // First, a guest the server has just booked (util/autoBookTexts): their
     // welcome and booking confirmation, at any hour, before any reminder. The
     // same answer shape, so the macro that sends reminders sends these too.
@@ -184,12 +186,13 @@ phoneRouter.post("/confirmation", async (req: Request, res: any) => {
   res.on("close", () => { gone = true; });
   try {
     const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) })
-      .select("_id name cancellationFullRefundDays cancellationHalfRefundDays")
+      .select("_id name calendar cancellationFullRefundDays cancellationHalfRefundDays")
       .lean();
     if (!host) {
       recordMiss(ip);
       return res.status(401).json({ error: "Wrong key" });
     }
+    await settleWaiting(host, clockNow()).catch((e) => console.error("waiting payments:", e?.message ?? e));
     const until = Date.now() + Math.min(MAX_WAIT_S, Math.max(0, Number(req.query.wait) || 0)) * 1000;
     while (!gone) {
       // In /next's order: the booking confirmation before "payment received".
@@ -283,11 +286,10 @@ phoneRouter.post("/request-alert", async (req: Request, res: any) => {
 // A text from the bank or Venmo saying money arrived, passed on by the phone
 // (host, 2026-12-20). At first it was only saved for the host to confirm in
 // TiMag. Since 2026-12-24 it confirms itself when the name fits and the total
-// comes out (util/paymentMatch confirmsItself), and since 2026-12-27 also when
-// they are one request's, on hold or not (requestConfirmsItself: "We don't need
-// to wait. And the guest no need to wait"); anything less plain still waits for
-// the tap. The macro passes on any text that says "sent you $" or
-// "paid you $", whoever sent it. One that begins "BofA:" confirms itself as the
+// comes out, and since 2026-12-27 whenever it is clear who paid and what for,
+// a request nobody has answered yet included ("just auto confirm"; the rule is
+// util/paymentMatch whyWaits). Only what is not clear waits for the tap. The macro passes on any text that says "sent you $" or
+// "paid you $", whoever sent it. One that begins "BofA" confirms itself as the
 // bank app's alert does: the host's choice, knowing that anyone can type it
 // (2026-12-24, "Confirm by themselves"; util/paymentText, fromBank). Any other,
 // such as Venmo's, waits for the tap.
@@ -334,28 +336,18 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
     // fails, the payment is still on the list for the host's tap.
     let confirmed = false;
     try {
-      const [guests, payers] = await Promise.all([loadHeldGuests(host, clockNow()), loadPayers(host._id)]);
-      const marked = markedFor(payment, await loadHandMarked(host._id, clockNow()), payers);
-      // Only in the bank's words: its app, or a text that begins "BofA:".
-      const may = message.fromBank && !marked;
-      let s = suggestFor(payment, guests, payers);
-      const { asked, paid } = await loadAsked(host, clockNow()).catch(() => ({ asked: [], paid: [] }));
-      let auto = may && confirmsItself(payment, s, guests) && !anotherAskedTheSame(payment, s, guests, asked);
-      if (!auto && may) {
-        s = readPayment(payment, guests, payers, asked, paid).suggestion;
-        auto = requestConfirmsItself(payment, s, guests, payers, asked, houseClock(clockNow()).today);
-      }
+      const books = await loadBooks(host, clockNow());
+      const { pick, waits } = judge(payment, books);
+      // Only in the bank's words: its app, or a text that begins "BofA".
+      const done = message.fromBank && pick ? await settle(host, saved.id, pick, clockNow()) : null;
+      confirmed = !!done?.confirmed;
       // Heard before the other way and still waiting: news only if it confirms now.
-      if (saved.recheck && !auto) return res.status(200).json({ saved: true, already: true });
-      let alert = paymentAlert(payment, guests, payers, asked, paid);
+      if ((saved.recheck && !confirmed) || (done && !done.confirmed && done.elsewhere)) return res.status(200).json({ saved: true, already: true });
+      if (!confirmed) console.log("payment waits:", !message.fromBank ? "not the bank's words" : done && !done.confirmed ? done.waits : waits);
+      let alert = paymentAlert(payment, books.guests, books.payers, books.asked, books.paid);
+      const marked = markedFor(payment, books.marked, books.payers);
       if (marked) alert = { title: alert.title, body: `You already marked ${marked.name}'s payment received. Tap to look.` };
-      if (s && auto) {
-        const done = await confirmPayment(host, saved.id, { guestId: s.guestId, stayIds: s.stayIds, textGuest: true }, clockNow());
-        confirmed = true;
-        const guestId = s.guestId;
-        const name = withAsked(guests, asked).find((g) => g.id === guestId)?.name ?? "";
-        alert = { title: alert.title, body: `Confirmed: ${name}. ${done.willText ? "The phone texts them now." : "No phone to text."}` };
-      }
+      if (done) alert = { title: alert.title, body: done.confirmed ? confirmedAlert(done) : done.waits };
       await pushToHost(String(host._id), { ...alert, tag, url: "/mag?open=payments" }, "payments");
     } catch (error: any) {
       console.error("payment alert:", error?.message ?? error);

@@ -30,12 +30,12 @@ export type HeardFrom = "text" | "app";
 export interface PhoneMessage {
   from: HeardFrom;
   /**
-   * The bank's own words: its app, or a text that begins "BofA:" (host,
+   * The bank's own words: its app, or a text that begins "BofA" (host,
    * 2026-12-24: "BofA from the beginning"). Only these confirm a stay by
    * themselves (route/reminderPhoneRoute), and only these are paired, a text
    * with the app alert of the same payment (util/payments recordPayment).
    *
-   * The host's own decision, not an oversight: anyone can begin a text "BofA:",
+   * The host's own decision, not an oversight: anyone can begin a text "BofA",
    * a guest who knows their own name and total included. Told so, and asked
    * whether such a text should wait for the tap, the host chose "Confirm by
    * themselves" (2026-12-24). Do not tighten it without asking them again.
@@ -51,7 +51,13 @@ const MONEY = String.raw`\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d{2})?)`;
 const toAmount = (s: string) => Math.round(Number(s.replace(/,/g, "")) * 100) / 100;
 const quoted = (s: string) => /\bfor\s+["“](.*?)["”](?=\W|$)/i.exec(s)?.[1]?.trim() ?? "";
 // "BofA: " and "Venmo: " are who is texting, not part of the payer's name.
-const dropSender = (s: string) => s.replace(/^[A-Za-z][\w .&®™-]{1,24}:\s*/, "");
+const dropSender = (s: string) => {
+  const from = s.replace(/^\W+(?=BofA\b)/i, "");
+  const words = from.replace(/^[A-Za-z][\w .&®™-]{1,24}:\s*/, "");
+  return words === from ? from.replace(/^BofA\s+/i, "") : words;
+};
+/** Begins with "BofA", whatever follows it ("BofA:", "BofA Alert:"): the host's own test, "Beginning of the text". */
+const BANK_TEXT = /^\W*BofA\b/i;
 // The payer's own words, which must never decide what kind of message it is.
 const unquoted = (s: string) => s.replace(/["“].*["”]/, "");
 // Who it is from, up to the next word that is not a name.
@@ -145,7 +151,7 @@ const readDeposit = (s: string): PaymentText | null => {
  * text alone, reads the same.
  *
  * "app" matters: the app's alert may confirm a stay by itself, and a text only
- * when it begins "BofA:" (PhoneMessage, fromBank). The macro passes texts on
+ * when it begins "BofA" (PhoneMessage, fromBank). The macro passes texts on
  * whoever sent them, so one must not pass for the app. It is "app" only when the text's place came
  * without a text and the macro's one "@@app" is the only one. Without a text
  * means unfilled ("[sms_message]") OR blank: which of the two MacroDroid sends
@@ -164,7 +170,7 @@ export const readPhoneMessage = (raw: string): PhoneMessage => {
     // A text: the words before the macro's own "@@app" (the last one).
     const last = body.search(/^@@app\s*$(?![\s\S]*^@@app\s*$)/m);
     const sms = filled(last < 0 ? body : body.slice(0, last));
-    return { from: "text", fromBank: /^BofA\s?:/i.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
+    return { from: "text", fromBank: BANK_TEXT.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
   }
 
   const part = (name: string) => filled(new RegExp(String.raw`^@@${name}[ \t]*([\s\S]*?)(?=^@@\w+|(?![\s\S]))`, "m").exec(body.slice(cut))?.[1] ?? "");

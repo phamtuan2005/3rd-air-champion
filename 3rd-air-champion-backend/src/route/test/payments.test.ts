@@ -132,6 +132,7 @@ it("waits for the tap when only the amount fits", async () => {
 
   const { payments, guests } = (await list()).body;
   expect(payments[0].suggestion).toMatchObject({ guestId: h.guest, why: "amount", fit: "exact" });
+  expect(payments[0].waits).toBe("TiMag is not sure who it is from.");
   expect(guests[0].stays).toHaveLength(1);
   expect(guests[0].stays[0]).toMatchObject({ room: "King", start: arrival, nights: 2, owed: 150 });
 
@@ -234,7 +235,9 @@ describe("the bank's text and its app's alert", () => {
     expect(alerts[0].body).toContain("Tap to confirm.");
     expect(await held(h.calendar)).toEqual([true, true]);
     expect((await next(h.key)).body.due).toBe(false);
-    expect((await list()).body.payments[0]).toMatchObject({ payer: "Jane Roe", suggestion: { guestId: h.guest, why: "name", fit: "exact" } });
+    expect((await list()).body.payments[0]).toMatchObject({
+      payer: "Jane Roe", suggestion: { guestId: h.guest, why: "name", fit: "exact" }, waits: expect.stringContaining("did not come from Bank of America"),
+    });
     // The bank's own alert is not taken for a copy of it, and confirms.
     expect((await alert(h.key, "Jane Roe sent you $150.00")).body).toEqual({ saved: true, confirmed: true });
     expect(await held(h.calendar)).toEqual([false, false]);
@@ -345,7 +348,8 @@ it("refuses a wrong key, another house's payment, and TiBook's login", async () 
 });
 
 // Host, 2026-12-24: "he just pay for his request", and TiMag asked who he was.
-it("says which request a payment is for, marks nothing paid, and finds the stay once it is on hold", async () => {
+// Since 2026-12-27 ("just auto confirm") paying for it is what answers it.
+it("books and confirms a request nobody had answered, when it is paid for", async () => {
   const h = await house();
   const alerts = await alertsFor(h);
   const from = addNights(arrival, 4);
@@ -356,22 +360,82 @@ it("says which request a payment is for, marks nothing paid, and finds the stay 
   await ask({ duration: 0 }); // the wish list
   await ask({ guestName: "John Doe", guestPhone: "(408) 555-0198" });
 
-  // $150 is also just what Jane owes: she must not be offered for it.
-  expect((await text(h.key, 'BofA: Rostam Dinyari sent you $150.00 for "Mon". STOP to end account texts')).body).toEqual({ saved: true });
-  expect(alerts[0].body).toContain("Rostam's request, King");
-  const first = (await list()).body.payments[0];
-  expect(first.suggestion).toBeNull();
-  expect(first.known).toEqual([expect.objectContaining({ kind: "request", name: "Rostam", room: "King", start: from, nights: 2, total: 150 })]);
-  expect(await held(h.calendar)).toEqual([true, true]);
-  expect((await next(h.key)).body.due).toBe(false);
+  // $150 is also just what Jane owes: hers stays on hold.
+  expect((await text(h.key, 'BofA: Rostam Dinyari sent you $150.00 for "Mon". STOP to end account texts')).body).toEqual({ saved: true, confirmed: true });
+  expect(alerts.map((a) => a.body)).toEqual(["Confirmed: Rostam. The phone texts them now."]);
+  expect(await held(h.calendar)).toEqual([true, true, false, false]);
+  expect((await list()).body.payments).toEqual([]);
+  const sent = (await confirmation(h.key)).body;
+  expect(sent).toMatchObject({ due: true, phone: "+14085550199" });
+  expect(sent.message).toContain("I received your payment of $150");
+  expect((await confirmation(h.key)).body.due).toBe(false);
+  expect(await BookingRequest.countDocuments({ host: h.host, status: "pending" })).toBe(2);
+});
 
-  const rostam: any = await new Guest({ name: "Rostam", phone: "(408) 555-0199", host: h.host, numberOfGuests: 1, pricing: [{ room: h.room, price: 75 }] }).save();
+it("books nothing when a night of it is taken, and the card says so", async () => {
+  const h = await house();
+  const alerts = await alertsFor(h);
+  // The nights Jane holds.
+  await BookingRequest.create({ host: h.host, guestName: "Rostam", guestPhone: "(408) 555-0199", date: new Date(`${arrival}T00:00:00Z`), room: h.room, duration: 1, numberOfGuests: 1, status: "pending" });
+  expect((await text(h.key, "BofA: Rostam Dinyari sent you $75.00. STOP to end account texts")).body).toEqual({ saved: true });
+  expect(alerts[0].body).toContain("King is not free on");
+  expect((await list()).body.payments[0].waits).toContain("King is not free on");
+  expect(await held(h.calendar)).toEqual([true, true]);
+  expect((await confirmation(h.key)).body.due).toBe(false);
+});
+
+// The guest pays first, and the host books the stay after.
+it("finds a stay booked after the payment came, by itself, but never one that was there before", async () => {
+  const h = await house();
+  const alerts = await alertsFor(h);
+  const add = async (start: string) =>
+    dayResolvers.Mutation.bookDays(null, {
+      calendar: h.calendar, date: `${start}T00:00:00`, guest: h.guest, isAirBnB: false, numberOfGuests: 1, room: h.room, duration: 1, reserved: true,
+    } as any);
+  await add(addNights(arrival, 4));
+  await add(addNights(arrival, 6));
+  // Two stays at $75: either would do, so it waits.
+  await text(h.key, "BofA: Jane Roe sent you $75.00. STOP to end account texts");
+  const waits = async () => (await list()).body.payments[0]?.waits;
+  expect(await waits()).toBe("TiMag can't tell which stays it pays for.");
+  // The host settles one of them on the calendar: the other is not this money's.
+  const row: any = (await Day.find({ calendar: h.calendar }).sort({ date: 1 }).lean())[2];
+  await dayResolvers.Mutation.setBookingReserved(null, { _id: String(row.bookings[0]._id), reserved: false });
+  expect((await confirmation(h.key)).body.due).toBe(false);
+  expect(await held(h.calendar)).toEqual([true, true, false, true]);
+  expect(await waits()).toBe("It did not match when it came in. It does now.");
+
+  await text(h.key, "BofA: Sean Yoo sent you $300.00. STOP to end account texts");
+  expect((await confirmation(h.key)).body.due).toBe(false);
+  // Paid a minute before he was booked.
+  await Payment.collection.updateMany({ payer: "Sean Yoo" }, { $set: { createdAt: new Date(Date.now() - 60_000) } });
+  const sean: any = await new Guest({ name: "Sean Yoo", phone: "(408) 555-0177", host: h.host, numberOfGuests: 1, pricing: [{ room: h.room, price: 75 }] }).save();
   await dayResolvers.Mutation.bookDays(null, {
-    calendar: h.calendar, date: `${from}T00:00:00`, guest: rostam._id, isAirBnB: false, numberOfGuests: 1, room: h.room, duration: 2, reserved: true,
+    calendar: h.calendar, date: `${addNights(arrival, 10)}T00:00:00`, guest: sean._id, isAirBnB: false, numberOfGuests: 1, room: h.room, duration: 4, reserved: true,
   } as any);
-  const again = (await list()).body.payments[0];
-  expect(again.suggestion).toMatchObject({ guestId: String(rostam._id), why: "first-name", fit: "exact" });
-  expect(again.known).toEqual([]);
+  const [a, b] = await Promise.all([confirmation(h.key), next(h.key)]);
+  expect([a.body, b.body].filter((x) => x.due).map((x) => x.phone)).toEqual(["+14085550177"]);
+  expect((await confirmation(h.key)).body.due).toBe(false);
+  expect(alerts.at(-1)).toMatchObject({ title: "$300 from Sean Yoo", body: "Confirmed: Sean Yoo. The phone texts them now." });
+  expect(await held(h.calendar)).toEqual([true, true, false, true, false, false, false, false]);
+});
+
+// The one that waited on 2026-12-27: King, Jan 4 to 8, $300, his full name.
+// With another Sean on the calendar, and his request sent from another phone.
+it("confirms Sean Yoo's $300, however the bank's text begins", async () => {
+  const h = await house();
+  const sean: any = await new Guest({ name: "Sean Yoo", phone: "(408) 555-0177", host: h.host, numberOfGuests: 1, pricing: [{ room: h.room, price: 75 }] }).save();
+  const other: any = await new Guest({ name: "Sean", phone: "(408) 555-0166", host: h.host, numberOfGuests: 1, pricing: [{ room: h.room, price: 75 }] }).save();
+  const from = addNights(arrival, 6);
+  for (const [guest, start, duration] of [[other, addNights(arrival, 3), 2], [sean, from, 4]] as const)
+    await dayResolvers.Mutation.bookDays(null, {
+      calendar: h.calendar, date: `${start}T00:00:00`, guest: guest._id, isAirBnB: false, numberOfGuests: 1, room: h.room, duration, reserved: true,
+    } as any);
+  await BookingRequest.create({ host: h.host, guestName: "Sean Yoo", guestPhone: "4085550155", date: new Date(`${from}T00:00:00Z`), room: h.room, duration: 4, numberOfGuests: 1, status: "pending" });
+  expect((await text(h.key, "BofA Alert: Sean Yoo sent you $300.00. STOP to end account texts")).body).toEqual({ saved: true, confirmed: true });
+  expect((await confirmation(h.key)).body).toMatchObject({ due: true, phone: "+14085550177" });
+  expect((await confirmation(h.key)).body.due).toBe(false);
+  expect(await held(h.calendar)).toEqual([true, true, true, true, false, false, false, false]);
 });
 
 // The request in the host's own screenshot: six Mondays in Chill, $360 in all,
@@ -417,7 +481,7 @@ it.each([true, false])("confirms an accepted request of six stays by its name an
 });
 
 it.each([
-  ["another guest of that name", "BofA: Rostam Dinyari sent you $120.00. STOP to end account texts", true],
+  ["another guest of that name who owes as much", "BofA: Rostam Dinyari sent you $120.00. STOP to end account texts", true],
   ["a text that is not the bank's", "Rostam Dinyari sent you $120.00", false],
 ])("still waits for the tap on a request's payment: %s", async (_why, words, two) => {
   const h = await house();

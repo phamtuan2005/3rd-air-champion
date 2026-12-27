@@ -171,6 +171,14 @@ const PaymentCard = ({
         </p>
       )}
 
+      {/* Host, 2026-12-27: "why you keep asking me to confirm such a trivial
+          thing". Whatever still waits says why. `marked` says it above. */}
+      {payment.waits && !payment.marked && !picked && (
+        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-gray-800">
+          <b>Why it waits for you:</b> {payment.waits}
+        </p>
+      )}
+
       {known.length > 0 && !picked && <KnownStays known={known} onOpenRequests={onOpenRequests} />}
 
       {guests.length === 0 ? (
