@@ -5,7 +5,8 @@
 // stays out). Host, 2026-12-24, after the first days of right matches: "the
 // money goes into my pocket", and what matters is the name and the total. So
 // when the NAME fits and the TOTAL comes within AUTO_TOLERANCE, it confirms
-// itself (confirmsItself). The door code still goes only to the phone on the
+// itself (confirmsItself), a request's as much as a held stay's (2026-12-27,
+// requestConfirmsItself). The door code still goes only to the phone on the
 // booking, never to whoever paid. Anything not plain is said to be not plain,
 // never guessed, and waits for the tap.
 
@@ -293,9 +294,9 @@ export const markedFor = (p: { payer: string; amount: number }, marked: HandMark
 /**
  * True when the host would only have tapped "confirm" anyway: the guest is
  * known by NAME (or a payer TiMag was told before), not by part of a name or
- * the amount alone, nor through a request, whose stays may be marked paid already,
- * and what they paid comes within AUTO_TOLERANCE of what those stays owe. A
- * few dollars short still confirms; the guest's text then says what is left.
+ * the amount alone, and what they paid comes within AUTO_TOLERANCE of what
+ * those stays owe. A few dollars short still confirms; the guest's text then
+ * says what is left. A payment found through a request: requestConfirmsItself.
  */
 export const confirmsItself = (p: PaymentToMatch, s: Suggestion | null, guests: HeldGuest[]): boolean => {
   if (!s || s.why === "amount" || s.why === "partly" || s.why === "request" || s.stayIds.length === 0) return false;
@@ -303,4 +304,76 @@ export const confirmsItself = (p: PaymentToMatch, s: Suggestion | null, guests: 
   if (!g) return false;
   const owed = sum(g.stays.filter((x) => s.stayIds.includes(x.id)));
   return Math.abs(cents(p.amount) + cents(g.partPaid) - owed) <= cents(AUTO_TOLERANCE);
+};
+
+/** Somebody whose name fits this well is a second person it could be: a full name is beaten only by another, a first name by any. */
+const rivals = (fit: number) => (fit === 3 ? 3 : 1);
+
+/**
+ * Another guest the name could be, whose request comes to exactly this money.
+ * Stays on hold are looked at first and alone, so two Rostams, one on hold and
+ * one accepted without a hold, both owing $120, would confirm the one on hold.
+ */
+export const anotherAskedTheSame = (p: PaymentToMatch, s: Suggestion | null, guests: HeldGuest[], asked: AskedFor[]): boolean => {
+  const g = s && s.why !== "remembered" ? guests.find((x) => x.id === s.guestId) : undefined;
+  if (!g) return false;
+  const least = rivals(personFit(g, p.payer));
+  return asked.some(
+    (r) =>
+      r.guestId !== g.id &&
+      personFit(r, p.payer) >= least &&
+      sum(r.stays) === cents(p.amount) + cents(r.partPaid) &&
+      !r.stays.some((x) => x.paid && r.settled),
+  );
+};
+
+/**
+ * The same, for a payment found through a request ("request" in readPayment).
+ *
+ * The host's choice, 2026-12-27: these always waited for the tap, so a guest
+ * who had paid heard nothing until the host looked. "We don't need to wait. And
+ * the guest no need to wait." Do not put the tap back without asking the host.
+ *
+ * It is the plain case only. The total is the request's to the cent, no other
+ * request of theirs has it, every stay is on the calendar and none has had its
+ * money (readPayment); and here, one person alone fits the name. The rest is
+ * still a guess, and the guest's text cannot be taken back:
+ *  - part of a name, or two people the name could be;
+ *  - a payer TiMag was told pays for somebody else;
+ *  - other stays of theirs on hold that come to the same money, or that the
+ *    payer's note names by date;
+ *  - stays accepted without a hold that are all over: nothing says they were
+ *    not paid for at the time.
+ * `today` is the house's, yyyy-MM-dd.
+ */
+export const requestConfirmsItself = (
+  p: PaymentToMatch,
+  s: Suggestion | null,
+  guests: HeldGuest[],
+  remembered: Map<string, string>,
+  asked: AskedFor[],
+  today: string,
+): boolean => {
+  if (!s || s.why !== "request" || !s.guestId || s.stayIds.length === 0) return false;
+  const r = asked.find((x) => x.guestId === s.guestId && x.stays.length === s.stayIds.length && x.stays.every((y) => s.stayIds.includes(y.id)));
+  if (!r || !payable(r)) return false;
+
+  const who = p.payer ? remembered.get(payerKey(p.payer)) : undefined;
+  if (who && who !== s.guestId) return false;
+  if (!who) {
+    // As for a stay on hold (suggestFor): a full name beats a first name, and a
+    // first name counts only when nobody else could be meant.
+    const theirs = [...asked, ...guests].filter((x) => ("guestId" in x ? x.guestId : x.id) === s.guestId);
+    const others = [...asked.filter((x) => x.guestId !== s.guestId), ...guests.filter((x) => x.id !== s.guestId)];
+    const fit = Math.max(...theirs.map((x) => personFit(x, p.payer)));
+    if (fit < 2 || others.some((x) => personFit(x, p.payer) >= rivals(fit))) return false;
+  }
+
+  const outside = (guests.find((g) => g.id === s.guestId)?.stays ?? []).filter((x) => !x.paid && !s.stayIds.includes(x.id));
+  const money = cents(p.amount) + cents(r.partPaid);
+  const dates = datesInNote(p.note);
+  if (outside.length > 0 && (sum(outside) === money || outside.some((x) => cents(x.owed) === money || dates.includes(x.start.slice(5))))) return false;
+
+  const over = (x: HeldStay) => new Date(Date.parse(`${x.start}T00:00:00Z`) + x.nights * 86_400_000).toISOString().slice(0, 10) < today;
+  return r.stays.some((x) => !x.paid || !over(x));
 };
