@@ -44,6 +44,9 @@ const paymentSchema = new mongoose.Schema(
     // by (util/openRequests). A bank text for the same money may still arrive
     // later; this is how it is known for what it is (paymentMatch, markedFor).
     byHand: { type: Boolean, default: false },
+    // Why it could not confirm itself although it matched, such as a night
+    // that is taken; in words for the host (util/settlePayment).
+    waits: { type: String, default: "" },
   },
   { timestamps: true },
 );

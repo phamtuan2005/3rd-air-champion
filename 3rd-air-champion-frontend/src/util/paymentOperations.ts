@@ -51,6 +51,8 @@ export interface ReceivedPayment {
   known?: PaymentKnownStay[];
   /** The guest whose payment of this amount the host already marked received by hand. */
   marked?: string;
+  /** Why it did not confirm itself, in the server's words. Missing from an older server. */
+  waits?: string;
 }
 export interface PaymentsWaiting {
   payments: ReceivedPayment[];

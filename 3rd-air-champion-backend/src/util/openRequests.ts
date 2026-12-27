@@ -9,8 +9,8 @@ import { unusedCredit } from "./guestCredit";
 import { redirectHost } from "./hostRedirect";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
 import { dealNights } from "./lastMinuteDeal";
-import { HeldGuest } from "./paymentMatch";
-import { PaymentError, confirmByHand, loadHeldGuests, stayLines } from "./payments";
+import { AskedFor, HeldGuest } from "./paymentMatch";
+import { PaymentError, confirmByHand, confirmPayment, loadHeldGuests, stayLines } from "./payments";
 import OutgoingText from "../model/outgoingTextSchema";
 import { guestSignoff } from "../shared/generated/util/cleanerMessage";
 import { textablePhone } from "./reminderPhone";
@@ -58,7 +58,7 @@ export interface OpenRequest {
   /** When the host last tapped "Text reminder", or null. */
   remindedAt: Date | null;
 }
-type Found = OpenRequest & { guestId: string; requests: any[]; phone: string };
+type Found = OpenRequest & { guestId: string; requests: any[]; phone: string; alias: string; asked: string };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -71,7 +71,7 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     }).sort({ createdAt: 1, _id: 1 }).lean(),
     loadHeldGuests(host, now),
     Room.find({ host: host._id }).select("name price color").lean(),
-    Guest.find({ host: redirectHost(String(host._id)) }).select("name phone pricing loyaltyDiscountPerNight credits").lean(),
+    Guest.find({ host: redirectHost(String(host._id)) }).select("name alias phone pricing loyaltyDiscountPerNight credits").lean(),
     LastMinuteDeal.find({ host: host._id, night: { $in: dealNights(today) } }).lean(),
   ]);
   const roomOf = new Map(rooms.map((r) => [String(r._id), r] as const));
@@ -111,7 +111,7 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     const card: Found = cards.get(key) ?? {
       id: String(r._id), waitsFor: pending ? "answer" : "payment", guestId, name: g?.name ?? r.guestName,
       hasPhone: !!textablePhone(g?.phone ?? r.guestPhone), sentAt: r.createdAt, stays: [], total: 0, requests: [],
-      payBy: "", remindedAt: null, phone: textablePhone(g?.phone ?? r.guestPhone),
+      payBy: "", remindedAt: null, phone: textablePhone(g?.phone ?? r.guestPhone), alias: g?.alias ?? "", asked: r.guestName ?? "",
     };
     if (r.remindedAt && (!card.remindedAt || r.remindedAt > card.remindedAt)) card.remindedAt = r.remindedAt;
     card.requests.push(r);
@@ -140,7 +140,23 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
 };
 
 export const loadOpenRequests = async (host: { _id: any; calendar?: any }, now = new Date()): Promise<OpenRequest[]> =>
-  (await findOpen(host, now)).map(({ guestId, requests, phone, ...card }) => card);
+  (await findOpen(host, now)).map(({ guestId, requests, phone, alias, asked, ...card }) => card);
+
+/** A request nobody has answered, for matching a payment to it, at the total booking it would charge. */
+export type Answer = AskedFor & { request: string; total: number };
+export const loadAnswers = async (host: { _id: any; calendar?: any }, now = new Date()): Promise<Answer[]> => {
+  const today = houseToday(now);
+  return (await findOpen(host, now))
+    .filter((c) => c.waitsFor === "answer" && c.total > 0 && c.stays.every((s) => s.nights === 0 || s.start >= today))
+    .map((c) => {
+      const first = c.stays.find((s) => s.nights > 0)!;
+      return {
+        request: c.id, total: c.total, guestId: c.guestId, name: c.name, alias: c.alias, asked: c.asked,
+        phone: c.phone || c.id, partPaid: 0, settled: false,
+        stays: [{ id: "", room: first.room, start: first.start, nights: first.nights, owed: c.total, open: true }],
+      };
+    });
+};
 
 /**
  * The reminder to pay, in the words of the hold confirmation TiMag already
@@ -195,14 +211,21 @@ const busy = new Set<string>();
  * "Payment received": one tap, and every stay in the request is booked, paid
  * and in the guest's text. `total` is what the host saw on the card. The text
  * says it, so if it has moved since, nothing happens and the host looks again.
+ *
+ * `paymentId`: the bank's payment that is this money, when TiMag matched it by
+ * itself (util/settlePayment; host, 2026-12-27, "just auto confirm").
  */
 export const markRequestPaid = async (
   host: { _id: any; calendar?: any; name?: string },
-  o: { id: string; total: number; sender?: string },
+  o: { id: string; total: number; sender?: string; paymentId?: string },
   now = new Date(),
 ): Promise<{ willText: boolean }> => {
   if (busy.has(o.id)) throw new PaymentError("This one is already being saved.");
   busy.add(o.id);
+  const pay = (guestId: string, stayIds: string[]) =>
+    o.paymentId
+      ? confirmPayment(host, o.paymentId, { guestId, stayIds, textGuest: true, sender: o.sender }, now)
+      : confirmByHand(host, { guestId, stayIds, sender: o.sender }, now);
   try {
     const card = (await findOpen(host, now)).find((c) => c.id === o.id);
     if (!card || round(card.total) !== round(o.total)) throw new PaymentError(REFRESH);
@@ -223,9 +246,9 @@ export const markRequestPaid = async (
       const stayIds = held
         .filter((s) => toBook.some((r) => keyOf(r.date) === s.start && roomName.get(String(r.room)) === s.room))
         .map((s) => s.id);
-      return await confirmByHand(host, { guestId, stayIds, sender: o.sender }, now);
+      return await pay(guestId, stayIds);
     }
-    return await confirmByHand(host, { guestId: card.guestId, stayIds: card.stays.map((s) => s.id), sender: o.sender }, now);
+    return await pay(card.guestId, card.stays.map((s) => s.id));
   } finally {
     busy.delete(o.id);
   }

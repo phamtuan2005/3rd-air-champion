@@ -1,5 +1,5 @@
 import { parsePaymentText, paymentDedupeKey, readPhoneMessage } from "../paymentText";
-import { AskedFor, HeldGuest, KnownStay, anotherAskedTheSame, confirmsItself, datesInNote, markedFor, nameFit, readPayment, requestConfirmsItself, suggestFor } from "../paymentMatch";
+import { AskedFor, HeldGuest, KnownStay, answerFor, datesInNote, markedFor, nameFit, readPayment, suggestFor, whyWaits } from "../paymentMatch";
 
 describe("reading the bank's text", () => {
   it("reads the two wordings Bank of America sends", () => {
@@ -65,6 +65,9 @@ describe("reading the bank app's notification", () => {
   it("knows the bank's own words: its app, or a text that begins with BofA", () => {
     expect(app("Bank of America", "Jane Roe sent you $75.00").fromBank).toBe(true);
     expect(readPhoneMessage("BofA: Test Person sent you $1.00. STOP to end account texts").fromBank).toBe(true);
+    // "Beginning of the text", whatever stands between it and the name.
+    for (const words of ["BofA Alert: Sean Yoo sent you $300.00.", "\u200bBofA: Sean Yoo sent you $300.00.", "BofA Sean Yoo sent you $300.00.", "bofa : Sean Yoo sent you $300.00."])
+      expect(readPhoneMessage(words)).toMatchObject({ fromBank: true, payment: { payer: "Sean Yoo", amount: 300 } });
     for (const sms of [
       "Jane Roe sent you $75.00",
       "Venmo: Jane Roe paid you $75.00",
@@ -160,7 +163,7 @@ describe("when it confirms itself", () => {
   const gs = [guest("a", "Jane Roe", [["1", "2027-01-10", 150]])];
   const auto = (payer: string, amount: number, list = gs, remembered = none) => {
     const p = pay(payer, amount);
-    return confirmsItself(p, suggestFor(p, list, remembered), list);
+    return whyWaits(p, suggestFor(p, list, remembered), list, remembered, [], "2027-01-02") === null;
   };
   it("the name fits and the total comes within a few dollars", () => {
     expect(auto("Jane Roe", 150)).toBe(true);
@@ -172,8 +175,22 @@ describe("when it confirms itself", () => {
     expect(auto("Carla Diaz", 150)).toBe(false);
     expect(auto("Jane Roe", 130)).toBe(false);
     expect(auto("Jane Roe", 200)).toBe(false);
-    expect(confirmsItself(pay("Jane Roe", 150), null, gs)).toBe(false);
+    expect(whyWaits(pay("Jane Roe", 200), suggestFor(pay("Jane Roe", 200), gs, none), gs, none, [], "2027-01-02")).toBe("total");
   });
+  // Host, 2026-12-27, asked to tap for Sean Yoo's $300, King, Jan 4 to 8: "I am
+  // not sure why you keep asking me to confirm such a trivial thing".
+  it("Sean Yoo, his exact total, whoever else is called Sean", () => {
+    const king: [string, string, number][] = [["1", "2027-01-04", 300]];
+    const sean = guest("s", "Sean Yoo", king);
+    const airbnb = guest("a", "Sean", [["2", "2026-12-27", 200]]);
+    expect(auto("Sean Yoo", 300, [sean])).toBe(true);
+    expect(auto("Sean Yoo", 300, [sean, airbnb])).toBe(true);
+    // Paid for by him before, as another record of his.
+    expect(auto("Sean Yoo", 300, [sean], new Map([["sean yoo", "old"]]))).toBe(true);
+    // Asked for from a phone that is not the one on file: still him.
+    const p = pay("Sean Yoo", 300);
+    const other: AskedFor = { guestId: "", name: "Sean Yoo", phone: "y", partPaid: 0, settled: false, stays: [{ id: "9", room: "King", start: "2027-01-04", nights: 4, owed: 300 }] };
+    expect(whyWaits(p, suggestFor(p, [sean], none), [sean], none, [other], "2027-01-02")).toBeNull();  });
 });
 
 // Host, 2026-12-24: Rostam asked for six Mondays, $360, was accepted, paid ten
@@ -241,56 +258,58 @@ describe("the name and the total of a request", () => {
 // Host, 2026-12-27: "still waiting for me to tap on approve the payment of
 // guest". "We don't need to wait. And the guest no need to wait."
 describe("when a request's payment confirms itself", () => {
-  const auto = (gs: HeldGuest[], as: AskedFor[], p = mon, remembered = none, today = "2027-01-02") =>
-    requestConfirmsItself(p, readPayment(p, gs, remembered, as, []).suggestion, gs, remembered, as, today);
+  const why = (gs: HeldGuest[], as: AskedFor[], p = mon, remembered = none, today = "2027-01-02") =>
+    whyWaits(p, readPayment(p, gs, remembered, as, []).suggestion, gs, remembered, as, today);
   const kept = asked({}, { paid: true });
   const held = (stays: HeldGuest["stays"], name = "Rostam") => ({ ...guest("r", name, []), stays });
   const extra = (o: object = {}) => ({ id: "x", room: "Chill", start: "2027-01-04", nights: 1, owed: 60, ...o });
+  const other = (name: string, dates = mondays.slice(0, 2)) => asked({ guestId: "q", name }, { paid: true }, dates);
 
   it("the name and the total are one request's, on hold or not", () => {
-    expect(auto([ann], [kept])).toBe(true);
-    expect(auto([ann, held([extra(), ...asked().stays])], [asked()])).toBe(true);
+    expect(why([ann], [kept])).toBeNull();
+    expect(why([ann, held([extra(), ...asked().stays])], [asked()])).toBeNull();
     // On file with a word of the host's own; the request has the full name.
-    expect(auto([held(asked().stays, "Rostam Chill")], [asked({ name: "Rostam Chill", asked: "Rostam Dinyari" })])).toBe(true);
-    expect(auto([ann], [kept], pay("Carla Diaz", 360), new Map([["carla diaz", "r"]]))).toBe(true);
+    expect(why([held(asked().stays, "Rostam Chill")], [asked({ name: "Rostam Chill", asked: "Rostam Dinyari" })])).toBeNull();
+    expect(why([], [asked({ name: "Rostam D" }, { paid: true })])).toBeNull();
+    expect(why([ann], [kept], pay("Carla Diaz", 360), new Map([["carla diaz", "r"]]))).toBeNull();
   });
-  it("not when somebody else could be meant", () => {
-    const other = (name: string) => asked({ guestId: "q", name }, { paid: true }, mondays.slice(0, 2));
-    expect(auto([], [kept, other("Rostam")])).toBe(false);
-    expect(auto([], [kept, other("Rostam D")])).toBe(false);
-    expect(auto([guest("q", "Rostam Dinyari", [["9", "2027-01-10", 75]])], [kept])).toBe(false);
-    // Only this one has the full name.
-    expect(auto([], [asked({ asked: "Rostam Dinyari" }, { paid: true }), other("Rostam")])).toBe(true);
+  it("the total settles which of two it is, but not between two who owe the same", () => {
+    expect(why([], [kept, other("Rostam")])).toBeNull();
+    expect(why([], [kept, other("Rostam D")])).toBeNull();
+    expect(why([], [kept, other("Rostam", mondays)])).toBe("two");
+    expect(why([guest("q", "Rostam Dinyari", [["9", "2027-01-10", 75]])], [kept])).toBe("two"); // his full name is somebody else
+    expect(why([], [asked({ asked: "Rostam Dinyari" }, { paid: true }), other("Rostam")])).toBeNull();
+    // One on hold and one on a request, both owing it.
+    expect(why([guest("a", "Rostam", [["1", "2026-12-28", 360]])], [kept])).toBe("two");
+  });
+  it("not when who paid is not clear", () => {
     // Told before that this payer pays for another guest.
-    expect(auto([], [kept], mon, new Map([["rostam dinyari", "old"]]))).toBe(false);
+    expect(why([], [kept], mon, new Map([["rostam dinyari", "old"]]))).toBe("who");
+    expect(why([], [asked({ name: "Rostam Chill" }, { paid: true })])).toBe("who"); // another last name
+    expect(why([ann], [])).toBe("who"); // the amount alone
   });
-  it("not on part of a name, nor any other total", () => {
-    expect(auto([], [asked({ name: "Rostam D" }, { paid: true })])).toBe(false);
-    expect(auto([], [asked({ name: "Rostam Chill" }, { paid: true })])).toBe(false);
-    expect(auto([], [kept], pay("Rostam Dinyari", 355))).toBe(false);
-  });
-  it("not before the request is answered, nor twice", () => {
-    expect(auto([], [asked({}, { open: true })])).toBe(false);
-    expect(auto([], [asked({ settled: true }, { paid: true })])).toBe(false);
+  it("not with another total, nor twice", () => {
+    expect(why([], [kept], pay("Rostam Dinyari", 355))).toBe("stays");
+    expect(why([], [asked({ settled: true }, { paid: true })])).toBe("stays");
   });
   it("not when other stays on hold may be what they paid for", () => {
-    expect(auto([held([extra({ owed: 200 })])], [kept])).toBe(true);
-    expect(auto([held([extra({ owed: 360 }), ...asked().stays])], [asked()])).toBe(false);
-    expect(auto([held([extra(), ...asked().stays])], [asked()], pay("Rostam Dinyari", 360, "Jan 4"))).toBe(false);
-  });
-  it("nor a held stay's, when another guest of the name asked for exactly as much", () => {
-    const gs = [guest("a", "Rostam", [["1", "2026-12-28", 360]])];
-    const two = (o: Partial<AskedFor>, dates = mondays, p = mon) => anotherAskedTheSame(p, suggestFor(p, gs, none), gs, [asked(o, { paid: true }, dates)]);
-    expect(two({})).toBe(true);
-    expect(two({ guestId: "a" })).toBe(false);
-    expect(two({ name: "John Doe" })).toBe(false);
-    expect(two({ settled: true })).toBe(false);
-    expect(two({}, mondays.slice(0, 2))).toBe(false);
+    expect(why([held([extra({ owed: 200 })])], [kept])).toBeNull();
+    expect(why([held([extra(), ...asked().stays])], [asked()], pay("Rostam Dinyari", 360, "Jan 4"))).toBe("stays");
   });
   it("not for stays without a hold that are all over", () => {
-    expect(auto([], [kept], mon, none, "2027-03-20")).toBe(true);
-    expect(auto([], [kept], mon, none, "2027-04-01")).toBe(false);
-    expect(auto([held([extra(), ...asked().stays])], [asked()], mon, none, "2027-04-01")).toBe(true);
+    expect(why([], [kept], mon, none, "2027-03-20")).toBeNull();
+    expect(why([], [kept], mon, none, "2027-04-01")).toBe("over");
+    expect(why([held([extra(), ...asked().stays])], [asked()], mon, none, "2027-04-01")).toBeNull();
+  });
+  it("finds the one unanswered request it pays for", () => {
+    const open = asked({}, { open: true });
+    const find = (as: AskedFor[], answers: AskedFor[], p = mon) => answerFor(p, [...as, ...answers], answers, [ann], none);
+    expect(find([], [open])).toBe(open);
+    expect(find([], [open, asked({ guestId: "q", name: "Rostam" }, { open: true })])).toBeNull();
+    expect(find([kept], [open])).toBeNull(); // an accepted one of the same total
+    expect(find([], [open], pay("Rostam Dinyari", 300))).toBeNull();
+    expect(find([], [open], pay("John Doe", 360))).toBeNull();
+    expect(find([], [asked({ name: "Rostam Chill" }, { open: true })])).toBeNull();
   });
 });
 
@@ -309,18 +328,22 @@ describe("a payer TiMag half knows", () => {
     // An initial that disagrees is another person: whoever owes the total goes first.
     expect(read([rostam("Rostam K", 200), ann]).suggestion).toMatchObject({ guestId: "b", why: "amount" });
   });
-  it("tells two guests of one name apart by the total only, and never confirms that itself", () => {
+  const waits = (gs: HeldGuest[], p = mon) => whyWaits(p, suggestFor(p, gs, none), gs, none, [], "2026-12-27");
+  it("tells two guests of one name apart by the exact total", () => {
     const two = [guest("a", "Rostam", [["1", "2026-12-28", 360]]), guest("c", "Rostam", [["3", "2026-12-30", 75]])];
-    const s = suggestFor(mon, two, none);
-    expect(s).toMatchObject({ guestId: "a", why: "partly", stayIds: ["1"] });
-    expect(confirmsItself(mon, s, two)).toBe(false);
+    expect(suggestFor(mon, two, none)).toMatchObject({ guestId: "a", why: "partly", stayIds: ["1"] });
+    expect(waits(two)).toBeNull();
+    // A few dollars off no longer says which.
+    expect(waits(two, pay("Rostam Dinyari", 355))).toBe("two");
     // Both owe the same: the host says which.
     const same = [guest("a", "Rostam", [["1", "2026-12-28", 360]]), guest("c", "Rostam D", [["3", "2026-12-30", 360]])];
     expect(suggestFor(mon, same, none)).toBeNull();
+    expect(waits(same)).toBe("two");
   });
-  it("never confirms part of a name by itself, even to the dollar", () => {
-    const gs = [rostam("Rostam D")];
-    expect(confirmsItself(mon, suggestFor(mon, gs, none), gs)).toBe(false);
+  it("takes a name and an initial with the exact total, and never another last name", () => {
+    expect(waits([rostam("Rostam D")])).toBeNull();
+    expect(waits([rostam("Rostam D", 355)])).toBe("who");
+    expect(waits([rostam("Rostam Chill")])).toBe("who");
   });
   it("names a stay already marked paid only when no request is open", () => {
     const paid: KnownStay = { kind: "paid", guestId: "r", name: "Rostam", room: "Chill", start: "2026-12-16", nights: 1, total: 60 };
