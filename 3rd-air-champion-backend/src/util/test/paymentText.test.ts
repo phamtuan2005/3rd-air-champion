@@ -1,5 +1,5 @@
 import { parsePaymentText, paymentDedupeKey, readPhoneMessage } from "../paymentText";
-import { AskedFor, HeldGuest, KnownStay, confirmsItself, datesInNote, markedFor, nameFit, readPayment, requestConfirmsItself, suggestFor } from "../paymentMatch";
+import { AskedFor, HeldGuest, KnownStay, anotherAskedTheSame, confirmsItself, datesInNote, markedFor, nameFit, readPayment, requestConfirmsItself, suggestFor } from "../paymentMatch";
 
 describe("reading the bank's text", () => {
   it("reads the two wordings Bank of America sends", () => {
@@ -277,6 +277,15 @@ describe("when a request's payment confirms itself", () => {
     expect(auto([held([extra({ owed: 200 })])], [kept])).toBe(true);
     expect(auto([held([extra({ owed: 360 }), ...asked().stays])], [asked()])).toBe(false);
     expect(auto([held([extra(), ...asked().stays])], [asked()], pay("Rostam Dinyari", 360, "Jan 4"))).toBe(false);
+  });
+  it("nor a held stay's, when another guest of the name asked for exactly as much", () => {
+    const gs = [guest("a", "Rostam", [["1", "2026-12-28", 360]])];
+    const two = (o: Partial<AskedFor>, dates = mondays, p = mon) => anotherAskedTheSame(p, suggestFor(p, gs, none), gs, [asked(o, { paid: true }, dates)]);
+    expect(two({})).toBe(true);
+    expect(two({ guestId: "a" })).toBe(false);
+    expect(two({ name: "John Doe" })).toBe(false);
+    expect(two({ settled: true })).toBe(false);
+    expect(two({}, mondays.slice(0, 2))).toBe(false);
   });
   it("not for stays without a hold that are all over", () => {
     expect(auto([], [kept], mon, none, "2027-03-20")).toBe(true);

@@ -11,7 +11,7 @@ import { bookingRequestAlert } from "../util/bookingRequestAlert";
 import { requireManager } from "../middleware/requireManager";
 import { readPhoneMessage } from "../util/paymentText";
 import { confirmPayment, depositAlert, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, nextPaidText, paymentAlert, recordPayment, withAsked } from "../util/payments";
-import { confirmsItself, markedFor, readPayment, requestConfirmsItself, suggestFor } from "../util/paymentMatch";
+import { anotherAskedTheSame, confirmsItself, markedFor, readPayment, requestConfirmsItself, suggestFor } from "../util/paymentMatch";
 import { pushToHost } from "../util/pushAlert";
 import { nextOutgoingText } from "../util/openRequests";
 import {
@@ -339,9 +339,8 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
       // Only in the bank's words: its app, or a text that begins "BofA:".
       const may = message.fromBank && !marked;
       let s = suggestFor(payment, guests, payers);
-      let auto = may && confirmsItself(payment, s, guests);
-      const none = { asked: [], paid: [] };
-      const { asked, paid } = auto ? none : await loadAsked(host, clockNow()).catch(() => none);
+      const { asked, paid } = await loadAsked(host, clockNow()).catch(() => ({ asked: [], paid: [] }));
+      let auto = may && confirmsItself(payment, s, guests) && !anotherAskedTheSame(payment, s, guests, asked);
       if (!auto && may) {
         s = readPayment(payment, guests, payers, asked, paid).suggestion;
         auto = requestConfirmsItself(payment, s, guests, payers, asked, houseClock(clockNow()).today);

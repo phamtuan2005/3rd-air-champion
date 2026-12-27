@@ -306,6 +306,27 @@ export const confirmsItself = (p: PaymentToMatch, s: Suggestion | null, guests: 
   return Math.abs(cents(p.amount) + cents(g.partPaid) - owed) <= cents(AUTO_TOLERANCE);
 };
 
+/** Somebody whose name fits this well is a second person it could be: a full name is beaten only by another, a first name by any. */
+const rivals = (fit: number) => (fit === 3 ? 3 : 1);
+
+/**
+ * Another guest the name could be, whose request comes to exactly this money.
+ * Stays on hold are looked at first and alone, so two Rostams, one on hold and
+ * one accepted without a hold, both owing $120, would confirm the one on hold.
+ */
+export const anotherAskedTheSame = (p: PaymentToMatch, s: Suggestion | null, guests: HeldGuest[], asked: AskedFor[]): boolean => {
+  const g = s && s.why !== "remembered" ? guests.find((x) => x.id === s.guestId) : undefined;
+  if (!g) return false;
+  const least = rivals(personFit(g, p.payer));
+  return asked.some(
+    (r) =>
+      r.guestId !== g.id &&
+      personFit(r, p.payer) >= least &&
+      sum(r.stays) === cents(p.amount) + cents(r.partPaid) &&
+      !r.stays.some((x) => x.paid && r.settled),
+  );
+};
+
 /**
  * The same, for a payment found through a request ("request" in readPayment).
  *
@@ -345,7 +366,7 @@ export const requestConfirmsItself = (
     const theirs = [...asked, ...guests].filter((x) => ("guestId" in x ? x.guestId : x.id) === s.guestId);
     const others = [...asked.filter((x) => x.guestId !== s.guestId), ...guests.filter((x) => x.id !== s.guestId)];
     const fit = Math.max(...theirs.map((x) => personFit(x, p.payer)));
-    if (fit < 2 || others.some((x) => personFit(x, p.payer) >= (fit === 3 ? 3 : 1))) return false;
+    if (fit < 2 || others.some((x) => personFit(x, p.payer) >= rivals(fit))) return false;
   }
 
   const outside = (guests.find((g) => g.id === s.guestId)?.stays ?? []).filter((x) => !x.paid && !s.stayIds.includes(x.id));
