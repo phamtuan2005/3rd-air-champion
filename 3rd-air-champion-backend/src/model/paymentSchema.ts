@@ -48,7 +48,8 @@ const paymentSchema = new mongoose.Schema(
     // later; this is how it is known for what it is (paymentMatch, markedFor).
     byHand: { type: Boolean, default: false },
     // Why it could not confirm itself although it matched, such as a night
-    // that is taken; in words for the host (util/settlePayment).
+    // that is taken, or that it only pretends to be Venmo's; in words for the
+    // host (util/settlePayment).
     waits: { type: String, default: "" },
   },
   { timestamps: true },

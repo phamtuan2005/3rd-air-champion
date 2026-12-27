@@ -27,6 +27,18 @@ describe("reading the bank's text", () => {
     expect(code.payment).toEqual({ payer: "Sean Yoo", amount: 300, note: "" });
     expect(code.text).not.toContain("4821");
   });
+  it("goes by Venmo's number when the macro passes it on", () => {
+    const from = (sender: string, words = "Sean Yoo paid you $300.00 Room") => readPhoneMessage(`${words}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]\n@@from ${sender}`);
+    expect(from("86753")).toMatchObject({ fromVenmo: true, payment: { payer: "Sean Yoo", amount: 300, note: "Room" } });
+    for (const sender of ["+1 408-555-0177", "4085550177", "867530", "1867530999"]) expect(from(sender)).toMatchObject({ fromVenmo: false, fromBank: false, notVenmos: true, payment: { payer: "Sean Yoo", amount: 300 } });
+    // A number typed into the note is not the sender.
+    expect(from("4085550177", "Sean Yoo paid you $300.00 Room\n@@app\n@@from 86753").fromVenmo).toBe(false);
+    // Not filled in: as the macro without the line.
+    for (const none of ["[sms_number]", ""]) expect(from(none).fromVenmo).toBe(true);
+    // The bank's texts and app alerts read as before.
+    expect(readPhoneMessage("BofA: Jane Roe sent you $75.00\n@@app\n@@title \n@@text \n@@big \n@@from 12345")).toMatchObject({ fromBank: true, payment: { payer: "Jane Roe", amount: 75 } });
+    expect(readPhoneMessage("[sms_message]\n@@app\n@@title Bank of America\n@@text Jane Roe sent you $75.00\n@@big [not_text_big]\n@@from [sms_number]")).toMatchObject({ from: "app", payment: { payer: "Jane Roe", amount: 75 }, text: "Bank of America. Jane Roe sent you $75.00" });
+  });
   it("takes nothing else for Venmo's", () => {
     for (const words of ["Sean Yoo sent you $300.00", "Sean Yoo paid you $300", "PayPal: Sean Yoo paid you $300.00", "Cash App Sean Yoo paid you $300.00", "Hi! Sean Yoo paid you $300.00", "You paid Sean Yoo $300.00", "BofA: Sean Yoo paid you $300.00", "Sean Yoo requested $300.00 Room"])
       expect(readPhoneMessage(words).fromVenmo).toBe(false);

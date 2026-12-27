@@ -10,7 +10,7 @@ import Room from "../model/roomSchema";
 import { bookingRequestAlert } from "../util/bookingRequestAlert";
 import { requireManager } from "../middleware/requireManager";
 import { readPhoneMessage } from "../util/paymentText";
-import { depositAlert, nextPaidText, paymentAlert, recordPayment } from "../util/payments";
+import { NOT_VENMOS, depositAlert, nextPaidText, paymentAlert, recordPayment } from "../util/payments";
 import { markedFor } from "../util/paymentMatch";
 import { confirmedAlert, judge, loadBooks, settle, settleWaiting, trusted } from "../util/settlePayment";
 import { pushToHost } from "../util/pushAlert";
@@ -292,7 +292,8 @@ phoneRouter.post("/request-alert", async (req: Request, res: any) => {
 // macro passes on any text that says "sent you $" or "paid you $", whoever sent it. One that begins "BofA" confirms itself as the
 // bank app's alert does: the host's choice, knowing that anyone can type it
 // (2026-12-24, "Confirm by themselves"; util/paymentText, fromBank). So does one
-// in Venmo's exact wording (2026-12-27, fromVenmo). Any other waits for the tap.
+// in Venmo's exact wording, from Venmo's number when the macro passes that on
+// (2026-12-27, fromVenmo). Any other waits for the tap.
 //
 // The same macro also passes on the bank app's notifications (host,
 // 2026-12-24: "Yes, both"). A payment heard both ways is one payment
@@ -347,6 +348,7 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
       let alert = paymentAlert(payment, books.guests, books.payers, books.asked, books.paid);
       const marked = markedFor(payment, books.marked, books.payers);
       if (marked) alert = { title: alert.title, body: `You already marked ${marked.name}'s payment received. Tap to look.` };
+      if (message.notVenmos) alert = { title: alert.title, body: NOT_VENMOS };
       if (done) alert = { title: alert.title, body: done.confirmed ? confirmedAlert(done) : done.waits };
       await pushToHost(String(host._id), { ...alert, tag, url: "/mag?open=payments" }, "payments");
     } catch (error: any) {

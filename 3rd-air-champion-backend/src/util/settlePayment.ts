@@ -77,7 +77,7 @@ export const trusted = (m: { fromBank?: boolean; fromVenmo?: boolean }) => !!(m.
 
 /** Why a payment on the host's list is still there, in words for its card. */
 export const waitsBecause = (p: any, b: Books): string =>
-  trusted(p) ? judge(p, b).waits || p.waits || CLEAR_NOW : isVenmoText(p.text) ? OLD_VENMO : NOT_TRUSTED;
+  trusted(p) ? judge(p, b).waits || p.waits || CLEAR_NOW : p.waits ? p.waits : isVenmoText(p.text) ? OLD_VENMO : NOT_TRUSTED;
 
 /** `elsewhere`: the bank's other message, or the host's tap, is confirming it at this moment. Nothing to tell. */
 type Settled = { confirmed: true; name: string; willText: boolean } | { confirmed: false; waits: string; elsewhere?: boolean };

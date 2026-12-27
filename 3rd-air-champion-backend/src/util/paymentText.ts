@@ -51,12 +51,17 @@ export interface PhoneMessage {
   /**
    * A text in Venmo's exact wording. Confirms by itself as the bank's does: the
    * host's choice, 2026-12-27, asked to tap for a Venmo payment ("just auto
-   * confirm", "Wait Venmo still wait for the tap?"). The wording is all there
-   * is to go by: the macro does not pass on who sent the text, so anyone who
-   * knows a guest's name and total can write one. Do not put the tap back
+   * confirm", "Wait Venmo still wait for the tap?"). Do not put the tap back
    * without asking the host.
+   *
+   * When the macro passes on who sent it ("@@from", below), only Venmo's own
+   * number will do. A macro without that line gives only the wording, which
+   * anyone who knows a guest's name and total can write; it counts all the
+   * same, so that no guest waits for the host to change the macro.
    */
   fromVenmo: boolean;
+  /** Venmo's wording from another number: likely faked, and the host is told so. */
+  notVenmos?: boolean;
   /** null: not money received. Nothing of it may be stored. */
   payment: PaymentText | null;
   /** The words worth keeping: no balance, no account number. */
@@ -113,6 +118,8 @@ const readVenmo = (raw: string): { payment: PaymentText; text: string } | null =
   const note = isCode(m[3] ?? "") ? "" : (m[3] ?? "").trim().slice(0, 280);
   return { payment: { payer: cleanName(m[1]), amount, note }, text: `${m[1]} paid you ${m[2]}${note ? ` ${note}` : ""}` };
 };
+/** Venmo's payment texts come from this short code (the host's screenshot, 2026-12-27; Venmo's help pages say the same of its texts). */
+export const VENMO_NUMBER = "86753";
 export const isVenmoText = (raw: string) => !!readVenmo(raw);
 
 export const parsePaymentText = (raw: string): PaymentText | null => {
@@ -184,6 +191,11 @@ const readDeposit = (s: string): PaymentText | null => {
  *   @@title …
  *   @@text …
  *   @@big …
+ *   @@from 86753
+ *
+ * "@@from", who sent the text, is newer than the rest and may be missing. The
+ * last one counts: the macro writes it after everything a guest could have
+ * typed.
  *
  * The text comes first and bare, so a body from the older macro, which is the
  * text alone, reads the same.
@@ -209,7 +221,11 @@ export const readPhoneMessage = (raw: string): PhoneMessage => {
     const last = body.search(/^@@app\s*$(?![\s\S]*^@@app\s*$)/m);
     const sms = filled(last < 0 ? body : body.slice(0, last));
     const venmo = readVenmo(sms);
-    if (venmo) return { from: "text", fromBank: false, fromVenmo: true, payment: venmo.payment, text: keepable(venmo.text) };
+    if (venmo) {
+      const sender = filled(last < 0 ? "" : ([...body.slice(last).matchAll(/^@@from[ \t]*(.*)$/gm)].pop()?.[1] ?? "")).replace(/\D/g, "");
+      const other = sender !== "" && sender !== VENMO_NUMBER;
+      return { from: "text", fromBank: false, fromVenmo: !other, ...(other ? { notVenmos: true } : {}), payment: venmo.payment, text: keepable(venmo.text) };
+    }
     return { from: "text", fromBank: BANK_TEXT.test(sms), fromVenmo: false, payment: parsePaymentText(sms), text: keepable(sms) };
   }
 
