@@ -3,9 +3,10 @@ import { houseToday } from "./houseNights";
 import { Answer, loadAnswers, markRequestPaid } from "./openRequests";
 import { AskedFor, HandMarked, HeldGuest, KnownStay, PaymentToMatch, Wait, answerFor, markedFor, readPayment, suggestFor, whyWaits } from "./paymentMatch";
 import { PaymentError, confirmPayment, loadAsked, loadHandMarked, loadHeldGuests, loadPayers, withAsked } from "./payments";
+import { isVenmoText } from "./paymentText";
 import { pushToHost } from "./pushAlert";
 
-// The bank's payment, confirmed with no tap: whenever it is clear who paid and
+// The bank's payment, or Venmo's, confirmed with no tap: whenever it is clear who paid and
 // what for (paymentMatch, whyWaits), the stays are marked paid and the guest is
 // texted. Host, 2026-12-27: "We don't need to wait. And the guest no need to
 // wait", and "just auto confirm". What is not clear waits, and its card says
@@ -42,8 +43,9 @@ const WORDS: Record<Wait, string> = {
   total: "The total is not what they owe.",
   over: "Those stays are over and were not on hold, so they may be paid already.",
 };
-export const NOT_THE_BANK = "It did not come from Bank of America, so TiMag does not trust it by itself.";
-export const CLEAR_NOW = "It did not match when it came in. It does now.";
+const NOT_TRUSTED = "It did not come from Bank of America or Venmo, so TiMag does not trust it by itself.";
+const OLD_VENMO = "It came in before TiMag confirmed Venmo payments by itself.";
+const CLEAR_NOW = "It did not match when it came in. It does now.";
 
 /** What the payment pays for when that is clear, or why it is not. */
 export const judge = (p: PaymentToMatch, b: Books): { pick: Pick | null; waits: string } => {
@@ -69,6 +71,13 @@ export const judge = (p: PaymentToMatch, b: Books): { pick: Pick | null; waits: 
   if (answer) return { pick: { answer, name: answer.name }, waits: "" };
   return { pick: null, waits: WORDS[why ?? "who"] };
 };
+
+/** Heard in words that confirm by themselves. */
+export const trusted = (m: { fromBank?: boolean; fromVenmo?: boolean }) => !!(m.fromBank || m.fromVenmo);
+
+/** Why a payment on the host's list is still there, in words for its card. */
+export const waitsBecause = (p: any, b: Books): string =>
+  trusted(p) ? judge(p, b).waits || p.waits || CLEAR_NOW : isVenmoText(p.text) ? OLD_VENMO : NOT_TRUSTED;
 
 /** `elsewhere`: the bank's other message, or the host's tap, is confirming it at this moment. Nothing to tell. */
 type Settled = { confirmed: true; name: string; willText: boolean } | { confirmed: false; waits: string; elsewhere?: boolean };
@@ -116,10 +125,14 @@ const WAITING_MS = 24 * 60 * 60 * 1000;
  * did not match then, and what changed since may be the host settling it
  * another way: with two equal stays on hold, marking one paid on the calendar
  * must not make this confirm the other.
+ *
+ * Venmo payments from before they confirmed by themselves carry no fromVenmo,
+ * so they stay for the host's tap: the host has dealt with those guests by hand
+ * ("I already texted the guest", 2026-12-27), and must not text them again.
  */
 export const settleWaiting = async (host: House, now: Date): Promise<void> => {
   const waiting: any[] = await Payment.find({
-    host: host._id, status: "new", fromBank: true, kind: { $ne: "deposit" }, payer: { $ne: "" }, createdAt: { $gte: new Date(now.getTime() - WAITING_MS) },
+    host: host._id, status: "new", $or: [{ fromBank: true }, { fromVenmo: true }], kind: { $ne: "deposit" }, payer: { $ne: "" }, createdAt: { $gte: new Date(now.getTime() - WAITING_MS) },
   }).sort({ createdAt: 1 }).limit(20).lean();
   if (waiting.length === 0) return;
   let books = await loadBooks(host, now);

@@ -5,8 +5,15 @@ import crypto from "crypto";
 //   BofA: Jane Roe sent you $75.00. STOP to end account texts
 //   BofA: John Doe sent you $35.00 for "JAN 10 TT HOUSE". STOP to end account texts
 //
-// Venmo words it "paid you". The phone only passes on texts that look like
-// these; this checks again, because a key could be used by something else and
+// Venmo's have no "Venmo" in them, and the payer's own note stands bare at the
+// end, over as many lines as they typed (the host's screenshot, 2026-12-27):
+//
+//   Sean Yoo paid you $300.00 Room
+//   Susan Wu paid you $438.00 Queen
+//   Jan. 11
+//   Feb. 22 & 23
+//
+// The phone only passes on texts that look like these; this checks again, because a key could be used by something else and
 // a login code must never be stored.
 //
 // Since 2026-12-24 also the bank APP's notifications (host: "Yes, both"), from
@@ -41,6 +48,15 @@ export interface PhoneMessage {
    * themselves" (2026-12-24). Do not tighten it without asking them again.
    */
   fromBank: boolean;
+  /**
+   * A text in Venmo's exact wording. Confirms by itself as the bank's does: the
+   * host's choice, 2026-12-27, asked to tap for a Venmo payment ("just auto
+   * confirm", "Wait Venmo still wait for the tap?"). The wording is all there
+   * is to go by: the macro does not pass on who sent the text, so anyone who
+   * knows a guest's name and total can write one. Do not put the tap back
+   * without asking the host.
+   */
+  fromVenmo: boolean;
   /** null: not money received. Nothing of it may be stored. */
   payment: PaymentText | null;
   /** The words worth keeping: no balance, no account number. */
@@ -79,7 +95,29 @@ const keepable = (s: string) =>
 const isCode = (s: string) => /\b(?:pass ?code|verification|security code|one[- ]time|log ?in code)\b/i.test(s);
 const SENT_YOU = new RegExp(String.raw`\b(?:sent|paid)\s+you\s+${MONEY}`, "i");
 
+// "<name> paid you $<amount with cents>", then the payer's own note, or nothing.
+// Nothing stands before the name, so "PayPal: Jane Roe paid you" is not it.
+const VENMO = new RegExp(String.raw`^([\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’&()-]{0,79}?) paid you (\$\d{1,3}(?:,?\d{3})*\.\d{2})(?: (.*))?$`, "u");
+const OTHER_APP = /^(?:bofa|bank of america|zelle|pay ?pal|cash ?app|apple|google|chime|wise|revolut)\b/i;
+/**
+ * Only the words before the note say who paid and how much. The note is the
+ * guest's: "sorry I cancelled", "$500" or "what is the passcode" in it is not
+ * the message being cancelled, another amount, or a code.
+ */
+const readVenmo = (raw: string): { payment: PaymentText; text: string } | null => {
+  const m = VENMO.exec(String(raw ?? "").replace(/\s+/g, " ").trim());
+  if (!m || OTHER_APP.test(m[1]) || /^you$/i.test(m[1])) return null;
+  const amount = toAmount(m[2].slice(1));
+  if (!(amount > 0)) return null;
+  // A code is never stored, wherever it stands.
+  const note = isCode(m[3] ?? "") ? "" : (m[3] ?? "").trim().slice(0, 280);
+  return { payment: { payer: cleanName(m[1]), amount, note }, text: `${m[1]} paid you ${m[2]}${note ? ` ${note}` : ""}` };
+};
+export const isVenmoText = (raw: string) => !!readVenmo(raw);
+
 export const parsePaymentText = (raw: string): PaymentText | null => {
+  const venmo = readVenmo(raw);
+  if (venmo) return venmo.payment;
   const text = String(raw ?? "").replace(/\s+/g, " ").trim();
   if (!text || isCode(text)) return null;
   const body = dropSender(text);
@@ -170,7 +208,9 @@ export const readPhoneMessage = (raw: string): PhoneMessage => {
     // A text: the words before the macro's own "@@app" (the last one).
     const last = body.search(/^@@app\s*$(?![\s\S]*^@@app\s*$)/m);
     const sms = filled(last < 0 ? body : body.slice(0, last));
-    return { from: "text", fromBank: BANK_TEXT.test(sms), payment: parsePaymentText(sms), text: keepable(sms) };
+    const venmo = readVenmo(sms);
+    if (venmo) return { from: "text", fromBank: false, fromVenmo: true, payment: venmo.payment, text: keepable(venmo.text) };
+    return { from: "text", fromBank: BANK_TEXT.test(sms), fromVenmo: false, payment: parsePaymentText(sms), text: keepable(sms) };
   }
 
   const part = (name: string) => filled(new RegExp(String.raw`^@@${name}[ \t]*([\s\S]*?)(?=^@@\w+|(?![\s\S]))`, "m").exec(body.slice(cut))?.[1] ?? "");
@@ -179,14 +219,14 @@ export const readPhoneMessage = (raw: string): PhoneMessage => {
   const words = big.length > text.length ? big : text;
   const whole = [title, words].filter(Boolean).join(". ");
   // A code anywhere in it, and none of it is read.
-  if (!whole || isCode(whole)) return { from: "app", fromBank: true, payment: null, text: "" };
+  if (!whole || isCode(whole)) return { from: "app", fromBank: true, fromVenmo: false, payment: null, text: "" };
   // "Direct deposit" may be in the title and the money in the words under it.
   const tries = /\bdirect deposit/i.test(unquoted(whole)) && !SENT_YOU.test(words) ? [whole] : [words, title, whole];
   const read = tries.map(parsePaymentText).filter((p): p is PaymentText => !!p);
   const best = read.find((p) => p.payer) ?? read[0] ?? null;
   // The name may be in the title and the payer's note under it.
   const payment = best && !best.kind && !best.note ? { ...best, note: quoted(whole) } : best;
-  return { from: "app", fromBank: true, payment, text: keepable(whole) };
+  return { from: "app", fromBank: true, fromVenmo: false, payment, text: keepable(whole) };
 };
 
 /**

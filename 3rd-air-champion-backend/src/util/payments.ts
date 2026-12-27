@@ -344,7 +344,7 @@ export const recordPayment = (
   at = "",
 ): Promise<{ id: string; isNew: boolean; recheck?: boolean }> =>
   oneArrival(async () => {
-    const { from, fromBank, payment, text } = message;
+    const { from, fromBank, fromVenmo, payment, text } = message;
     const key = paymentDedupeKey(text, at);
     const repeat: any = await Payment.findOne({
       host: hostId,
@@ -383,7 +383,7 @@ export const recordPayment = (
     }
     try {
       const made: any = await Payment.create({
-        ...payment, host: hostId, kind, fromBank, text: text.slice(0, 500), heard: [heard],
+        ...payment, host: hostId, kind, fromBank, fromVenmo, text: text.slice(0, 500), heard: [heard],
         dedupeKey: paymentDedupeKey(text, at || `${from} ${now.toISOString()}`),
       });
       return { id: String(made._id), isNew: true };

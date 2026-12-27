@@ -136,14 +136,24 @@ const sameFirstName = (g: Named, payer: string): boolean => {
 };
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-/** "MM-dd" of each date a payer wrote in the note ("JAN 10 TT HOUSE", "1/10"). */
+// More days of the month just named: "Feb. 22 & 23", "March 8, 9, 10". Not a
+// count ("Jan 4, 2 nights"), a year, a time, nor the end of a range.
+const MORE_DAYS = /^\s*(?:,|&|\+|and\b)\s*(?:and\s+)?(\d{1,2})(?:st|nd|rd|th)?(?![\d/:]|\.\d|\s*(?:nights?|guests?|people|persons?|ppl|pax|rooms?|beds?|am|pm|x)\b)/i;
+/** "MM-dd" of each date a payer wrote in the note ("JAN 10 TT HOUSE", "1/10", "Feb. 22 & 23"). */
 export const datesInNote = (note: string): string[] => {
   const out: string[] = [];
   const add = (m: number, d: number) => {
     if (m >= 1 && m <= 12 && d >= 1 && d <= 31) out.push(`${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
   };
-  for (const m of note.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(\d{1,2})\b/gi))
-    add(MONTHS.indexOf(m[1].toLowerCase()) + 1, Number(m[2]));
+  for (const m of note.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(\d{1,2})(?:st|nd|rd|th)?\b/gi)) {
+    const month = MONTHS.indexOf(m[1].toLowerCase()) + 1;
+    add(month, Number(m[2]));
+    let rest = note.slice(m.index! + m[0].length);
+    for (let more = MORE_DAYS.exec(rest); more; more = MORE_DAYS.exec(rest)) {
+      add(month, Number(more[1]));
+      rest = rest.slice(more[0].length);
+    }
+  }
   for (const m of note.matchAll(/\b(\d{1,2})\/(\d{1,2})\b/g)) add(Number(m[1]), Number(m[2]));
   return out;
 };
@@ -158,6 +168,8 @@ const pickStays = (stays: HeldStay[], money: number, note: string): { stayIds: s
   const named = stays.filter((s) => dates.includes(s.start.slice(5)));
   if (named.length > 0) {
     const owed = sum(named);
+    // Not every night written down, but the money is for all they have on hold.
+    if (money !== owed && money === sum(stays)) return { stayIds: ids(stays), fit: "exact" };
     return { stayIds: ids(named), fit: money === owed ? "exact" : money < owed ? "short" : "over" };
   }
   const total = sum(stays);

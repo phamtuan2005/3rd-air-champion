@@ -26,6 +26,9 @@ const paymentSchema = new mongoose.Schema(
     },
     // In the bank's own words, not just any text (util/paymentText, fromBank).
     fromBank: { type: Boolean, default: false },
+    // In Venmo's exact words (util/paymentText, fromVenmo). Missing on payments
+    // from before 2026-12-27's change, which is what keeps those waiting.
+    fromVenmo: { type: Boolean, default: false },
     // deposit: a direct deposit, such as AirBnB's payout. Never a guest's.
     kind: { type: String, enum: ["guest", "deposit"], default: "guest" },
     text: { type: String, default: "" },

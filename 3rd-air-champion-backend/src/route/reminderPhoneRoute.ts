@@ -12,7 +12,7 @@ import { requireManager } from "../middleware/requireManager";
 import { readPhoneMessage } from "../util/paymentText";
 import { depositAlert, nextPaidText, paymentAlert, recordPayment } from "../util/payments";
 import { markedFor } from "../util/paymentMatch";
-import { confirmedAlert, judge, loadBooks, settle, settleWaiting } from "../util/settlePayment";
+import { confirmedAlert, judge, loadBooks, settle, settleWaiting, trusted } from "../util/settlePayment";
 import { pushToHost } from "../util/pushAlert";
 import { nextOutgoingText } from "../util/openRequests";
 import {
@@ -288,11 +288,11 @@ phoneRouter.post("/request-alert", async (req: Request, res: any) => {
 // TiMag. Since 2026-12-24 it confirms itself when the name fits and the total
 // comes out, and since 2026-12-27 whenever it is clear who paid and what for,
 // a request nobody has answered yet included ("just auto confirm"; the rule is
-// util/paymentMatch whyWaits). Only what is not clear waits for the tap. The macro passes on any text that says "sent you $" or
-// "paid you $", whoever sent it. One that begins "BofA" confirms itself as the
+// util/paymentMatch whyWaits). Only what is not clear waits for the tap. The
+// macro passes on any text that says "sent you $" or "paid you $", whoever sent it. One that begins "BofA" confirms itself as the
 // bank app's alert does: the host's choice, knowing that anyone can type it
-// (2026-12-24, "Confirm by themselves"; util/paymentText, fromBank). Any other,
-// such as Venmo's, waits for the tap.
+// (2026-12-24, "Confirm by themselves"; util/paymentText, fromBank). So does one
+// in Venmo's exact wording (2026-12-27, fromVenmo). Any other waits for the tap.
 //
 // The same macro also passes on the bank app's notifications (host,
 // 2026-12-24: "Yes, both"). A payment heard both ways is one payment
@@ -338,12 +338,12 @@ phoneRouter.post("/payment", express.text({ type: "text/plain", limit: "4kb" }),
     try {
       const books = await loadBooks(host, clockNow());
       const { pick, waits } = judge(payment, books);
-      // Only in the bank's words: its app, or a text that begins "BofA".
-      const done = message.fromBank && pick ? await settle(host, saved.id, pick, clockNow()) : null;
+      // Only in the bank's words (its app, or a text that begins "BofA") or Venmo's.
+      const done = trusted(message) && pick ? await settle(host, saved.id, pick, clockNow()) : null;
       confirmed = !!done?.confirmed;
       // Heard before the other way and still waiting: news only if it confirms now.
       if ((saved.recheck && !confirmed) || (done && !done.confirmed && done.elsewhere)) return res.status(200).json({ saved: true, already: true });
-      if (!confirmed) console.log("payment waits:", !message.fromBank ? "not the bank's words" : done && !done.confirmed ? done.waits : waits);
+      if (!confirmed) console.log("payment waits:", !trusted(message) ? "not the bank's words, nor Venmo's" : done && !done.confirmed ? done.waits : waits);
       let alert = paymentAlert(payment, books.guests, books.payers, books.asked, books.paid);
       const marked = markedFor(payment, books.marked, books.payers);
       if (marked) alert = { title: alert.title, body: `You already marked ${marked.name}'s payment received. Tap to look.` };
