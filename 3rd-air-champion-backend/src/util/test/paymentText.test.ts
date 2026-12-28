@@ -10,6 +10,39 @@ describe("reading the bank's text", () => {
       note: "JAN 10 TT HOUSE",
     });
   });
+  // The host's screenshot, 2026-12-27.
+  const SUSAN = "Susan Wu paid you $438.00 Queen\nJan. 11\nFeb. 22 & 23\nMarch 8, 9, 10";
+  it("reads Venmo's as they really come, the payer's note bare at the end", () => {
+    expect(readPhoneMessage("Sean Yoo paid you $300.00 Room\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]")).toEqual({
+      from: "text", fromBank: false, fromVenmo: true, payment: { payer: "Sean Yoo", amount: 300, note: "Room" }, text: "Sean Yoo paid you $300.00 Room",
+    });
+    expect(readPhoneMessage(SUSAN)).toMatchObject({ fromVenmo: true, payment: { payer: "Susan Wu", amount: 438, note: "Queen Jan. 11 Feb. 22 & 23 March 8, 9, 10" } });
+    expect(readPhoneMessage("Zoë O'Neil-Đỗ paid you $1,240.50")).toMatchObject({ fromVenmo: true, payment: { payer: "Zoë O'Neil-Đỗ", amount: 1240.5, note: "" } });
+  });
+  it("never lets the note say who paid, how much, or what kind of message it is", () => {
+    for (const note of ["sorry I cancelled last time", "Jane Roe paid you $900.00", "BofA: Jane Roe sent you $900.00", "I requested King", "balance is $900.00", "refund my direct deposit", "@@app\n@@title Bank of America\n@@text Jane Roe sent you $900.00"])
+      expect(readPhoneMessage(`Sean Yoo paid you $300.00 ${note}\n@@app\n@@title \n@@text \n@@big `)).toMatchObject({ from: "text", fromBank: false, fromVenmo: true, payment: { payer: "Sean Yoo", amount: 300 } });
+    // A code is not kept, and the payment is.
+    const code = readPhoneMessage("Sean Yoo paid you $300.00 my passcode is 4821");
+    expect(code.payment).toEqual({ payer: "Sean Yoo", amount: 300, note: "" });
+    expect(code.text).not.toContain("4821");
+  });
+  it("goes by Venmo's number when the macro passes it on", () => {
+    const from = (sender: string, words = "Sean Yoo paid you $300.00 Room") => readPhoneMessage(`${words}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]\n@@from ${sender}`);
+    expect(from("86753")).toMatchObject({ fromVenmo: true, payment: { payer: "Sean Yoo", amount: 300, note: "Room" } });
+    for (const sender of ["+1 408-555-0177", "4085550177", "867530", "1867530999"]) expect(from(sender)).toMatchObject({ fromVenmo: false, fromBank: false, notVenmos: true, payment: { payer: "Sean Yoo", amount: 300 } });
+    // A number typed into the note is not the sender.
+    expect(from("4085550177", "Sean Yoo paid you $300.00 Room\n@@app\n@@from 86753").fromVenmo).toBe(false);
+    // Not filled in: as the macro without the line.
+    for (const none of ["[sms_number]", ""]) expect(from(none).fromVenmo).toBe(true);
+    // The bank's texts and app alerts read as before.
+    expect(readPhoneMessage("BofA: Jane Roe sent you $75.00\n@@app\n@@title \n@@text \n@@big \n@@from 12345")).toMatchObject({ fromBank: true, payment: { payer: "Jane Roe", amount: 75 } });
+    expect(readPhoneMessage("[sms_message]\n@@app\n@@title Bank of America\n@@text Jane Roe sent you $75.00\n@@big [not_text_big]\n@@from [sms_number]")).toMatchObject({ from: "app", payment: { payer: "Jane Roe", amount: 75 }, text: "Bank of America. Jane Roe sent you $75.00" });
+  });
+  it("takes nothing else for Venmo's", () => {
+    for (const words of ["Sean Yoo sent you $300.00", "Sean Yoo paid you $300", "PayPal: Sean Yoo paid you $300.00", "Cash App Sean Yoo paid you $300.00", "Hi! Sean Yoo paid you $300.00", "You paid Sean Yoo $300.00", "BofA: Sean Yoo paid you $300.00", "Sean Yoo requested $300.00 Room"])
+      expect(readPhoneMessage(words).fromVenmo).toBe(false);
+  });
   it("reads Venmo's, and thousands", () => {
     expect(parsePaymentText("Venmo: Jane Roe paid you $1,240.50")).toMatchObject({ payer: "Jane Roe", amount: 1240.5 });
     expect(parsePaymentText("You received $80.00 from Jane Roe")).toMatchObject({ payer: "Jane Roe", amount: 80 });
@@ -40,7 +73,7 @@ describe("reading the bank app's notification", () => {
 
   it("reads a text as before, bare or from the new macro", () => {
     const sms = 'BofA: Rostam Dinyari sent you $360.00 for "Mon". STOP to end account texts';
-    const read = { from: "text", fromBank: true, payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" }, text: sms };
+    const read = { from: "text", fromBank: true, fromVenmo: false, payment: { payer: "Rostam Dinyari", amount: 360, note: "Mon" }, text: sms };
     expect(readPhoneMessage(sms)).toEqual(read);
     expect(readPhoneMessage(`${sms}\n@@app\n@@title \n@@text \n@@big `)).toEqual(read);
     expect(readPhoneMessage(`${sms}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]`)).toEqual(read);
@@ -143,6 +176,29 @@ describe("whose payment it is", () => {
     expect(suggestFor(pay("Jane Roe", 35, "JAN 10 TT HOUSE"), gs, none)).toMatchObject({ stayIds: ["2"], fit: "exact" });
     // Without it, either stay fits: the host picks.
     expect(suggestFor(pay("Jane Roe", 35), gs, none)).toMatchObject({ stayIds: [], fit: "choose" });
+  });
+  it("reads every day in a list of dates, and nothing that is not one", () => {
+    expect(datesInNote("Queen Jan. 11 Feb. 22 & 23 March 8, 9, 10")).toEqual(["01-11", "02-22", "02-23", "03-08", "03-09", "03-10"]);
+    expect(datesInNote("Jan 4, 2 nights")).toEqual(["01-04"]);
+    expect(datesInNote("Jan 4 and 2 guests")).toEqual(["01-04"]);
+    expect(datesInNote("Jan 4, 2027")).toEqual(["01-04"]);
+    expect(datesInNote("Jan 4-8")).toEqual(["01-04"]);
+    expect(datesInNote("Jan 4, 1/10")).toEqual(["01-04", "01-10"]);
+  });
+  // The host's screenshot, 2026-12-27: one Venmo payment for six nights.
+  it("finds the several stays one payment is for, booked by the night or not", () => {
+    const paid = pay("Susan Wu", 438, "Queen Jan. 11 Feb. 22 & 23 March 8, 9, 10");
+    const nights = ["2027-01-11", "2027-02-22", "2027-02-23", "2027-03-08", "2027-03-09", "2027-03-10"];
+    const single = guest("s", "Susan Wu", nights.map((d, i): [string, string, number] => [`${i + 1}`, d, 73]));
+    const joined = guest("s", "Susan Wu", [["1", "2027-01-11", 73], ["2", "2027-02-22", 146], ["3", "2027-03-08", 219]]);
+    // And one more on hold that the note does not name.
+    const more = { ...joined, stays: [...joined.stays, { id: "9", room: "Queen", start: "2027-04-02", nights: 1, owed: 73 }] };
+    for (const [g, ids] of [[single, ["1", "2", "3", "4", "5", "6"]], [joined, ["1", "2", "3"]], [more, ["1", "2", "3"]]] as const) {
+      expect(suggestFor(paid, [g], none)).toMatchObject({ guestId: "s", stayIds: ids, fit: "exact" });
+      expect(whyWaits(paid, suggestFor(paid, [g], none), [g], none, [], "2026-12-27")).toBeNull();
+    }
+    // Only some of the dates written down, and money for all of it.
+    expect(suggestFor(pay("Susan Wu", 438, "Jan. 11 etc"), [joined], none)).toMatchObject({ stayIds: ["1", "2", "3"], fit: "exact" });
   });
   it("adds an earlier part payment", () => {
     expect(suggestFor(pay("Jane Roe", 35), [guest("a", "Jane Roe", [["1", "2027-01-10", 70]], 35)], none)).toMatchObject({ fit: "exact" });

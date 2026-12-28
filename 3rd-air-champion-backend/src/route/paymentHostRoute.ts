@@ -6,7 +6,7 @@ import { requireManager } from "../middleware/requireManager";
 import { markedFor, readPayment } from "../util/paymentMatch";
 import { loadOpenRequests, markRequestPaid, sendPaymentReminder } from "../util/openRequests";
 import { PaymentError, confirmPayment, loadHeldGuests, rememberPayer, withAsked } from "../util/payments";
-import { CLEAR_NOW, NOT_THE_BANK, judge, loadBooks } from "../util/settlePayment";
+import { loadBooks, waitsBecause } from "../util/settlePayment";
 
 // TiMag's list of payments received (To Do → Payments). Behind the JWT gate
 // and requireManager: TiBook signs in too, and this is who paid what.
@@ -55,7 +55,7 @@ router.get("/", safe(async (_req, res, host) => {
       text: p.payer ? "" : p.text,
       receivedAt: p.createdAt,
       // Why it did not confirm itself (host, 2026-12-27).
-      waits: p.kind === "deposit" || !books ? "" : !p.fromBank ? NOT_THE_BANK : judge(p, books).waits || p.waits || CLEAR_NOW,
+      waits: p.kind === "deposit" || !books ? "" : waitsBecause(p, books),
       // suggestion, and known: their stays that are not on hold.
       ...read[i],
     })),

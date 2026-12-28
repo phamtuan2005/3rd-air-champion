@@ -228,7 +228,7 @@ describe("the bank's text and its app's alert", () => {
   });
 
   // Host, 2026-12-24: a real one has "BofA from the beginning".
-  it.each(["Jane Roe sent you $150.00", "Venmo: Jane Roe paid you $150.00"])("shows a text that is not the bank's, and waits for the tap: %s", async (words) => {
+  it.each(["Jane Roe sent you $150.00", "PayPal: Jane Roe paid you $150.00"])("shows a text that is not the bank's, and waits for the tap: %s", async (words) => {
     const h = await house();
     const alerts = await alertsFor(h);
     expect((await post(h.key, words)).body).toEqual({ saved: true });
@@ -420,7 +420,79 @@ it("finds a stay booked after the payment came, by itself, but never one that wa
   expect(await held(h.calendar)).toEqual([true, true, false, true, false, false, false, false]);
 });
 
-// The one that waited on 2026-12-27: King, Jan 4 to 8, $300, his full name.
+// Host, 2026-12-27, of Sean Yoo's $300 by Venmo: "just auto confirm". The texts
+// are as they came, from the host's screenshot, in the macro's own layout.
+describe("Venmo", () => {
+  const venmo = (key: string, words: string, from = "") =>
+    request(app).post("/reminder-phone/payment").set("Authorization", `Bearer ${key}`).set("Content-Type", "text/plain")
+      .send(`${words}\n@@app\n@@title [not_title]\n@@text [notification]\n@@big [not_text_big]${from}`);
+  const SEAN = "Sean Yoo paid you $300.00 Room";
+  const onHold = async (h: Awaited<ReturnType<typeof house>>, name: string, stays: [string, number][]) => {
+    const g: any = await new Guest({ name, phone: "(408) 555-0177", host: h.host, numberOfGuests: 1, pricing: [{ room: h.room, price: 75 }] }).save();
+    for (const [start, duration] of stays)
+      await dayResolvers.Mutation.bookDays(null, {
+        calendar: h.calendar, date: `${start}T00:00:00`, guest: g._id, isAirBnB: false, numberOfGuests: 1, room: h.room, duration, reserved: true,
+      } as any);
+  };
+
+  it("confirms and texts the guest, once", async () => {
+    const h = await house();
+    const alerts = await alertsFor(h);
+    await onHold(h, "Sean Yoo", [[addNights(arrival, 4), 4]]);
+    expect((await venmo(h.key, SEAN)).body).toEqual({ saved: true, confirmed: true });
+    expect(alerts.map((a) => a.body)).toEqual(["Confirmed: Sean Yoo. The phone texts them now."]);
+    expect((await venmo(h.key, SEAN)).body).toEqual({ saved: true, already: true });
+    const sent = (await confirmation(h.key)).body;
+    expect(sent).toMatchObject({ due: true, phone: "+14085550177" });
+    expect(sent.message).toContain("I received your payment of $300");
+    expect((await confirmation(h.key)).body.due).toBe(false);
+    expect(await held(h.calendar)).toEqual([true, true, false, false, false, false]);
+  });
+
+  it("confirms several stays by the dates in the note", async () => {
+    const h = await house();
+    const days = [6, 9, 12].map((n) => addNights(arrival, n));
+    await onHold(h, "Susan Wu", [[days[0], 1], [days[1], 2], [addNights(arrival, 20), 1]]);
+    const say = (d: string) => format(new Date(`${d}T00:00:00`), "MMM. d");
+    expect((await venmo(h.key, `Susan Wu paid you $225.00 King\n${say(days[0])}\n${say(days[1])}`)).body).toEqual({ saved: true, confirmed: true });
+    expect((await confirmation(h.key)).body.message).toContain("I received your payment of $225");
+    expect((await held(h.calendar)).filter(Boolean)).toHaveLength(3); // Jane's two, and the one not named
+  });
+
+  it("goes by the sender's number once the macro passes it on", async () => {
+    const h = await house();
+    const alerts = await alertsFor(h);
+    await onHold(h, "Sean Yoo", [[addNights(arrival, 4), 4]]);
+    expect((await venmo(h.key, SEAN, "\n@@from (408) 555-0177")).body).toEqual({ saved: true });
+    expect(alerts[0].body).toContain("came from another number");
+    expect((await list()).body.payments[0].waits).toContain("came from another number");
+    expect((await confirmation(h.key)).body.due).toBe(false);
+    setPhoneClock(() => new Date(Date.now() + 60_000));
+    expect((await venmo(h.key, SEAN, "\n@@from 86753")).body).toEqual({ saved: true, confirmed: true });
+    expect((await confirmation(h.key)).body).toMatchObject({ due: true, phone: "+14085550177" });
+  });
+
+  it("still waits when the total is off, and says so", async () => {
+    const h = await house();
+    await onHold(h, "Sean Yoo", [[addNights(arrival, 4), 4]]);
+    expect((await venmo(h.key, "Sean Yoo paid you $200.00 Room")).body).toEqual({ saved: true });
+    expect((await list()).body.payments[0].waits).toBe("The total is not what they owe.");
+  });
+
+  // "I already texted the guest", the host said of the one that had waited.
+  it("leaves a payment from before this change for the tap, and texts nobody", async () => {
+    const h = await house();
+    await Payment.create({ host: h.host, dedupeKey: "old", text: SEAN, payer: "Sean Yoo", amount: 300, heard: [{ from: "text", key: "old", at: new Date() }] });
+    await Payment.collection.updateMany({ payer: "Sean Yoo" }, { $set: { createdAt: new Date(Date.now() - 60_000) }, $unset: { fromVenmo: "" } });
+    await onHold(h, "Sean Yoo", [[addNights(arrival, 4), 4]]); // even booked after it came
+    expect((await confirmation(h.key)).body.due).toBe(false);
+    expect((await next(h.key)).body.due).toBe(false);
+    expect((await held(h.calendar)).every(Boolean)).toBe(true);
+    expect((await list()).body.payments[0]).toMatchObject({ suggestion: { why: "name", fit: "exact" }, waits: "It came in before TiMag confirmed Venmo payments by itself." });
+  });
+});
+
+// King, Jan 4 to 8, $300, his full name, had it been the bank's text.
 // With another Sean on the calendar, and his request sent from another phone.
 it("confirms Sean Yoo's $300, however the bank's text begins", async () => {
   const h = await house();
