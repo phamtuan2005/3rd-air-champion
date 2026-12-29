@@ -101,7 +101,8 @@ export const dealPercentOff = (price: number, usual: number | null | undefined):
  * A stay's price night by night, with deals. The host set $55 deals on Chill
  * and nothing in TiBook changed (2026-12-16): the request estimate priced every
  * night at the guest's own rate. A deal night now costs the deal — when it is
- * under the guest's rate, as on the card (dealTagFor). A guest with no rate yet
+ * under the guest's rate, as on the card (dealTagFor). `rate` is what they
+ * normally pay, loyalty taken off (usualNightly). A guest with no rate yet
  * gets a price only when EVERY night is a deal night; any other night is a
  * price the host has not set, so the stay has no total (null).
  */
@@ -126,5 +127,6 @@ export const stayPriceWithDeals = (
       return null;
     }
   }
-  return { total, dealNights };
+  // Cents: a rate less a loyalty discount need not be whole dollars.
+  return { total: Math.round(total * 100) / 100, dealNights };
 };

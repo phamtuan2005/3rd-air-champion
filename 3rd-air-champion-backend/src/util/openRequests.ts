@@ -8,7 +8,7 @@ import { autoBookRequest } from "./autoBookRequest";
 import { unusedCredit } from "./guestCredit";
 import { redirectHost } from "./hostRedirect";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
-import { dealNights } from "./lastMinuteDeal";
+import { dealNights, dealsBelowUsual } from "./lastMinuteDeal";
 import { AskedFor, HeldGuest } from "./paymentMatch";
 import { PaymentError, confirmByHand, confirmPayment, loadHeldGuests, stayLines } from "./payments";
 import OutgoingText from "../model/outgoingTextSchema";
@@ -88,11 +88,16 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     let stay: OpenStay;
     if (pending) {
       // Priced as booking it will price it (util/autoBookRequest): the guest's
-      // rate or the room's, a deal night at the deal, loyalty off the rest. A
-      // $0 rate is family's, and stays $0.
+      // rate or the room's, a deal night at the deal where that is less than
+      // they normally pay, loyalty off the rest. A $0 rate is family's, and
+      // stays $0.
       const rate = Number(g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price ?? room?.price ?? 0);
       const nights = Array.from({ length: r.duration }, (_, i) => addNights(start, i));
-      const cheaper = deals.filter((d) => String(d.room) === String(r.room) && nights.includes(d.night) && d.price < rate);
+      const cheaper = dealsBelowUsual(
+        deals.filter((d) => String(d.room) === String(r.room) && nights.includes(d.night)),
+        rate,
+        g?.loyaltyDiscountPerNight,
+      );
       const loyalty = loyaltyFee(Number(g?.loyaltyDiscountPerNight) || 0, r.duration - cheaper.length)?.amount ?? 0;
       const owed = rate * r.duration - cheaper.reduce((s, d) => s + (rate - d.price), 0) + loyalty;
       stay = { id: "", room: room?.name ?? "Room", color: room?.color, start, nights: r.duration, guests: r.numberOfGuests, owed: round(owed) };

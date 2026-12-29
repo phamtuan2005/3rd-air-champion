@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { Deal, stayPriceWithDeals } from "../../util/lastMinuteDeal";
+import { usualNightly } from "../../util/loyaltyDiscount";
 import { PriceRange, priceRangeOf, priceRangeText } from "../../util/priceRange";
 import { useForm, SubmitHandler } from "react-hook-form";
 import AirbnbWelcome from "./AirbnbWelcome";
@@ -182,6 +183,7 @@ const BookingRequestModal = ({
   const [hasFetchedRooms, setHasFetchedRooms] = useState(false);
 
   const [guestPricing, setGuestPricing] = useState<GuestPricing | null>(null);
+  const [guestLoyalty, setGuestLoyalty] = useState(0);
   const [foundGuestName, setFoundGuestName] = useState<string | null>(null);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [guestTotalStays, setGuestTotalStays] = useState(0);
@@ -405,6 +407,7 @@ const BookingRequestModal = ({
     const phone = watchedPhone?.trim();
     if (!phone || phone.length < 7) {
       setGuestPricing(null);
+      setGuestLoyalty(0);
       setFoundGuestName(null);
       setGuestTotalStays(0);
       setGuestCredit({ left: 0, note: "" });
@@ -421,6 +424,7 @@ const BookingRequestModal = ({
       ])
         .then(([guest, requests, calBookings]) => {
           setGuestPricing(guest ? guest.pricing : null);
+          setGuestLoyalty(Number(guest?.loyaltyDiscountPerNight) || 0);
           setGuestCredit({ left: Number(guest?.creditLeft) || 0, note: guest?.creditNote ?? "" });
           if (guest?.name) { setValue("guestName", guest.name); setFoundGuestName(guest.name); }
           else setFoundGuestName(null);
@@ -477,9 +481,13 @@ const BookingRequestModal = ({
     ? activeRooms
     : (hasFetchedRooms ? availableRooms : activeRooms);
 
+  // What this guest normally pays, their loyalty discount taken off, as the
+  // deals strip and the room cards say it and the server books it. This form
+  // left the discount out, so a guest on $60 less $5 was estimated $60, or $57
+  // on a $57 deal, for a night that costs them $55 (AnhTuan, 2026-12-29).
   const getRoomPrice = (roomId: string): number | null => {
-    if (!guestPricing) return null;
-    return guestPricing.find((p) => p.room === roomId)?.price ?? null;
+    const rate = guestPricing?.find((p) => p.room === roomId)?.price;
+    return rate == null ? null : usualNightly(rate, guestLoyalty);
   };
 
   // A stay's estimate night by night, deal nights at the deal (util/
@@ -1322,11 +1330,18 @@ const BookingRequestModal = ({
                                     })}
                                   </ul>
                                 )}
-                                {price !== null && (
-                                  <p className={`text-xs font-semibold ${theme.textPrimary} mt-1`}>
-                                    ~${price * range.nights} ({range.nights}n × ${price}/night)
-                                  </p>
-                                )}
+                                {price !== null && (() => {
+                                  // The stay's own cost, deals included, as the total below adds it up.
+                                  const cost = stayCost(chosen!.id, range.start, range.nights)!;
+                                  return (
+                                    <p className={`text-xs font-semibold ${theme.textPrimary} mt-1`}>
+                                      ~${cost.total}{" "}
+                                      {cost.dealNights > 0
+                                        ? `🔥 ${t("incl. {n} deal nights", { n: cost.dealNights })}`
+                                        : t("({n}n × ${rate}/night)", { n: range.nights, rate: price })}
+                                    </p>
+                                  );
+                                })()}
                                 {chosen && stayRange(chosen.id, range.start, range.nights) && (
                                   <p className={`text-xs font-semibold ${theme.textPrimary} mt-1`}>
                                     {t("~{range} estimated", { range: priceRangeText(stayRange(chosen.id, range.start, range.nights)!) })}

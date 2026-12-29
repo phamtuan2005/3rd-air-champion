@@ -101,7 +101,7 @@ export const llmsTxt = (origin: string) => {
     "- Prices are a nightly range; the host texts the exact price. Quote only what the connector or TiBook shows.",
     // TiBook showed Chill at $55 tonight while every agent was told "a range"
     // and quoted $60–$70 (host, 2026-12-18).
-    "- The exception is a last-minute deal: an exact price the host puts on an empty room for tonight or one of the next two nights. TiBook shows it, and list_rooms, check_availability and prepare_booking_request give it for the nights it covers. Quote it as given.",
+    "- The exception is a last-minute deal: an exact price the host puts on an empty room for tonight or one of the next two nights. TiBook shows it, and list_rooms, check_availability and prepare_booking_request give it for the nights it covers. Quote it as given. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
     `- If your assistant cannot add a connector, use the public API below, or send the guest to ${o}/book, where they can ask to book in a few taps or by chatting with TT.`,
     "",
     "## Public API (JSON over HTTPS, no sign-in)",

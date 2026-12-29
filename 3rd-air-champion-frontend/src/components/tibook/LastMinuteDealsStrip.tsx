@@ -3,7 +3,7 @@ import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 import { Deal, dealPercentOff, houseTodayKey } from "../../util/lastMinuteDeal";
 import type { roomType } from "../../util/types/roomType";
 import { useRoomChip } from "../../contexts/TiBookThemeContext";
-import { discountedNightly } from "../../util/loyaltyDiscount";
+import { usualNightly } from "../../util/loyaltyDiscount";
 
 // The house's last-minute deals, said out loud near the top of TiBook. The host
 // set $55 deals on Chill and "it doesn't cause any change in TiBook" — the only
@@ -75,7 +75,7 @@ const LastMinuteDealsStrip = ({ deals, rooms, myRates, loyaltyPerNight, onPickRo
   const rateOf = (roomId: string) => {
     const mine = myRates?.get(roomId);
     if (mine == null) return null;
-    return discountedNightly(mine, loyaltyPerNight) ?? mine;
+    return usualNightly(mine, loyaltyPerNight);
   };
   const lines = dealLines(deals, rooms, today, rateOf);
   if (lines.length === 0) return null;

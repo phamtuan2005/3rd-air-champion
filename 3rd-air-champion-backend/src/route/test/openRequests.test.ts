@@ -6,6 +6,7 @@ import Host from "../../model/hostSchema";
 import Calendar from "../../model/calendarSchema";
 import Room from "../../model/roomSchema";
 import Guest from "../../model/guestSchema";
+import LastMinuteDeal from "../../model/lastMinuteDealSchema";
 import BookingRequest from "../../model/bookingRequestSchema";
 import Day from "../../model/daySchema";
 import Payment from "../../model/paymentSchema";
@@ -129,6 +130,26 @@ it("books an unanswered request, paid, and sends the final confirmation only", a
   const left = await open();
   expect(left).toEqual([expect.objectContaining({ waitsFor: "answer", total: 0 })]);
   expect((await tap(left[0])).status).toBe(409);
+});
+
+// AnhTuan, 2026-12-29: each night costs a guest the lower of the deal and what
+// they normally pay, loyalty taken off. The card, the booking and the text
+// must say one total: the host taps on the card's, the guest pays the text's.
+it.each([
+  { deal: 57, total: 110 }, // above their $55: two nights at $55
+  { deal: 50, total: 105 }, // below it: $50, then $55
+])("asks a loyalty guest for the lower price when a deal is $$deal", async ({ deal, total }) => {
+  const h = await house();
+  await Guest.updateOne({ _id: h.rostam }, { $set: { loyaltyDiscountPerNight: 5 } });
+  const start = addNights(houseToday(), 1);
+  await LastMinuteDeal.create({ host: h.host, room: h.chill, night: start, price: deal });
+  await askOnly(h, start, { duration: 2 });
+  const [r] = await open();
+  expect(r).toMatchObject({ waitsFor: "answer", total });
+  expect((await tap(r)).status).toBe(200);
+  const sent = await texts(h);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain(`I received your payment of $${total}`);
 });
 
 it("adds a guest new to the house as booking a request always does", async () => {

@@ -127,6 +127,15 @@ export const discountedNightly = (
   return Math.max(0, Math.round(rate * 100) - Math.round(off * 100)) / 100;
 };
 
+// What a guest normally pays a night: their rate, less any loyalty discount.
+//
+// This is the figure a last-minute deal has to beat, and the only one. The
+// server weighed deals against the rate BEFORE loyalty while TiBook weighed
+// them after it, so a $57 deal hidden from a guest on $60 less $5 still charged
+// her $57 instead of $55 (AnhTuan, 2026-12-29). Both sides ask here now.
+export const usualNightly = (rate: number, perNight: number | undefined): number =>
+  discountedNightly(rate, perNight) ?? rate;
+
 // The fees a stay keeps when it is MODIFIED.
 //
 // Modify Booking does not edit a stay in place: it unbooks every night and
