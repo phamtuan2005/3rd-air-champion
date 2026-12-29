@@ -142,6 +142,43 @@ describe("a guest the house knows", () => {
     expect(text).toContain("* Last-minute deal: -$25");
     expect(text).toContain("To pay = $135");
   });
+
+  // AnhTuan, 2026-12-29: a $57 deal must not cost a guest $57 who normally
+  // pays $55 ($60 less a $5 loyalty discount). The deal was weighed against
+  // the $60, so it "saved" $3 and took the $5 away.
+  const loyal = (h: { host: string; king: string }) =>
+    new Guest({
+      name: "Mai Tran",
+      phone: "408-555-0101",
+      host: h.host,
+      numberOfGuests: 1,
+      pricing: [{ room: h.king, price: 60 }],
+      loyaltyDiscountPerNight: 5,
+    }).save();
+
+  it("keeps a loyalty guest on what they normally pay when a deal is above it", async () => {
+    const h = await house();
+    await loyal(h);
+    await new LastMinuteDeal({ host: h.host, room: h.king, night: tomorrow, price: 57 }).save();
+    const saved: any = await ask(h, { room: h.king, name: "Mai Tran", phone: "408-555-0101", duration: 1 });
+    // No deal is theirs, so the host is not told of one to charge.
+    expect(saved.notes).toBe("");
+    const text = (await next(h.key)).body.message;
+    expect(text).not.toContain("Last-minute deal");
+    expect(text).toContain("Loyalty discount = -$5");
+    expect(text).toContain("To pay = $55");
+  });
+
+  it("gives a loyalty guest a deal that is lower, and the loyalty discount on the other night only", async () => {
+    const h = await house();
+    await loyal(h);
+    await new LastMinuteDeal({ host: h.host, room: h.king, night: tomorrow, price: 50 }).save();
+    await ask(h, { room: h.king, name: "Mai Tran", phone: "408-555-0101", duration: 2 });
+    const text = (await next(h.key)).body.message;
+    expect(text).toContain("* Last-minute deal: -$10");
+    expect(text).toContain("Loyalty discount = -$5");
+    expect(text).toContain("To pay = $105"); // $50 and $55
+  });
 });
 
 describe("what is left to the host", () => {
