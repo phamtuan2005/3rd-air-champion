@@ -104,6 +104,7 @@ export const shell: Record<string, string> = {
   "Tonight's deal: {price}": "Oferta de esta noche: {price}",
   "Tomorrow's deal: {price}": "Oferta de mañana: {price}",
   "{date} deal: {price}": "Oferta del {date}: {price}",
+  "{n}% off": "{n} % de descuento",
   "View {room} on AirBnB": "Ver {room} en AirBnB",
   "the host": "el anfitrión",
   "All": "Todas",

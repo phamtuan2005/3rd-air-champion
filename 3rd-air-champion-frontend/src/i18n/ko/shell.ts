@@ -86,6 +86,7 @@ export const shell: Record<string, string> = {
   "Tonight's deal: {price}": "오늘 밤 특가: {price}",
   "Tomorrow's deal: {price}": "내일 밤 특가: {price}",
   "{date} deal: {price}": "{date} 특가: {price}",
+  "{n}% off": "{n}% 할인",
   "View {room} on AirBnB": "AirBnB에서 {room} 객실 보기",
   "the host": "호스트",
   "All": "전체",

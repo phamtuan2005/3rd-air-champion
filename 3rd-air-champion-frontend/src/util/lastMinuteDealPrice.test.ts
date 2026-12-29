@@ -53,6 +53,14 @@ describe("the last-minute deals strip", () => {
     ]);
   });
 
+  it("says the percent off from what this guest would pay, not from one price for everyone", () => {
+    const priced = [{ id: "chill", name: "Chill", price: 70 }] as never[];
+    const percentAt = (rate: number | null) => dealLines(deals, priced, "2026-12-16", () => rate).map((l) => l.percentOff);
+    expect(percentAt(null)).toEqual([21]); // a stranger: $55 under $70
+    expect(percentAt(65)).toEqual([15]); // a returning guest on $65
+    expect(percentAt(60)).toEqual([null]); // 8%: the deal shows, no percent
+  });
+
   it("shows a returning guest only the deals under their own rate", () => {
     const rate = (room: string) => (room === "chill" ? 55 : 90);
     const lines = dealLines(all, rooms, "2026-12-16", rate);

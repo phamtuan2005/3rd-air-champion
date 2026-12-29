@@ -1,6 +1,6 @@
 import { addDays, format, parseISO } from "date-fns";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
-import { Deal, houseTodayKey } from "../../util/lastMinuteDeal";
+import { Deal, dealPercentOff, houseTodayKey } from "../../util/lastMinuteDeal";
 import type { roomType } from "../../util/types/roomType";
 import { useRoomChip } from "../../contexts/TiBookThemeContext";
 import { discountedNightly } from "../../util/loyaltyDiscount";
@@ -34,6 +34,8 @@ interface LastMinuteDealsStripProps {
 export interface DealLine {
   room: roomType;
   price: number;
+  /** What this guest saves, when it is enough to say (dealPercentOff). */
+  percentOff: number | null;
   nights: string[]; // yyyy-MM-dd, soonest first
 }
 
@@ -56,7 +58,7 @@ export const dealLines = (
     const room = rooms.find((r) => r.id === d.room);
     if (!room) continue;
     const key = `${d.room}|${d.price}`;
-    const line = lines.get(key) ?? { room, price: d.price, nights: [] };
+    const line = lines.get(key) ?? { room, price: d.price, percentOff: dealPercentOff(d.price, rate ?? room.price), nights: [] };
     line.nights.push(d.night);
     lines.set(key, line);
   }
@@ -97,7 +99,14 @@ const LastMinuteDealsStrip = ({ deals, rooms, myRates, loyaltyPerNight, onPickRo
               <span className="min-w-0 flex-1 text-lg font-bold leading-snug text-rose-700">
                 {t("{days} only", { days: l.nights.map(nightWord).join(" & ") })}
               </span>
-              <span className="shrink-0 text-3xl font-extrabold tracking-tight text-rose-600">{t("${rate}/night", { rate: l.price })}</span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                {l.percentOff != null && (
+                  <span className="whitespace-nowrap rounded-full bg-rose-600 px-2.5 py-0.5 text-base font-extrabold text-white">
+                    {t("{n}% off", { n: l.percentOff })}
+                  </span>
+                )}
+                <span className="text-3xl font-extrabold tracking-tight text-rose-600">{t("${rate}/night", { rate: l.price })}</span>
+              </span>
             </button>
           ))}
         </div>
@@ -120,6 +129,11 @@ const LastMinuteDealsStrip = ({ deals, rooms, myRates, loyaltyPerNight, onPickRo
             {l.room.name} · {t("{days} only", { days: l.nights.map(nightWord).join(" & ") })} ·{" "}
             <span className="font-extrabold">{t("${rate}/night", { rate: l.price })}</span>
           </span>
+          {l.percentOff != null && (
+            <span className="whitespace-nowrap rounded-full bg-rose-600 px-1.5 py-0.5 font-extrabold leading-none text-white">
+              {t("{n}% off", { n: l.percentOff })}
+            </span>
+          )}
         </button>
       ))}
     </div>

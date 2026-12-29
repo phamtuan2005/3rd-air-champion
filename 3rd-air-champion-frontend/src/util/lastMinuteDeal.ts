@@ -72,6 +72,31 @@ export const dealTagFor = (
   };
 };
 
+// A deal says its percent off beside its price only when it is more than this
+// (host, 2026-12-29: "the user may get impressed with something like 20% off",
+// "Larger than 10% needs to be shown", "Below than that hide"). A smaller deal
+// still shows its price, just no percent.
+export const PERCENT_OFF_OVER = 10;
+
+/**
+ * The percent off to print beside a deal, or null for none. `usual` is what
+ * THIS guest would pay that night without the deal: their agreed rate less any
+ * loyalty discount, or the room's own rate for a guest with none. That is the
+ * bottom of the range a stranger sees and what the server books them at
+ * (backend util/autoBookRequest); measured from the top, a $55 deal on a
+ * $70-$80 room would claim 31% where the guest saves 21%.
+ *
+ * Rounded DOWN, so it never says more than the guest really saves. The
+ * "more than 10%" is asked before rounding: 10.7% off shows, as "10% off".
+ */
+export const dealPercentOff = (price: number, usual: number | null | undefined): number | null => {
+  // Cents, so the comparison and the rounding are on whole numbers.
+  const was = Math.round(Number(usual) * 100);
+  const off = was - Math.round(price * 100);
+  if (!Number.isFinite(off) || was <= 0 || off * 100 <= PERCENT_OFF_OVER * was) return null;
+  return Math.floor((off * 100) / was);
+};
+
 /**
  * A stay's price night by night, with deals. The host set $55 deals on Chill
  * and nothing in TiBook changed (2026-12-16): the request estimate priced every

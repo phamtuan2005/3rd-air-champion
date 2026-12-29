@@ -11,6 +11,7 @@ const DEAL_LINES: [string, Record<string, string>][] = [
   ["Tonight's deal: {price}", { price: "$59" }],
   ["Tomorrow's deal: {price}", { price: "$59" }],
   ["{date} deal: {price}", { date: "12/13", price: "$59" }],
+  ["{n}% off", { n: "21" }],
 ];
 
 const renderIn = (lang: string) => {
