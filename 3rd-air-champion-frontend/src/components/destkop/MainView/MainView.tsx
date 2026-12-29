@@ -1,3 +1,4 @@
+import { PayWays } from "../../../util/payWays";
 import { fetchHostStayChanges } from "../../../util/stayChangeOperations";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import CalendarNavigator from "./CalendarView/CalendarNavigatorDesktop";
@@ -113,6 +114,7 @@ interface MainViewProps {
   setStaffPendingCount: React.Dispatch<React.SetStateAction<number>>;
   cancellationFullRefundDays?: number;
   cancellationHalfRefundDays?: number;
+  payWays?: PayWays;
 }
 
 const MainView = ({
@@ -153,6 +155,7 @@ const MainView = ({
   setStaffPendingCount,
   cancellationFullRefundDays,
   cancellationHalfRefundDays,
+  payWays,
 }: MainViewProps) => {
   const token = localStorage.getItem("token");
 
@@ -687,6 +690,7 @@ const MainView = ({
     cancellationFullRefundDays,
     cancellationHalfRefundDays,
     senderName,
+    payWays,
   });
 
   const [pricingEditOnOpen, setPricingEditOnOpen] = useState(false);

@@ -14,6 +14,7 @@ import GuestLoyaltyBanner from "./GuestLoyaltyBanner";
 import AirbnbWelcome, { AirbnbWelcomeFound, fetchAirbnbWelcome } from "./AirbnbWelcome";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 import StayChangePanel from "./StayChangePanel";
+import HeldPayBar from "./HeldPayBar";
 import YearBillModal from "./YearBillModal";
 import { fetchGuestStayChanges, withdrawStayChange, StayChangeRequest } from "../../util/stayChangeOperations";
 
@@ -74,6 +75,12 @@ interface MyBookingsSheetProps {
   // Opens TiBook's visitor numbers. The row for it shows only for a guest the
   // host gave access to.
   onOpenStats?: () => void;
+  // Stays held and not paid yet, and the way to pay for them. They are not in
+  // the list below, which is confirmed stays only, so a guest with nothing but
+  // a hold read "No upcoming bookings" here.
+  heldCount?: number;
+  onReviewHeld?: () => void;
+  onPay?: () => void;
 }
 
 const resolveInstructions = (
@@ -158,7 +165,7 @@ const statusLabel: Record<string, { label: string; color: string }> = {
   reserved:  { label: "Reserved",  color: "text-amber-700 bg-amber-100 border-amber-300" },
 };
 
-const MyBookingsSheet = ({ hostId, calendarId, initialPhone, initialName, focusKey, openChangeForFocus, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, roomFreeOn, onClose, onPhoneConfirmed, onClear, onOpenStats }: MyBookingsSheetProps) => {
+const MyBookingsSheet = ({ hostId, calendarId, initialPhone, initialName, focusKey, openChangeForFocus, rooms, wishListDates, onToggleWishDate, cancellationFullRefundDays, cancellationHalfRefundDays, houseRules, roomFreeOn, onClose, onPhoneConfirmed, onClear, onOpenStats, heldCount = 0, onReviewHeld, onPay }: MyBookingsSheetProps) => {
   const { theme } = useTiBookTheme();
   const { t, fmtDate } = useTiBookLang();
   const roomChip = useRoomChip();
@@ -774,6 +781,12 @@ const MyBookingsSheet = ({ hostId, calendarId, initialPhone, initialName, focusK
         {/* Results — grid row "1fr" fills remaining height */}
         <div className="overflow-y-auto px-4 pb-4">
 
+          {bookings !== null && heldCount > 0 && onReviewHeld && (
+            <div className="-mx-4 mb-1">
+              <HeldPayBar count={heldCount} onReview={onReviewHeld} onPay={onPay} />
+            </div>
+          )}
+
           {/* No TiBook stay yet, but perhaps stays through AirBnB: greeted
               as the returning guest they are. */}
           {bookings !== null && bookings.length === 0 && resolvedName && phone && (
@@ -785,7 +798,7 @@ const MyBookingsSheet = ({ hostId, calendarId, initialPhone, initialName, focusK
             </p>
           ) : (
             <>
-              {upcoming.length === 0 ? (
+              {upcoming.length === 0 && heldCount > 0 ? null : upcoming.length === 0 ? (
                 <p className={`text-sm ${theme.surfaceMuted2} text-center py-6`}>
                   {t("No upcoming bookings. We look forward to having you again!")}
                 </p>

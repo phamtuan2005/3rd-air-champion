@@ -69,7 +69,10 @@ const takeOffCredit = async (hostId: any, guestIds: string[], stayKey: Map<strin
   }).lean();
   for (const r of credited) {
     const stay = stayKey.get(`${r.autoBook.guest}|${r.room}|${keyOf(r.date)}`);
-    if (stay) stay.owed = round(Math.max(0, stay.owed - Number(r.autoBook.creditUsed)));
+    if (!stay) continue;
+    const before = stay.owed;
+    stay.owed = round(Math.max(0, before - Number(r.autoBook.creditUsed)));
+    stay.credit = round((stay.credit ?? 0) + before - stay.owed);
   }
 };
 

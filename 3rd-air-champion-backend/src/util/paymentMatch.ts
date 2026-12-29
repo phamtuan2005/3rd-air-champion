@@ -15,6 +15,8 @@ export interface HeldStay {
   start: string; // yyyy-MM-dd
   nights: number;
   owed: number;
+  /** Guest credit already taken off `owed`, so TiBook can show the guest why it is less. */
+  credit?: number;
   /** Already marked paid. Never matched on its own, only through its request (AskedFor). */
   paid?: boolean;
   /** The day the guest said they would pay by (expectedPayDate), yyyy-MM-dd, or "". */

@@ -10,6 +10,7 @@ import { isManager, isTiBook, requireManager } from "../middleware/requireManage
 import { scrubBookingRequests } from "../util/tibookScrub";
 import { isFullPhone } from "../util/usPhone";
 import { withStayCodes } from "../util/stayCodes";
+import { howToPay } from "../util/howToPay";
 
 const router = express.Router();
 
@@ -281,6 +282,21 @@ router.post("/get/guest/calendar", async (req: Request, res: any) => {
     .catch((error: any) => {
       res.status(500).json({ error: error.message });
     });
+});
+
+// TiBook's Pay button: what this guest still owes on the stays held for them,
+// and where to send it (util/howToPay). Public like the stays above, which
+// already answer the same number with the same prices. null when nothing is
+// held under it, so the host's Venmo goes to guests with something to pay and
+// not to anyone who asks.
+router.post("/to-pay", async (req: Request, res: any) => {
+  const { hostId, phone } = req.body;
+  if (!mongoose.isValidObjectId(hostId) || !isFullPhone(phone)) return res.status(200).json(null);
+  try {
+    res.status(200).json(await howToPay(String(hostId), String(phone)));
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 router.post("/delete", signedIn, managerOnly, async (req: Request, res: any) => {

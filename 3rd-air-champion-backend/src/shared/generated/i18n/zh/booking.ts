@@ -201,6 +201,21 @@ export const booking: Record<string, string> = {
   Total: "总计",
   "Total to pay": "应付总额",
   "Message {host} to pay": "联系 {host} 付款",
+  // Behind Pay (PayPopup). Zelle and Venmo keep their names. {note} stays
+  // English: TiMag reads the date in it.
+  Pay: "付款",
+  "Pay {amount}": "支付 {amount}",
+  "In your bank's app, send it to this number:": "请在您的银行应用中转到这个号码：",
+  "Copy number": "复制号码",
+  Copied: "已复制",
+  "Open Venmo": "打开 Venmo",
+  "Or scan this code with another phone:": "或用另一部手机扫描此二维码：",
+  "Scan this code with your phone:": "请用手机扫描此二维码：",
+  "Venmo QR code": "Venmo 二维码",
+  "Please write “{note}” in the note, so {host} can match it to your stay.": "请在备注中填写“{note}”，方便 {host} 将付款与您的住宿对应。",
+  "You'll get a text once your payment is confirmed.": "付款确认后，您会收到短信。",
+  "Already received": "已收到",
+  "Message {host}": "联系 {host}",
   "Got it": "知道了",
   "Asked for one of these by mistake? Just let {host} know and it will be released.":
     "有哪个是误订的吗？告诉 {host} 一声，就会为您释放。",

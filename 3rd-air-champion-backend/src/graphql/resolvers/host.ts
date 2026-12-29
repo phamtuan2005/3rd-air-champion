@@ -3,6 +3,7 @@ import { reviewSummaryFor } from "../../util/reviewSummary";
 import Cohost from "../../model/cohostSchema";
 import Guest from "../../model/guestSchema";
 import Room from "../../model/roomSchema";
+import { cleanVenmoUsername } from "../../shared/generated/util/payWays";
 import { AIRBNB_SYNC_HOST_ID, MAIN_HOST_ID } from "../../util/hostRedirect";
 
 const summaries = new WeakMap<object, ReturnType<typeof reviewSummaryFor>>();
@@ -64,7 +65,7 @@ export const hostResolvers = {
     },
     updateHost: async (
       _: unknown,
-      { _id, email, name, password, airbnbsync, doorCode, airbnbName, airbnbAddress, airbnbRating, airbnbReviewCount, airbnbReviewsUrl, airbnbProfileUrl, cohostProfileUrls, airbnbSuperhost, highlights, houseRules, cleaningRules, cleaningPlanDays, phone, contactEmail, licenseNumber, cancellationFullRefundDays, cancellationHalfRefundDays }: any
+      { _id, email, name, password, airbnbsync, doorCode, airbnbName, airbnbAddress, airbnbRating, airbnbReviewCount, airbnbReviewsUrl, airbnbProfileUrl, cohostProfileUrls, airbnbSuperhost, highlights, houseRules, cleaningRules, cleaningPlanDays, phone, contactEmail, licenseNumber, cancellationFullRefundDays, cancellationHalfRefundDays, venmoUsername, venmoQr }: any
     ) => {
       const updateData: {
         email?: string;
@@ -89,6 +90,8 @@ export const hostResolvers = {
         licenseNumber?: string;
         cancellationFullRefundDays?: number;
         cancellationHalfRefundDays?: number;
+        venmoUsername?: string;
+        venmoQr?: string;
       } = {};
       if (email) updateData.email = email;
       if (name) updateData.name = name;
@@ -126,6 +129,17 @@ export const hostResolvers = {
       if (licenseNumber !== undefined) updateData.licenseNumber = licenseNumber;
       if (cancellationFullRefundDays !== undefined) updateData.cancellationFullRefundDays = cancellationFullRefundDays;
       if (cancellationHalfRefundDays !== undefined) updateData.cancellationHalfRefundDays = cancellationHalfRefundDays;
+      // Guests send money by these two, so neither is saved unless it is what
+      // it says: a Venmo name, and a picture uploaded to this server.
+      if (venmoUsername !== undefined) {
+        const name = cleanVenmoUsername(venmoUsername ?? "");
+        if (!name && (venmoUsername ?? "").trim()) throw new Error("That is not a Venmo name");
+        updateData.venmoUsername = name;
+      }
+      if (venmoQr !== undefined) {
+        if (venmoQr && !/^\/uploads\/(?:[\w-]+\/)*[\w-]+(?:\.\w+)?$/.test(venmoQr)) throw new Error("Upload the Venmo QR code as a picture");
+        updateData.venmoQr = venmoQr ?? "";
+      }
 
       return await Host.findByIdAndUpdate(_id, { $set: updateData }, {
         new: true,

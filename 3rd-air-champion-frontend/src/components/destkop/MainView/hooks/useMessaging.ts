@@ -12,6 +12,8 @@ import {
   monthHeader as monthHeaderPure,
 } from "../../../../util/confirmationText";
 import { guestSignoff } from "../../../../util/cleanerMessage";
+import { PayWays, payPageUrl } from "../../../../util/payWays";
+import { TIBOOK_ORIGIN } from "../../../../util/tibookSite";
 
 // Re-exported: callers import these from here.
 export type { ConfirmationBooking } from "../../../../util/confirmationText";
@@ -38,6 +40,8 @@ interface UseMessagingParams {
   cancellationHalfRefundDays?: number;
   // Who is sending (the host, or a logged-in cohost) — signs guest texts.
   senderName?: string;
+  // Zelle and Venmo, as saved in My AirBnB, told to a guest who still owes.
+  payWays?: PayWays;
 }
 
 export const useMessaging = ({
@@ -50,6 +54,7 @@ export const useMessaging = ({
   cancellationFullRefundDays,
   cancellationHalfRefundDays,
   senderName,
+  payWays,
 }: UseMessagingParams) => {
   // The name at the end of every guest text built here. Added to the FINISHED
   // message, not inside composeConfirmationText: the hold text adds its own
@@ -72,7 +77,11 @@ export const useMessaging = ({
   // The text itself lives in util/confirmationText, where the server's
   // automatic booking reads the same words; these keep the hook's old shape
   // and fill in the host's cancellation terms and the month on screen.
-  const terms = { cancellationFullRefundDays, cancellationHalfRefundDays };
+  const terms = {
+    cancellationFullRefundDays,
+    cancellationHalfRefundDays,
+    pay: payWays && { ...payWays, url: payPageUrl(TIBOOK_ORIGIN) },
+  };
   const composeConfirmationText = (
     guestName: string,
     header: string,

@@ -4,6 +4,8 @@ import Room from "../model/roomSchema";
 import { keyOf } from "./houseNights";
 import { textablePhone } from "./reminderPhone";
 import { tibookPublicOrigin } from "./tibookPublicOrigin";
+import { payWaysOf } from "./howToPay";
+import { payPageUrl } from "../shared/generated/util/payWays";
 import { confirmationForBookings } from "../shared/generated/util/confirmationText";
 import { welcomeMessage } from "../shared/generated/util/welcomeMessage";
 
@@ -35,6 +37,9 @@ interface HostForTexts {
   name?: string;
   cancellationFullRefundDays?: number;
   cancellationHalfRefundDays?: number;
+  phone?: string;
+  venmoUsername?: string;
+  venmoQr?: string;
 }
 
 export interface GuestText {
@@ -127,6 +132,7 @@ const confirmationText = async (host: HostForTexts, batch: any[], name: string, 
       sender: host.name,
       cancellationFullRefundDays: host.cancellationFullRefundDays,
       cancellationHalfRefundDays: host.cancellationHalfRefundDays,
+      pay: { ...payWaysOf(host), url: payPageUrl(tibookPublicOrigin()) },
       now,
     },
   );

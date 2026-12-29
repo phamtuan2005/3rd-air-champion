@@ -27,10 +27,13 @@ import MyBookingsSheet, { GuestBooking } from "../components/tibook/MyBookingsSh
 import StayDetailPopup from "../components/tibook/StayDetailPopup";
 import RoomPickerPopup from "../components/tibook/RoomPickerPopup";
 import ReservedHoldsPopup from "../components/tibook/ReservedHoldsPopup";
+import HeldPayBar from "../components/tibook/HeldPayBar";
+import PayPopup from "../components/tibook/PayPopup";
+import { canPay } from "../util/payWays";
 import WishFreeCard from "../components/tibook/WishFreeCard";
 import { getGuestWishList, toggleWishListDate } from "../util/wishListOperations";
 import WishListDatePopup from "../components/tibook/WishListDatePopup";
-import { createBookingRequest, fetchBookingRequestsByHost, fetchCalendarBookingsByGuest } from "../util/bookingRequestOperations";
+import { createBookingRequest, fetchBookingRequestsByHost, fetchCalendarBookingsByGuest, fetchToPay, ToPay } from "../util/bookingRequestOperations";
 import { ttBookingIsDryRun, TTBookingRequest } from "../util/ttBooking";
 import { mergeOverlappingStays } from "../util/overlappingStays";
 import { fetchGuestByPhone } from "../util/guestOperations";
@@ -273,6 +276,24 @@ const TiBookInner = () => {
     url.searchParams.delete("stats");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   };
+  // /book?pay — the link in the booking confirmation (util/payWays). A text
+  // cannot carry the Venmo QR code, so it carries this: TiBook opens on the
+  // ways to pay. True until it has been answered, once per page load.
+  const payLink = useRef(new URLSearchParams(window.location.search).has("pay"));
+  useEffect(() => {
+    if (!payLink.current) return;
+    // Off the address bar, so a reload is plain TiBook again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("pay");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, []);
+  const [payOpen, setPayOpen] = useState(false);
+  // What the held stays come to and where to send it, from the server.
+  const [toPay, setToPay] = useState<ToPay | null>(null);
+  // Bumped to read the guest's own stays and credit again: a request they have
+  // just sent is booked and held by the server at once, and a stay they have
+  // just paid for stops being held.
+  const [bookingsSeq, setBookingsSeq] = useState(0);
   const [unreadFromHost, setUnreadFromHost] = useState(0);
   // Whether the ask may appear OVER the booking modal.
   //
@@ -307,7 +328,9 @@ const TiBookInner = () => {
   const [roomsExpanded, setRoomsExpanded] = useState(true);
   const [reservedMap, setReservedMap] = useState<Map<string, Set<string>>>(new Map());
   // The host came to see this guest's stays, so they open on them.
-  const [myBookingsOpen, setMyBookingsOpen] = useState(() => !!hostView);
+  // And a guest on the pay link whose number this phone does not have yet: the
+  // sheet asks for it, and the ways to pay open once their stays are found.
+  const [myBookingsOpen, setMyBookingsOpen] = useState(() => !!hostView || (payLink.current && !guestPhone));
   const [bookingsFocusKey, setBookingsFocusKey] = useState<string | null>(null);
   const [bookingsOpenChange, setBookingsOpenChange] = useState(false);
   const [stayPopupId, setStayPopupId] = useState<string | null>(null);
@@ -427,6 +450,8 @@ const TiBookInner = () => {
       // apps should not re-read the whole calendar each time.
       if (!force && Date.now() - lastRefresh.current < 20_000) return;
       lastRefresh.current = Date.now();
+      // Back at the front, perhaps from their bank or Venmo: their own stays too.
+      if (!force) setBookingsSeq((n) => n + 1);
       Promise.all([fetchDays(calendar, token), fetchBookingRequestsByHost(hostId, token)])
         .then(([days, requests]) => {
           setDays(days);
@@ -532,10 +557,17 @@ const TiBookInner = () => {
       .then((calendarBookings) => {
         // Folded here, once, so the grid, the list, the bookings sheet and
         // the stay card all see the same stays — see overlappingStays.
-        setGuestBookings(mergeOverlappingStays(calendarBookings ?? []));
+        const stays: GuestBooking[] = mergeOverlappingStays(calendarBookings ?? []);
+        setGuestBookings(stays);
+        // The pay link after the money has arrived: nothing left to pay, so
+        // the guest lands on their stays, which say so.
+        if (payLink.current && !stays.some((b) => b.status === "reserved")) {
+          payLink.current = false;
+          setMyBookingsOpen(true);
+        }
       })
       .catch(() => {});
-  }, [guestPhone, currentHost]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [guestPhone, currentHost, bookingsSeq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const myBookingDates = useMemo(() => {
     const dates = new Set<string>();
@@ -622,7 +654,7 @@ const TiBookInner = () => {
       // A rate we cannot fetch is simply not shown. The room's own price is
       // still there, and a wrong price is far worse than a missing one.
       .catch(() => { setMyRates(new Map()); setMyLoyaltyPerNight(0); setMyCredit(0); setMyCreditNote(""); setMyGuestId(undefined); });
-  }, [guestPhone, currentHost]);
+  }, [guestPhone, currentHost, bookingsSeq]);
 
   const reservedStays = useMemo(
     () =>
@@ -671,6 +703,33 @@ const TiBookInner = () => {
         .filter((h) => h.checkOut > startOfToday()),
     [guestBookings, rooms, myRates],
   );
+
+  // What to send and where. Cleared first: the last answer was for the holds as
+  // they were, and a total beside the wrong rooms is worse than a moment
+  // without one (the popup works it out from the guest's rate meanwhile).
+  useEffect(() => {
+    setToPay(null);
+    if (!guestPhone || !currentHost || reservedStays.length === 0) return;
+    let live = true;
+    fetchToPay(currentHost.id, guestPhone)
+      .then((answer) => {
+        if (!live) return;
+        setToPay(answer);
+        if (payLink.current && answer) {
+          payLink.current = false;
+          if (answer.total > 0) setPayOpen(true);
+        }
+      })
+      // An older server, or no signal: Zelle to the host's number still shows.
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [reservedStays, guestPhone, currentHost]);
+  const payWays = toPay ?? (currentHost?.phone ? { zellePhone: currentHost.phone, zelleName: currentHost.name } : null);
+  // A $0 rate is family, not a bug: they are never shown a Pay button.
+  const owesNothing = toPay ? toPay.total <= 0 : reservedStays.every((h) => h.nightly === 0);
+  const openPay = canPay(payWays) && !owesNothing ? () => setPayOpen(true) : undefined;
 
   // Auto-open the holds popup once per OPENING of TiBook, per unique set of
   // holds — so it nudges without nagging as the guest moves around inside the
@@ -1003,6 +1062,7 @@ const TiBookInner = () => {
     askTTOpen ||
     statsOpen ||
     reservedPopupOpen ||
+    payOpen ||
     wishFreeOpen ||
     !!stayPopupId ||
     !!bookAnother ||
@@ -1368,6 +1428,7 @@ const TiBookInner = () => {
     setGuestPhone(request.guestPhone);
     setGuestName(request.guestName);
     rememberOrAsk(request.guestPhone, request.guestName, { afterSuccess: true });
+    setBookingsSeq((n) => n + 1);
     // The server books a request for a free room as it arrives and answers
     // with it confirmed; TT then says "Booked", not "wait for the host".
     return saved?.status === "confirmed" ? "booked" : "sent";
@@ -1474,6 +1535,7 @@ const TiBookInner = () => {
           onMyStayClick={setStayPopupId}
           onMyStayDetails={openStayDetails}
           onReservedClick={() => setReservedPopupOpen(true)}
+          onPay={openPay}
           scrollToTodayTrigger={scrollToTodayTrigger}
           scrollToMonthTrigger={scrollToMonthTrigger ?? undefined}
           onOpenPhotos={setHeroGalleryRoom}
@@ -1663,16 +1725,7 @@ const TiBookInner = () => {
             />
             {/* Gentle reminder that room(s) are being held pending payment */}
             {reservedStays.length > 0 && !isSelecting && (
-              <button
-                type="button"
-                onClick={() => setReservedPopupOpen(true)}
-                className={`flex shrink-0 items-center justify-center gap-1.5 border-y ${theme.warmBorder} ${theme.warmFill} px-4 py-1.5 text-xs font-semibold ${theme.warmText2} ${theme.warmHover}`}
-              >
-                {/* Bookings, not rooms — this counts held STAYS, and thirteen
-                    of them across a five-room house read as a house of
-                    thirteen. Same wording as the popup it opens. */}
-                ⏳ {t(reservedStays.length === 1 ? "{n} booking held for you — tap to review & pay" : "{n} bookings held for you — tap to review & pay", { n: reservedStays.length })}
-              </button>
+              <HeldPayBar count={reservedStays.length} onReview={() => setReservedPopupOpen(true)} onPay={openPay} />
             )}
             {/* The floor that used to sit here (17rem, six week-rows at a
                 tappable height) is the panel's own 26rem now: a fixed-height
@@ -1778,6 +1831,9 @@ const TiBookInner = () => {
           // which the guest being looked at never gave.
           onClear={() => { if (hostView) { leaveHostView(); return; } setGuestPhone(""); setGuestName(""); setGuestBookings([]); setWishListDates(new Set()); setPersistedWishListDates(new Set()); setCartDates(new Map()); setSelectedRoomIds(null); revokeConsent(); unlinkTiBookVisitGuest(import.meta.env.VITE_TI_BOOK_HOST_ID); saveStatsCode(""); }}
           onOpenStats={() => { setMyBookingsOpen(false); setBookingsFocusKey(null); setStatsOpen(true); }}
+          heldCount={reservedStays.length}
+          onReviewHeld={() => setReservedPopupOpen(true)}
+          onPay={openPay}
           cancellationFullRefundDays={currentHost.cancellationFullRefundDays}
           cancellationHalfRefundDays={currentHost.cancellationHalfRefundDays}
           houseRules={currentHost.houseRules}
@@ -1830,6 +1886,8 @@ const TiBookInner = () => {
           onGuestIdentified={(phone, name) => {
             setGuestPhone(phone);
             setGuestName(name);
+            // Booked and held the moment it arrived: show it, with Pay.
+            setBookingsSeq((n) => n + 1);
             // Their request is already in — asking now interrupts nothing, and
             // waiting for them to dismiss the success screen means never asking
             // the guests who simply close the app.
@@ -1915,10 +1973,25 @@ const TiBookInner = () => {
       {reservedPopupOpen && reservedStays.length > 0 && (
         <ReservedHoldsPopup
           holds={reservedStays}
-          credit={myCredit}
+          credit={toPay ? toPay.credit : myCredit}
+          toPay={toPay?.total}
+          received={toPay?.received}
           hostName={currentHost?.name}
           hostPhone={currentHost?.phone}
+          onPay={openPay}
           onClose={() => setReservedPopupOpen(false)}
+        />
+      )}
+
+      {/* Zelle and Venmo, behind every Pay button. Gone by itself once the
+          stays are no longer held: they have been paid. */}
+      {payOpen && payWays && openPay && reservedStays.length > 0 && (
+        <PayPopup
+          ways={payWays}
+          total={toPay ? toPay.total : null}
+          checkIns={toPay ? toPay.checkIns : reservedStays.map((s) => s.startKey)}
+          hostName={currentHost?.name}
+          onClose={() => setPayOpen(false)}
         />
       )}
 
