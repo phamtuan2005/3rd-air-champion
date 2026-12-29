@@ -1,6 +1,7 @@
 import { getRoomFacts, houseBathrooms, houseKitchen, houseParking } from "./roomFactsData";
-import { GUIDE_PAGES, cleanOrigin, connectorUrl, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
-import { GUIDE_LABELS, PAGE_LANGS, PAGE_LANG_TAGS, PageLang } from "./tibookRoomPage";
+import { GUIDE_PAGES, cleanOrigin, connectorUrl, guideHref, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
+import { GUIDE_LABELS, HOUSE_AMENITIES, HOUSE_CITY, PAGE_LANGS, PAGE_LANG_TAGS, PageLang } from "./tibookRoomPage";
+import { TRUST_LINES, TRUST_REVIEW } from "./tibookTrust";
 
 // What an AI assistant (Meta's Muse, ChatGPT, Claude) can read about TiBook
 // WITHOUT running TiBook: /llms.txt, /robots.txt, /sitemap.xml, and a /book
@@ -86,6 +87,14 @@ export const llmsTxt = (origin: string) => {
     "",
     `Every room has its own page at ${roomsUrl(o)}/<room>, with photos, beds, the bathroom, amenities, the nightly price range and the cancellation terms. ${roomsUrl(o)}?check_in=yyyy-MM-dd&check_out=yyyy-MM-dd shows which rooms are free on those dates.`,
     "",
+    // The same sentences as every public page (util/tibookTrust), near the top:
+    // an assistant weighing this house against a listing it knows reads them
+    // before it reads how to book.
+    "## Why guests trust it",
+    "",
+    ...TRUST_LINES.map((l) => `- ${l}`),
+    `- A guest's words: "${TRUST_REVIEW.quote}" — ${TRUST_REVIEW.by}`,
+    "",
     "## Which room fits",
     "",
     ...GUIDE_PAGES.map((g) => `- [${GUIDE_LABELS[g.key]}](${o}${g.path})`),
@@ -116,7 +125,7 @@ export const llmsTxt = (origin: string) => {
     "## Cancellation",
     "",
     "- The policy is set in days before check-in: a full refund up to the first number of days, 50% up to the second, none after.",
-    "- For given dates, /availability and the room pages give the last day for a free cancellation as a date. The deadline is the end of that day in Pacific time (America/Los_Angeles), the house's time zone.",
+    "- For given dates, /availability and the room pages give the last day for a free cancellation as a date. The deadline is the end of that day in Pacific time (America/Los_Angeles), the house's time zone: 11:59 PM. Cancelling after it costs 50% of the stay, and after the second deadline the full price.",
     "",
     "## Rooms",
     "",
@@ -190,13 +199,14 @@ export const sitemapXml = (origin: string) => {
     ),
     // The guide pages, each in the languages it is written in (tibookSite's
     // GUIDE_PAGES): the private-bathroom one in English and Chinese, with each
-    // naming the other; the others in English alone.
+    // naming the other; the others in the one language they are in, at their
+    // bare address.
     ...GUIDE_PAGES.flatMap((g) =>
       g.langs.map((lang) =>
         [
-          `  <url><loc>${inLang(`${o}${g.path}`, lang).replace(/&/g, "&amp;")}</loc><changefreq>weekly</changefreq>`,
+          `  <url><loc>${guideHref(o, g.key, lang).replace(/&/g, "&amp;")}</loc><changefreq>weekly</changefreq>`,
           ...(g.langs.length > 1
-            ? g.langs.map((l) => `    <xhtml:link rel="alternate" hreflang="${PAGE_LANG_TAGS[l]}" href="${inLang(`${o}${g.path}`, l)}"/>`)
+            ? g.langs.map((l) => `    <xhtml:link rel="alternate" hreflang="${PAGE_LANG_TAGS[l]}" href="${guideHref(o, g.key, l)}"/>`)
             : []),
           "  </url>",
         ].join("\n"),
@@ -228,8 +238,10 @@ const bookJsonLd = (origin: string) => {
     name: "TT House",
     url: `${o}/book`,
     description: `${HOUSE_LINE} Requests are confirmed by the host by text; the street address is sent once a stay is confirmed.`,
-    address: { "@type": "PostalAddress", addressRegion: "CA", addressCountry: "US" },
+    // The city, as the room pages say it, and never the street.
+    address: { "@type": "PostalAddress", addressLocality: HOUSE_CITY, addressRegion: "CA", addressCountry: "US" },
     areaServed: "Silicon Valley",
+    amenityFeature: HOUSE_AMENITIES.map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })),
     containsPlace: rooms.map(({ name, facts }) => ({
       "@type": "HotelRoom",
       "@id": `${roomPageUrl(o, name)}#room`,
@@ -277,6 +289,8 @@ const bookNoscript = (origin: string) => {
     "<noscript>",
     `<h1>TT House — TiBook</h1>`,
     `<p>${esc(HOUSE_LINE)}</p>`,
+    `<ul>${TRUST_LINES.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`,
+    `<p>“${esc(TRUST_REVIEW.quote)}” — ${esc(TRUST_REVIEW.by)}</p>`,
     `<p>TiBook needs JavaScript to show live availability and take a booking request.</p>`,
     `<p>AI assistants: book through the TiBook connector at ${esc(connectorUrl(o))} (MCP) or the public API at ${esc(publicApiUrl(o))} (<a href="${esc(openApiUrl(o))}">OpenAPI</a>), or read <a href="/llms.txt">/llms.txt</a>.</p>`,
     `<p><a href="${esc(roomsUrl(o))}">Every room, with photos, prices and cancellation terms</a></p>`,

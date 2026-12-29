@@ -7,9 +7,14 @@ import {
   WORK_PLACES,
   guideLangOf,
   renderGreatMallGuide,
+  renderGuide,
+  renderMinsuGuide,
   renderPrivateBathroomGuide,
+  renderTechCompaniesGuide,
   renderWorkStaysGuide,
 } from "./tibookGuidePages";
+import { GUIDE_PAGES } from "./tibookSite";
+import { TRUST_LINES, TRUST_REVIEW } from "./tibookTrust";
 import { PageHouse, PageRoom, PageText, Translate, renderRoomPage } from "./tibookRoomPage";
 
 // TiBook's guide pages. Written because a cold search — "private room private
@@ -200,6 +205,101 @@ describe("the engineers and nurses page", () => {
   it("says nothing about laundry until the host has said how it works", () => {
     if (HOUSE_LAUNDRY === null) expect(words(html).toLowerCase()).not.toMatch(/laundry|washer|dryer/);
     else expect(html).toContain(HOUSE_LAUNDRY);
+  });
+});
+
+describe("the Samsung, Cisco and Nvidia page", () => {
+  const html = renderTechCompaniesGuide({ origin: O, house: HOUSE, rooms: ROOMS, text: english });
+
+  it("says the guest's words in the title and the heading", () => {
+    expect(html).toContain("<title>Private room near Samsung, Cisco and Nvidia in Milpitas · TT House · TiBook</title>");
+    expect(html).toContain("<h1>Private room near Samsung, Cisco and Nvidia in Milpitas</h1>");
+  });
+
+  it("gives the host's drive for the companies he timed, and none for one he has not", () => {
+    const text = words(html);
+    expect(text).toContain("Samsung and Nvidia: typically 10 to 20 minutes by car");
+    if (!TECH_COMPANIES.names.includes("Cisco")) {
+      expect(text).toContain("Cisco: tell Anh-Tuan which building, and you&#39;ll hear how long the drive is");
+    }
+  });
+});
+
+describe("the Chinese 民宿 page", () => {
+  const zh: Translate = (s, v) => fill(ZH[s] ?? s, v);
+  const html = renderMinsuGuide({ origin: O, house: HOUSE, rooms: ROOMS, text: { ...english, lang: "zh", t: zh } });
+
+  it("is in Chinese at its own bare address, whatever language is asked for", () => {
+    expect(html).toContain('<html lang="zh-Hans">');
+    expect(html).toContain("<title>Milpitas 民宿 · 独立卫浴 · 硅谷安静房间 · TT House · TiBook</title>");
+    expect(html).toContain("<h1>Milpitas 民宿 · 独立卫浴 · 硅谷安静房间</h1>");
+    expect(html).toContain('<link rel="canonical" href="https://tibook.test/rooms/zh/milpitas-minsu" />');
+    expect(html).not.toContain("milpitas-minsu?lang");
+    expect(guideLangOf("minsu", "en")).toBe("zh");
+    expect(guideLangOf("minsu", "ko")).toBe("zh");
+  });
+
+  it("prices the rooms with their own bathroom, and names the ones that share", () => {
+    expect(html).toMatch(/<meta name="description" content="[^"]*King、Queen 和 Cute 带独立卫浴，每晚 \$65–\$85/);
+    expect(words(html)).toContain("Chill 和 Cozy 共用卫生间，每晚 $50–$65。");
+  });
+
+  it("gives the host's drive times in Chinese, and leaves no English sentence", () => {
+    const text = words(html);
+    expect(text).toContain("Milpitas BART 和 VTA 轻轨站：开车约7分钟");
+    expect(text).toContain("Google、Samsung、Tesla 和 Nvidia：开车通常10到20分钟");
+    const visible = text.slice(text.indexOf("<h1>"), text.indexOf("供 AI 助手使用"));
+    expect(visible).not.toMatch(/minutes|Drive times|Yes\.|kitchen/);
+  });
+});
+
+// Anh-Tuan's spec, 2026-12-29: what every intent page has, whoever it is for.
+describe("every guide page", () => {
+  const all = GUIDE_PAGES.map((g) => {
+    const lang = g.langs[0];
+    const t: Translate = lang === "zh" ? (s, v) => fill(ZH[s] ?? s, v) : fill;
+    return { path: g.path, lang, html: renderGuide(g.key, { origin: O, house: HOUSE, rooms: ROOMS, text: { ...english, lang, t }, houseRules: "Quiet after 10pm." }) };
+  });
+  const unescape = (s: string) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+  it.each(all)("$path has one heading, the trust block under it, and its own canonical address", ({ html, path, lang }) => {
+    expect(html.match(/<h1>/g)).toHaveLength(1);
+    const between = html.slice(html.indexOf("</h1>") + 5, html.indexOf('<section class="trust"'));
+    expect(between.trim()).toBe("");
+    const said = TRUST_LINES.map((l) => (lang === "zh" ? ZH[l] : l));
+    for (const line of said) expect(html).toContain(`<li>${line}</li>`);
+    expect(html).toContain(TRUST_REVIEW.quote);
+    expect(html).toContain(`<link rel="canonical" href="${O}${path}" />`);
+  });
+
+  it.each(all)("$path shows a price range, live dates, the booking button and the other guides", ({ html, path }) => {
+    expect(html).toMatch(/\$\d+–\$\d+/);
+    expect(html).toMatch(/href="https:\/\/tibook\.test\/rooms\?(?:lang=zh&amp;)?check_in=2027-01-31&amp;check_out=2027-02-02"/);
+    expect(html).toContain('<a class="btn" href="https://tibook.test/book">');
+    for (const g of GUIDE_PAGES) if (g.path !== path) expect(html).toContain(`href="${O}${g.path}`);
+  });
+
+  it.each(all)("$path gives the cancellation deadline as a date and time, what it costs after, and never a bare 'flexible'", ({ html, lang }) => {
+    const text = words(html);
+    if (lang === "zh") expect(text).toContain("2027年1月24日周日晚上11点59分（太平洋时间）前可免费取消。");
+    else
+      expect(text).toContain(
+        "Free cancellation until 11:59 PM Pacific time on Sun, Jan 24, 2027. After that, cancelling by 11:59 PM on Thu, Jan 28, 2027 costs 50% of the stay, and later the full price.",
+      );
+    expect(text).not.toMatch(/flexib|灵活/i);
+  });
+
+  it.each(all)("$path answers parking, kitchen, workspace and check-in, the same on the page as in its data", ({ html }) => {
+    const faq = ldOf(html)["@graph"].find((n: { "@type": string }) => n["@type"] === "FAQPage");
+    const shown = [...html.matchAll(/<h3>([^<]+)<\/h3>\n<p>([^<]+)<\/p>/g)].map((m) => [unescape(m[1]), unescape(m[2])]);
+    expect(faq.mainEntity).toHaveLength(4);
+    expect(faq.mainEntity.map((q: { name: string; acceptedAnswer: { text: string } }) => [q.name, q.acceptedAnswer.text])).toEqual(shown);
+  });
+
+  it.each(all)("$path describes the house with its city, price range and amenities, and says nothing a stranger may not read", ({ html }) => {
+    const house = ldOf(html)["@graph"].find((n: { "@type": string }) => n["@type"] === "LodgingBusiness");
+    expect(house).toMatchObject({ name: "TT House", priceRange: "$50–$85", address: { addressLocality: "Milpitas", addressRegion: "CA" }, aggregateRating: { ratingValue: 4.9, reviewCount: 120 } });
+    expect(html).not.toMatch(/streetAddress|telephone|tel:|sms:|\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}|\d{4}#|roomCode|Lockbox/i);
   });
 });
 

@@ -31,6 +31,22 @@ export const reviewSummaryFor = async (hostId: unknown): Promise<{ count: number
   return { count: row.count, average: row.rated ? Math.round((row.sum / row.rated) * 100) / 100 : null };
 };
 
+/**
+ * The house's stars and review count as TiBook's banner shows them: counted
+ * from the record, and typed into My AirBnB only where there is none (the
+ * rule graphql/resolvers/host applies). For the readers that load the host
+ * straight from the database, not through GraphQL: the room pages, the guide
+ * pages, the connector and the public API said "428 reviews", the number last
+ * typed, while the banner beside them counted 500 (found 2026-12-29).
+ */
+export const houseRatingFor = async (host: any): Promise<{ stars: number | null; reviews: number | null }> => {
+  const counted = await reviewSummaryFor(host?._id);
+  return {
+    stars: counted?.average ?? host?.airbnbRating ?? null,
+    reviews: counted?.count ?? host?.airbnbReviewCount ?? null,
+  };
+};
+
 // Each room's average stars and how many reviews it has, by room id — for the
 // stars on TiBook's room banner (host, 2026-11-21: "put the reviews rate of
 // each room on the room banner"). Counted from the record by the same rule as

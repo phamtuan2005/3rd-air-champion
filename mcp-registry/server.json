@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.booktthouse/tibook",
   "title": "TT House TiBook",
-  "description": "Check TT House rooms in Milpitas and request a direct booking via TiBook.",
-  "version": "1.0.0",
+  "description": "500 reviews, Milpitas STR permit through 2027, direct booking confirmed in about 4 minutes.",
+  "version": "1.0.1",
   "websiteUrl": "https://booktthouse.com/book",
   "remotes": [
     {

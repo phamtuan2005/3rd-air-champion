@@ -12,10 +12,10 @@
 // the cancellation deadline as a date. See index.ts.
 
 export const pages: Record<string, string> = {
-  "Free cancellation until the end of {date} (Pacific time).": "Hủy miễn phí đến hết ngày {date} (giờ Thái Bình Dương).",
-  "50% refund if cancelled by the end of {date}; no refund after that.": "Hoàn 50% nếu hủy đến hết ngày {date}; sau đó không hoàn tiền.",
-  "No refund after that.": "Sau đó không hoàn tiền.",
-  "50% refund if cancelled by the end of {date} (Pacific time); no refund after that.": "Hoàn 50% nếu hủy đến hết ngày {date} (giờ Thái Bình Dương); sau đó không hoàn tiền.",
+  "Free cancellation until 11:59 PM Pacific time on {date}.": "Hủy miễn phí đến 23:59 ngày {date} (giờ Thái Bình Dương).",
+  "After that, cancelling by 11:59 PM on {date} costs 50% of the stay, and later the full price.": "Sau đó, hủy đến 23:59 ngày {date} sẽ mất 50% tiền phòng; muộn hơn sẽ mất toàn bộ.",
+  "After that, cancelling costs the full price of the stay.": "Sau đó, hủy sẽ mất toàn bộ tiền phòng.",
+  "Cancelling by 11:59 PM Pacific time on {date} costs 50% of the stay, and later the full price.": "Hủy đến 23:59 ngày {date} (giờ Thái Bình Dương) sẽ mất 50% tiền phòng; muộn hơn sẽ mất toàn bộ.",
   "This stay starts in under {half} days, so cancelling it now would not be refunded.": "Kỳ lưu trú này bắt đầu trong chưa đầy {half} ngày, nên nếu hủy bây giờ sẽ không được hoàn tiền.",
   "{room} at TT House": "Phòng {room} tại TT House",
   "Private room · own bathroom": "Phòng riêng · phòng tắm riêng",
@@ -40,6 +40,13 @@ export const pages: Record<string, string> = {
   "Private room with a private bathroom in Milpitas": "Phòng riêng có phòng tắm riêng ở Milpitas",
   "Near the Great Mall and Milpitas BART": "Gần Great Mall và ga BART Milpitas",
   "For engineers and nurses working in Silicon Valley": "Dành cho kỹ sư và điều dưỡng làm việc ở Thung lũng Silicon",
+  "Near Samsung, Cisco and Nvidia in Milpitas": "Gần Samsung, Cisco và Nvidia ở Milpitas",
+  // Why a guest can trust the house (util/tibookTrust): on /book and every public page.
+  "500 guest reviews · Superhost · Host lives in the house": "500 đánh giá của khách · Chủ nhà siêu cấp · Chủ nhà sống ngay trong nhà",
+  "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Được thành phố Milpitas cấp phép cho thuê ngắn hạn, giấy phép đã gia hạn đến hết ngày 31 tháng 12 năm 2027",
+  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "Đặt trực tiếp được xác nhận trong khoảng 4 phút: gửi yêu cầu, thanh toán, nhận tin nhắn xác nhận. Không có phí nền tảng.",
+  "PratikshaMilind, Dec 28, 2026, 5 stars": "PratikshaMilind, 28 tháng 12, 2026, 5 sao",
+  "Why guests trust TT House": "Vì sao khách tin tưởng TT House",
   // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);
   // these lines are ready for when visitors show demand for this language.
   "Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley": "Phòng riêng có phòng tắm riêng và bồn cầu thông minh ở Milpitas, Thung lũng Silicon",

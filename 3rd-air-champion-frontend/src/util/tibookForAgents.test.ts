@@ -13,7 +13,8 @@ import {
   sitemapXml,
 } from "./tibookForAgents";
 import { STRUCTURED_DATA_ID, tibookStructuredData } from "./tibookStructuredData";
-import { INDEXNOW_KEY } from "./tibookSite";
+import { GUIDE_PAGES, INDEXNOW_KEY } from "./tibookSite";
+import { TRUST_LINES } from "./tibookTrust";
 
 // What an AI assistant reads about TiBook without running it. Written after
 // Muse said TiBook had "no special access for external AI agents through API,
@@ -115,8 +116,8 @@ describe("/robots.txt and /sitemap.xml", () => {
     }
     expect(xml).toContain('hreflang="zh-Hans" href="https://tibook.test/rooms/king?lang=zh"');
     // /book, six room addresses in six languages, and the guide pages: the
-    // private-bathroom one in English and Chinese, the other two in English.
-    expect(xml.match(/<url>/g)).toHaveLength(1 + 6 * 6 + 4);
+    // private-bathroom one in English and Chinese, the other four in one each.
+    expect(xml.match(/<url>/g)).toHaveLength(1 + 6 * 6 + 6);
   });
 
   // Anh-Tuan, 2026-12-17: a cold search ("private room private bathroom
@@ -135,6 +136,41 @@ describe("/robots.txt and /sitemap.xml", () => {
     expect(robots).toContain("Allow: /rooms/engineers-nurses-silicon-valley\n");
     expect(llmsTxt(O)).toContain("- [Near the Great Mall and Milpitas BART](https://tibook.test/rooms/near-great-mall-milpitas-bart)");
     expect(bookHtml(INDEX, O, STRUCTURED_DATA_ID)).toContain('<a href="https://tibook.test/rooms/engineers-nurses-silicon-valley">');
+  });
+});
+
+// Anh-Tuan's spec, 2026-12-29: the same trust facts everywhere, and every
+// intent page in the sitemap, llms.txt and linked from /book.
+describe("the trust facts and the pages for a guest who doesn't know the house", () => {
+  const txt = llmsTxt(O);
+  const book = bookHtml(INDEX, O, STRUCTURED_DATA_ID);
+
+  it("says the trust facts in llms.txt and on /book without JavaScript, word for word", () => {
+    for (const line of TRUST_LINES) {
+      expect(txt).toContain(`- ${line}\n`);
+      expect(book).toContain(`<li>${line}</li>`);
+    }
+    for (const page of [txt, book]) expect(page).toContain("PratikshaMilind, Dec 28, 2026, 5 stars");
+  });
+
+  it("names every guide page in the sitemap, llms.txt, robots.txt and /book", () => {
+    for (const g of GUIDE_PAGES) {
+      expect(sitemapXml(O)).toContain(`<loc>${O}${g.path}</loc>`);
+      expect(txt).toContain(`](${O}${g.path})`);
+      expect(robotsTxt(O)).toContain(`Allow: ${g.path}\n`);
+      expect(book).toContain(`<a href="${O}${g.path}">`);
+    }
+  });
+
+  it("gives the Chinese-only page its bare address, with no ?lang= twin", () => {
+    expect(sitemapXml(O)).not.toContain("milpitas-minsu?lang");
+  });
+
+  it("puts no street address, phone number or door code in anything it writes", () => {
+    for (const page of [txt, book, sitemapXml(O), robotsTxt(O)]) {
+      expect(page).not.toMatch(/streetAddress|telephone|tel:|sms:|\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}|\d{4}#/);
+      expect(page).not.toMatch(/\b\d{2,5} [A-Z][a-z]+ (?:St|Street|Ave|Avenue|Dr|Drive|Ct|Court|Way|Ln|Lane|Blvd|Rd|Road|Cir|Circle|Pl|Place)\b/);
+    }
   });
 });
 
@@ -160,6 +196,8 @@ describe("the /book page", () => {
     expect(m).not.toBeNull();
     const data = JSON.parse(m![1]);
     expect(data.name).toBe("TT House");
+    expect(data.address.addressLocality).toBe("Milpitas");
+    expect(data.address).not.toHaveProperty("streetAddress");
     expect(data.containsPlace).toHaveLength(5);
     expect(JSON.stringify(data.potentialAction)).toContain("https://tibook.test/api/assistant/mcp");
   });

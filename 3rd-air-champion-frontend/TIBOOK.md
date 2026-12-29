@@ -527,16 +527,28 @@ search engine or an assistant to find. So:
 - **The deadline as a date.** `cancellationDeadlines` in
   `util/cancellationPolicy.ts` counts back from check-in the way `refundTier`
   does. The booking screen, the room pages, the connector, the API and the
-  read-back all print the date ("Free cancellation until the end of Sun, Jan
-  24, 2027 (Pacific time)"); the API and connector also give
-  `full_refund_until_time` with its offset (`util/stayTerms.ts`).
+  read-back all print the date and time, and what cancelling costs after it
+  ("Free cancellation until 11:59 PM Pacific time on Sun, Jan 24, 2027. After
+  that, cancelling by … costs 50% of the stay, and later the full price."); the
+  API and connector also give `full_refund_until_time` with its offset
+  (`util/stayTerms.ts`). The public pages never say a bare "flexible".
+- **Why to trust the house** (Anh-Tuan, 2026-12-29). The review count,
+  Superhost, the city permit with its end date, how fast a direct booking is
+  confirmed, and one guest's own words: the host's sentences, in one file
+  (`util/tibookTrust.ts`), on `/book` (`components/tibook/TrustBlock.tsx`,
+  first under the nav in both layouts), under the heading of every room and
+  guide page, in `llms.txt` and `/book`'s `<noscript>`, and in one line in the
+  connector's and API's descriptions. They are typed, not counted: when the
+  permit is renewed or a new count is to be said, change that file and its
+  translations. The `aggregateRating` in the schema.org data IS counted, from
+  the reviews on record (backend `util/reviewSummary`), as the banner is.
 - `sitemap.xml` lists `/book`, `/rooms` and every room page in six languages,
   with hreflang alternates; `robots.txt` allows them and the public API.
 
 - **Guide pages** (Anh-Tuan, 2026-12-17, "Generic discovery, part 2"). Once
   the room pages were up, a search by name found TiBook, but a cold one did
   not: "private room private bathroom Milpitas book direct", and the same in
-  Chinese, put the house's own Airbnb listing first and TiBook nowhere. Three
+  Chinese, put the house's own Airbnb listing first and TiBook nowhere. Five
   pages answer those guests in their words, then link to the rooms that fit
   (`util/tibookGuidePages.ts`, served by `guidePagesRouter` in the backend's
   `route/roomPagesRoute.ts`, addresses in `GUIDE_PAGES` in `tibookSite.ts`):
@@ -549,6 +561,16 @@ search engine or an assistant to find. So:
   - `/rooms/engineers-nurses-silicon-valley`: weekday and long stays, the desk, the
     kitchen, the drive to work (Kaiser Santa Clara, campuses), and the house
     rules as TiBook shows them to a stranger (TT's scrub). English.
+  - `/rooms/near-samsung-cisco-nvidia-milpitas` (2026-12-29): the guest who
+    searches by employer. The host's drive time for Samsung and Nvidia; Cisco
+    has none until he gives one. English.
+  - `/rooms/zh/milpitas-minsu` (2026-12-29): "Milpitas 民宿 · 独立卫浴 ·
+    硅谷安静房间", written only in Chinese, at an address with no `?lang=`.
+
+  `page()` in that file puts on every guide what each must have: the trust
+  block, a link and a form for live dates, the cancellation deadline as a date
+  and time, the booking button, and four questions (parking, kitchen,
+  workspace, check-in) that are also its schema.org `FAQPage`.
 
   **Drive times and the laundry come only from the host.** `NEAR_THE_HOUSE`,
   `WORK_PLACES`, `TECH_COMPANIES` and `HOUSE_LAUNDRY` hold Anh-Tuan's own
@@ -557,8 +579,8 @@ search engine or an assistant to find. So:
   A guess there is a promise a guest plans a shift around.
 
   Every room page and the rooms page link to the guides ("Which room fits your
-  stay", in the reader's language), and so do `/book`'s `<noscript>`,
-  `llms.txt` and the sitemap. The house's schema.org address now names the
+  stay", in the reader's language), and so do `/book` (folded under the trust
+  block, and in its `<noscript>`), `llms.txt` and the sitemap. The house's schema.org address now names the
   city, Milpitas (never the street), as the Airbnb listing already does.
 
 **CloudFront has to send `/rooms` and `/rooms*` to the backend**, as it sends

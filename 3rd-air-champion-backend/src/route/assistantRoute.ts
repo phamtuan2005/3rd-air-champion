@@ -19,6 +19,8 @@ import { autoBookEnabled } from "../util/autoBookRequest";
 import { scrub } from "../shared/generated/util/guestScrub";
 import { stayCancellation, stayPrice } from "../util/stayTerms";
 import { phoneKey } from "../util/usPhone";
+import { houseRatingFor } from "../util/reviewSummary";
+import { TRUST_IN_ONE_LINE } from "../shared/generated/util/tibookTrust";
 
 // The TiBook connector: TiBook for AI assistants (Meta's Muse, ChatGPT, Claude
 // and the like), at POST /api/assistant/mcp.
@@ -335,6 +337,9 @@ const dayKey = z.string().max(40).describe("A calendar day, yyyy-MM-dd, e.g. 202
 const INSTRUCTIONS = [
   `${HOUSE_NAME} is a five-room short-stay house in Silicon Valley, California. The host lives in the house.`,
   `Its promise to guests: "Your comfort. Our mission."`,
+  // An assistant meeting the house for the first time has nothing else to
+  // weigh it by (Anh-Tuan, 2026-12-29); the same facts as every public page.
+  TRUST_IN_ONE_LINE,
   "",
   "How to book for a guest:",
   "1. check_availability with the guest's check-in and check-out days. The check-out day is the morning they leave; it is not a night.",
@@ -444,9 +449,10 @@ export const checkAvailabilityAction = async (args: { check_in: string; check_ou
 
 export const houseInfoAction = async (_args: Record<string, never>, host: any): Promise<Outcome> => {
   const hostId = String(host._id);
-  const [rooms, reviews]: [HouseRoom[], any] = await Promise.all([
+  const [rooms, reviews, rating]: [HouseRoom[], any, Awaited<ReturnType<typeof houseRatingFor>>] = await Promise.all([
     activeRooms(hostId),
     TTReviews.findOne({ host: hostId }, { published: 1 }).lean(),
+    houseRatingFor(host),
   ]);
   const nameOf = new Map(rooms.map((r) => [r.id, r.name]));
   const full = host.cancellationFullRefundDays;
@@ -474,8 +480,7 @@ export const houseInfoAction = async (_args: Record<string, never>, host: any): 
         ? { full_refund_days_before_check_in: full, half_refund_days_before_check_in: half, days_counted_in_time_zone: "America/Los_Angeles" }
         : null,
     shared_by_every_room: [houseKitchen, houseParking, houseBathrooms],
-    airbnb_rating:
-      host.airbnbRating != null ? { stars: host.airbnbRating, reviews: host.airbnbReviewCount ?? null } : null,
+    airbnb_rating: rating.stars != null ? rating : null,
     what_guests_say: {
       house: p?.house ? scrub(p.house) : null,
       rooms: (p?.rooms ?? [])
@@ -704,7 +709,8 @@ const buildServer = (ip: string) => {
     {
       title: "List the rooms",
       description:
-        "The house's rooms: room type (every room is a private room), bathroom type (own or shared), how many guests each fits, beds, amenities, photos, the nightly price range and any last-minute deal for tonight or the next two nights. Call this before choosing a room for a guest.",
+        "The house's rooms: room type (every room is a private room), bathroom type (own or shared), how many guests each fits, beds, amenities, photos, the nightly price range and any last-minute deal for tonight or the next two nights. Call this before choosing a room for a guest. " +
+        TRUST_IN_ONE_LINE,
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -818,7 +824,7 @@ router.get("/mcp", (req: Request, res: any) => {
   if (String(req.headers.accept ?? "").includes("text/event-stream")) return notAllowed(req, res);
   res.status(200).json({
     name: `TiBook connector — ${HOUSE_NAME}`,
-    what: `An MCP server (Streamable HTTP) for AI assistants booking a stay at ${HOUSE_NAME}, a five-room house in Silicon Valley. No sign-in.`,
+    what: `An MCP server (Streamable HTTP) for AI assistants booking a stay at ${HOUSE_NAME}, a five-room house in Silicon Valley. No sign-in. ${TRUST_IN_ONE_LINE}`,
     how: "Add this address to your assistant as a custom MCP connector, then send JSON-RPC by POST.",
     tools: ["list_rooms", "check_availability", "house_info", "prepare_booking_request", "send_booking_request"],
     booking: "A sent request for a room that is still free is booked straight away; the confirmation is texted to the guest's phone.",

@@ -65,6 +65,9 @@ const ENTRIES = [
   // The guide pages (route/roomPagesRoute, guidePagesRouter), written beside
   // the room pages they link to.
   "util/tibookGuidePages.ts",
+  // Why a guest can trust the house, in the same words on every public page
+  // and in the connector's descriptions.
+  "util/tibookTrust.ts",
   // The booking confirmation and the welcome text. Since 2026-12-17 the
   // server books a guest's request by itself and the host's phone texts them
   // (util/autoBookRequest), so the guest reads the words TiMag's own Book
