@@ -68,6 +68,7 @@ import IcsModal from "./IcsModal";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import { DANGER_BUTTON } from "../../shared/dangerButton";
 import { startLivePoll } from "../../../util/livePoll";
+import { startVersionWatch } from "../../../util/versionWatch";
 
 // Contact-info bottom-sheet heights (px).
 const CONTACT_HANDLE_H = 30; // minimized: just the grip
@@ -154,6 +155,10 @@ const MainView = ({
   cancellationHalfRefundDays,
 }: MainViewProps) => {
   const token = localStorage.getItem("token");
+
+  // A TiMag left open for days picks up a new version by itself, when the host
+  // is not in the middle of something (util/versionWatch).
+  useEffect(() => startVersionWatch(), []);
 
   const context = useContext(isSyncModalOpenContext) as {
     shouldCallOnSync: boolean;
