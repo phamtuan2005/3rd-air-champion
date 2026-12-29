@@ -231,6 +231,7 @@ const BookingCard = ({
               returning guests; everyone else falls back to initials, so the
               column stays even. */}
           <CleanerAvatar
+            guest
             name={guestLabel}
             character={booking.guest.character}
             sizeClass="h-9 w-9"

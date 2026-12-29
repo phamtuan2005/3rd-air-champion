@@ -633,6 +633,7 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
                        text aligned — a column of avatars with gaps in it reads
                        as though the gaps mean something. */}
                   <CleanerAvatar
+                    guest
                     name={firstName(booking.guest.alias || booking.alias || booking.guest.name)}
                     character={booking.guest.character}
                     sizeClass="h-9 w-9"

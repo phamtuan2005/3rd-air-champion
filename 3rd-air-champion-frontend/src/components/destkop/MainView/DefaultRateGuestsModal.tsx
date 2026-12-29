@@ -250,6 +250,7 @@ const DefaultRateGuestsModal = ({
                   <div key={guest.id} className="rounded-xl border border-gray-200 bg-white p-3">
                     <div className="flex items-center gap-2">
                       <CleanerAvatar
+                        guest
                         name={guest.name}
                         character={guest.character}
                         sizeClass="h-9 w-9"
