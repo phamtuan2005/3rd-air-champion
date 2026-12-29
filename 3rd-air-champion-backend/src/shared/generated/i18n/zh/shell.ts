@@ -98,6 +98,7 @@ export const shell: Record<string, string> = {
   "Tonight's deal: {price}": "今晚特价：{price}",
   "Tomorrow's deal: {price}": "明晚特价：{price}",
   "{date} deal: {price}": "{date} 特价：{price}",
+  "{n}% off": "优惠 {n}%",
   "View {room} on AirBnB": "在 AirBnB 上查看 {room}",
   "the host": "房东",
   "All": "全部",

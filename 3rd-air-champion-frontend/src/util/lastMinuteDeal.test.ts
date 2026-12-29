@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dealTagFor, dealsByKey, dealKey, houseTodayKey, parseDealPrice, suggestDealPrice, Deal } from "./lastMinuteDeal";
+import { dealPercentOff, dealTagFor, dealsByKey, dealKey, houseTodayKey, parseDealPrice, suggestDealPrice, Deal } from "./lastMinuteDeal";
 
 // A last-minute price: what the To Do suggests, what it accepts, and what
 // TiBook puts on a room's card.
@@ -57,6 +57,33 @@ describe("the tag on a TiBook room card", () => {
   it("is not shown to a guest whose own rate is already as low", () => {
     expect(dealTagFor(deals, "king", TODAY, 55)).toBeNull();
     expect(dealTagFor(deals, "king", TODAY, 60)).toEqual({ when: "tonight", date: "12/11", price: 59 });
+  });
+});
+
+// "Larger than 10% needs to be shown", "Below than that hide" (host, 2026-12-29).
+describe("the percent off beside a deal", () => {
+  it("shows when the deal is more than 10% under what the guest would pay", () => {
+    expect(dealPercentOff(55, 70)).toBe(21);
+    expect(dealPercentOff(80, 100)).toBe(20);
+  });
+
+  it("is hidden at 10% and below", () => {
+    expect(dealPercentOff(90, 100)).toBeNull();
+    expect(dealPercentOff(63, 70)).toBeNull();
+    expect(dealPercentOff(55, 60)).toBeNull();
+  });
+
+  it("rounds down, and asks for more than 10% before rounding", () => {
+    expect(dealPercentOff(50, 56)).toBe(10); // 10.7%
+    expect(dealPercentOff(51, 75)).toBe(32);
+    expect(dealPercentOff(45, 54.9)).toBe(18); // 18.03%
+  });
+
+  it("says nothing where there is no price to measure from, or no saving", () => {
+    expect(dealPercentOff(55, 0)).toBeNull();
+    expect(dealPercentOff(55, null)).toBeNull();
+    expect(dealPercentOff(55, undefined)).toBeNull();
+    expect(dealPercentOff(55, 50)).toBeNull();
   });
 });
 
