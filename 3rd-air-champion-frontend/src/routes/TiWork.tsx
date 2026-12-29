@@ -18,6 +18,7 @@ import SpecialRequestTag from "../components/shared/SpecialRequestTag";
 import SnacksTag from "../components/shared/SnacksTag";
 import MonthlyBars from "../components/shared/MonthlyBars";
 import { verdictLabel } from "../util/feedbackVerdict";
+import { startVersionWatch } from "../util/versionWatch";
 import FeedbackReply from "../components/shared/FeedbackReply";
 import { HiPlusCircle } from "react-icons/hi2";
 import { decimalToHm, formatHrMin, hmToDecimal } from "../util/hoursFormat";
@@ -119,6 +120,11 @@ const TiWork = () => {
   useEffect(() => {
     document.title = "TiWork";
   }, []);
+  // Cleaners keep TiWork open for days, as the host does TiMag: a new version
+  // comes in by itself when they are not in the middle of something
+  // (util/versionWatch; host, 2026-12-28, after an early check-in time showed
+  // only on a refresh).
+  useEffect(() => startVersionWatch(), []);
   // Point the installable app at TiWork's own manifest, and put it back on the
   // way out — the same swap TiBook does, so a phone that installs from here
   // pins TiWork rather than TiMag.

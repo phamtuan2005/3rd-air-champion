@@ -8,7 +8,7 @@
 // reached the host only after a refresh they did not know they needed.
 //
 // Every deploy gives the main script a new name (assets/index-<hash>.js). So
-// TiMag asks for the page now and then and compares that name with its own.
+// TiMag (and TiWork) asks for the page now and then and compares that name with its own.
 // It reloads only when the host is not in the middle of something: no window
 // open and no box being typed in. Otherwise it asks again next time.
 
