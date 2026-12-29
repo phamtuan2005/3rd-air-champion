@@ -704,12 +704,14 @@ const TiBookInner = () => {
     [guestBookings, rooms, myRates],
   );
 
-  // What to send and where. Cleared first: the last answer was for the holds as
-  // they were, and a total beside the wrong rooms is worse than a moment
-  // without one (the popup works it out from the guest's rate meanwhile).
+  // What to send and where. Cleared when the holds themselves change: a total
+  // beside the wrong rooms is worse than a moment without one (the popup works
+  // it out from the guest's rate meanwhile). A plain re-read keeps the last
+  // answer up, so the QR code does not blink when the guest comes back to it.
+  const holdsKey = reservedStays.map((h) => `${h.id}x${h.nights}`).sort().join(",");
+  useEffect(() => setToPay(null), [holdsKey, guestPhone, currentHost]);
   useEffect(() => {
-    setToPay(null);
-    if (!guestPhone || !currentHost || reservedStays.length === 0) return;
+    if (!guestPhone || !currentHost || !holdsKey) return;
     let live = true;
     fetchToPay(currentHost.id, guestPhone)
       .then((answer) => {
@@ -725,7 +727,7 @@ const TiBookInner = () => {
     return () => {
       live = false;
     };
-  }, [reservedStays, guestPhone, currentHost]);
+  }, [holdsKey, guestPhone, currentHost, bookingsSeq]);
   const payWays = toPay ?? (currentHost?.phone ? { zellePhone: currentHost.phone, zelleName: currentHost.name } : null);
   // A $0 rate is family, not a bug: they are never shown a Pay button.
   const owesNothing = toPay ? toPay.total <= 0 : reservedStays.every((h) => h.nightly === 0);
