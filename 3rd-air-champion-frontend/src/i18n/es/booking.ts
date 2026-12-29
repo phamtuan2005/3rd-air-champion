@@ -206,6 +206,21 @@ export const booking: Record<string, string> = {
   Total: "Total",
   "Total to pay": "Total a pagar",
   "Message {host} to pay": "Escríbele a {host} para pagar",
+  // Behind Pay (PayPopup). Zelle and Venmo keep their names. {note} stays
+  // English: TiMag reads the date in it.
+  Pay: "Pagar",
+  "Pay {amount}": "Pagar {amount}",
+  "In your bank's app, send it to this number:": "En la app de tu banco, envíalo a este número:",
+  "Copy number": "Copiar número",
+  Copied: "Copiado",
+  "Open Venmo": "Abrir Venmo",
+  "Or scan this code with another phone:": "O escanea este código con otro teléfono:",
+  "Scan this code with your phone:": "Escanea este código con tu teléfono:",
+  "Venmo QR code": "Código QR de Venmo",
+  "Please write “{note}” in the note, so {host} can match it to your stay.": "Escribe “{note}” en la nota para que {host} sepa a qué estadía corresponde.",
+  "You'll get a text once your payment is confirmed.": "Recibirás un mensaje de texto cuando se confirme tu pago.",
+  "Already received": "Ya recibido",
+  "Message {host}": "Escríbele a {host}",
   "Got it": "Entendido",
   "Asked for one of these by mistake? Just let {host} know and it will be released.":
     "¿Pediste alguna por error? Solo avísale a {host} y se liberará.",

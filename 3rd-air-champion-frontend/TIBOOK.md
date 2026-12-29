@@ -38,6 +38,7 @@ Two things about that file:
 | `src/util/nightStatus.ts` | Free / partly taken / sold out for one night — the one rule both calendar views print from |
 | `src/components/tibook/RoomCards.tsx` | The room banner, photos, and the guest's own rate |
 | `src/components/tibook/GuestCreditRibbon.tsx` | The gold credit ribbon under the nav, in both layouts — shown only while the guest has unused credit (`src/util/guestCreditDisplay.ts`) |
+| `src/components/tibook/PayPopup.tsx` | Behind Pay: Zelle and Venmo ("Paying for a held stay", below) |
 | `src/util/dateText.ts` | Reads dates out of what a guest types |
 | `src/util/cartGrouping.ts` | Turns chosen dates into stays |
 | `src/contexts/TiBookThemeContext.tsx` | Colour tokens, the two skins and the two layouts — use `theme.*`, never a hardcoded colour |
@@ -276,6 +277,35 @@ unannounced for hours.
   announced.
 
 The chat message is English, like everything else in the host's thread.
+
+### Paying for a held stay
+
+The house books a request at once and HOLDS it until the money comes. Until
+2026-12-29 the guest had to ask how to send it. Now they are told, twice:
+
+- **The confirmation text** says it under "To pay": Zelle to the host's number,
+  and Venmo with a link, `/book?pay`. A text cannot carry the QR code. The words
+  are `payLines` in `src/util/payWays.ts`, inside `confirmationText.ts`, so the
+  server's text and TiMag's own buttons say the same. A paid stay and a $0
+  family stay get none of it.
+- **Pay** on TiBook opens `PayPopup`: Zelle and Venmo, both at once. It is on the
+  amber line over the calendar (`HeldPayBar`, both layouts), in the held-bookings
+  popup and in Your Bookings, and only while a stay is held and unpaid.
+  `/book?pay` opens it directly, asking for the phone number first on a device
+  that does not know the guest.
+
+**The amount is the server's** (`POST /api/booking-request/to-pay`, backend
+`util/howToPay`), read from the list a payment is matched against when it
+arrives. Do not work it out from the guest's rate: that misses the credit taken
+off at booking, and a guest who pays the wrong total waits for the host's tap.
+
+**The host sets Venmo in TiMag**, My AirBnB → Payment: the Venmo name and a
+picture of the QR code. Zelle uses the number under Contact. What is not set up
+is not mentioned. The QR is shown as uploaded, never drawn from the name.
+
+TiBook takes no money and never marks a stay paid; the payment's own text does
+that (backend `util/settlePayment`). The note TiBook asks for ("TT House
+Jan 10") is one `datesInNote` reads, and stays English in every language.
 
 ### Changing or cancelling a stay
 

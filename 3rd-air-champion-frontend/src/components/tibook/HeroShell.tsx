@@ -1,3 +1,4 @@
+import HeldPayBar from "./HeldPayBar";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isSameMonth } from "date-fns";
 import { roomType } from "../../util/types/roomType";
@@ -95,6 +96,8 @@ interface HeroShellProps {
   onMyStayClick: (id: string) => void;
   onMyStayDetails: (id: string) => void;
   onReservedClick: () => void;
+  // Straight to the ways to pay, from the held-bookings line.
+  onPay?: () => void;
   scrollToTodayTrigger: number;
   scrollToMonthTrigger?: { month: Date; seq: number };
   onOpenPhotos: (room: roomType) => void;
@@ -179,7 +182,7 @@ const HeroShell = ({
   host, rooms, monthMap, selectedRoomIds, onSelectRoom, onToggleRoom, myRates, loyaltyPerNight, roomRatings, onRoomReviews,
   cartDates, wishListDates, newWishListDates, myBookingDates, myStays,
   reservedStays, reservedMap, currentMonth, onMonthChange, onDateClick,
-  onWishListClick, onMyStayClick, onMyStayDetails, onReservedClick, scrollToTodayTrigger,
+  onWishListClick, onMyStayClick, onMyStayDetails, onReservedClick, onPay, scrollToTodayTrigger,
   scrollToMonthTrigger, onOpenPhotos, onScrollToToday, todayInList, onTodayInViewChange, onMyBookings, onAskTT, ttNudge, ttUnread, onRequest, guestName,
   actionLabel, hasSelection, usualCount, onOpenUsual, hostIntro, introduceHost, credit = 0, creditNote = "", deals = [],
 }: HeroShellProps) => {
@@ -997,13 +1000,7 @@ const HeroShell = ({
         <HeroWeekdays />
 
         {reservedStays.length > 0 && (
-          <button
-            type="button"
-            onClick={onReservedClick}
-            className={`flex shrink-0 items-center justify-center gap-1.5 border-y px-4 py-1.5 text-xs font-semibold ${theme.warmBorder} ${theme.warmFill} ${theme.warmText2}`}
-          >
-            ⏳ {t(reservedStays.length === 1 ? "{n} booking held for you — tap to review & pay" : "{n} bookings held for you — tap to review & pay", { n: reservedStays.length })}
-          </button>
+          <HeldPayBar count={reservedStays.length} onReview={onReservedClick} onPay={onPay} />
         )}
 
         {/* The same calendar the stacked layout uses, scoped by the same

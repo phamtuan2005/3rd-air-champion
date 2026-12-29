@@ -205,6 +205,21 @@ export const booking: Record<string, string> = {
   Total: "Tổng",
   "Total to pay": "Tổng cần thanh toán",
   "Message {host} to pay": "Nhắn {host} để thanh toán",
+  // Behind Pay (PayPopup). Zelle and Venmo keep their names. {note} stays
+  // English: TiMag reads the date in it.
+  Pay: "Thanh toán",
+  "Pay {amount}": "Thanh toán {amount}",
+  "In your bank's app, send it to this number:": "Trong ứng dụng ngân hàng của bạn, gửi tiền đến số này:",
+  "Copy number": "Sao chép số",
+  Copied: "Đã sao chép",
+  "Open Venmo": "Mở Venmo",
+  "Or scan this code with another phone:": "Hoặc quét mã này bằng điện thoại khác:",
+  "Scan this code with your phone:": "Quét mã này bằng điện thoại của bạn:",
+  "Venmo QR code": "Mã QR Venmo",
+  "Please write “{note}” in the note, so {host} can match it to your stay.": "Vui lòng ghi “{note}” vào phần ghi chú để {host} biết khoản này cho kỳ lưu trú nào.",
+  "You'll get a text once your payment is confirmed.": "Bạn sẽ nhận được tin nhắn khi khoản thanh toán được xác nhận.",
+  "Already received": "Đã nhận",
+  "Message {host}": "Nhắn {host}",
   "Got it": "Đã hiểu",
   "Asked for one of these by mistake? Just let {host} know and it will be released.":
     "Lỡ đặt nhầm một trong số này? Chỉ cần báo {host}, chỗ đó sẽ được hủy giữ.",

@@ -166,6 +166,8 @@ function App() {
     licenseNumber: "",
     cancellationFullRefundDays: "" as number | "",
     cancellationHalfRefundDays: "" as number | "",
+    venmoUsername: "",
+    venmoQr: "",
   });
 
   const navigate = useNavigate();
@@ -202,6 +204,8 @@ function App() {
           licenseNumber: result.licenseNumber ?? "",
           cancellationFullRefundDays: result.cancellationFullRefundDays ?? "",
           cancellationHalfRefundDays: result.cancellationHalfRefundDays ?? "",
+          venmoUsername: result.venmoUsername ?? "",
+          venmoQr: result.venmoQr ?? "",
         });
         setIsLoading(false); // Data fetched, stop loading
       })
@@ -409,6 +413,9 @@ function App() {
                     setWishListAvailableCount={setWishListAvailableCount}
                     cancellationFullRefundDays={airBnBInfo.cancellationFullRefundDays === "" ? undefined : airBnBInfo.cancellationFullRefundDays}
                     cancellationHalfRefundDays={airBnBInfo.cancellationHalfRefundDays === "" ? undefined : airBnBInfo.cancellationHalfRefundDays}
+                    // The house's own name on Zelle, whoever is signed in: the
+                    // money goes to the host, not to the cohost texting.
+                    payWays={{ zellePhone: airBnBInfo.phone, zelleName: host.name, venmoUsername: airBnBInfo.venmoUsername, venmoQr: airBnBInfo.venmoQr }}
                   ></MainView>
                 </div>
               </div>

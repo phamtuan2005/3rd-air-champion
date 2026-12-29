@@ -106,7 +106,7 @@ phoneRouter.post("/next", async (req: Request, res: any) => {
   try {
     const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) })
       .select(
-        "_id name calendar doorCode airbnbName airbnbAddress houseRules reminderTemplate reminderTemplateKnowsRules cancellationFullRefundDays cancellationHalfRefundDays",
+        "_id name calendar doorCode airbnbName airbnbAddress houseRules reminderTemplate reminderTemplateKnowsRules cancellationFullRefundDays cancellationHalfRefundDays phone venmoUsername venmoQr",
       )
       .lean();
     if (!host) {
@@ -186,7 +186,7 @@ phoneRouter.post("/confirmation", async (req: Request, res: any) => {
   res.on("close", () => { gone = true; });
   try {
     const host: any = await Host.findOne({ reminderPhoneKeyHash: hashPhoneKey(key) })
-      .select("_id name calendar cancellationFullRefundDays cancellationHalfRefundDays")
+      .select("_id name calendar cancellationFullRefundDays cancellationHalfRefundDays phone venmoUsername venmoQr")
       .lean();
     if (!host) {
       recordMiss(ip);

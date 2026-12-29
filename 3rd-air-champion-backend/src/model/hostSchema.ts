@@ -105,6 +105,12 @@ const hostSchema = new mongoose.Schema(
     licenseNumber: { type: String, default: "" },
     cancellationFullRefundDays: { type: Number },
     cancellationHalfRefundDays: { type: Number },
+    // How guests pay by Venmo, shown on TiBook's Pay screen and in the booking
+    // confirmation (util/howToPay). The name without its "@", and the address
+    // of the host's own QR picture, uploaded in TiMag. Zelle needs neither: it
+    // goes to `phone`.
+    venmoUsername: { type: String, default: "" },
+    venmoQr: { type: String, default: "" },
   },
   { timestamps: true }
 );

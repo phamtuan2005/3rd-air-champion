@@ -13,6 +13,7 @@ import { feeType } from "./types/bookingType";
 import { formatCancellationPolicy } from "./cancellationPolicy";
 import { splitLoyalty } from "./loyaltyDiscount";
 import { guestSignoff } from "./cleanerMessage";
+import { PayWays, payLines } from "./payWays";
 
 // The booking confirmation a guest is texted, as plain functions.
 //
@@ -38,6 +39,8 @@ export type ConfirmationLineItem = ConfirmationBooking & { paidNights: number };
 export interface ConfirmationTerms {
   cancellationFullRefundDays?: number;
   cancellationHalfRefundDays?: number;
+  /** How to pay, said under "To pay" while something is owed. */
+  pay?: PayWays & { url: string };
   /** Decides when a date needs its year. Tests pin it. */
   now?: Date;
 }
@@ -148,6 +151,10 @@ export const composeConfirmationText = (
       ? `\n\n${formatCancellationPolicy(terms.cancellationFullRefundDays, terms.cancellationHalfRefundDays)}`
       : "";
 
+  // How to pay, up front, so nobody has to ask (host, 2026-12-29). Only while
+  // something is owed: a paid guest is not asked for money, nor is family on $0.
+  const howToPay = unpaid > 0 && terms.pay ? payLines(terms.pay, terms.pay.url) : "";
+
   return `${guestName === "" ? "" : `Hi ${guestName},`}\n${politePreface}${accomodationPreface ? `\n${accomodationPreface}` : ""}\n${header}${details}\nTotal price = $${grandTotal}${loyaltyLine}${creditLine}${totalPaidAmount > 0 ? `\nTotal paid = $${totalPaidAmount}` : ""}${
     unpaid > 0
       ? `\nTo pay = ${
@@ -156,7 +163,7 @@ export const composeConfirmationText = (
             : `$${unpaid}`
         }`
       : ""
-  }${cancellationPolicy}\n\nCould you please confirm whether everything is in order?`;
+  }${howToPay ? `\n\n${howToPay}` : ""}${cancellationPolicy}\n\nCould you please confirm whether everything is in order?`;
 };
 
 // The whole text for a set of just-booked stays, signed. Nothing is paid yet

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { updateAirBnBInfo, getHost } from "../../../../util/hostOperations";
 import { formatCancellationPolicy } from "../../../../util/cancellationPolicy";
+import { cleanVenmoUsername } from "../../../../util/payWays";
+import VenmoFields from "./VenmoFields";
 
 interface MyAirBnBInfo {
   doorCode: string;
@@ -22,6 +24,8 @@ interface MyAirBnBInfo {
   licenseNumber: string;
   cancellationFullRefundDays: number | "";
   cancellationHalfRefundDays: number | "";
+  venmoUsername: string;
+  venmoQr: string;
 }
 
 // The flag is the server's to say, never sent back with the form.
@@ -33,12 +37,13 @@ interface MyAirBnBModalProps {
   onSaved: (info: MyAirBnBInfo) => void;
 }
 
-type Tab = "public" | "property" | "contact" | "policies";
+type Tab = "public" | "property" | "contact" | "payment" | "policies";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "public", label: "Public" },
   { id: "property", label: "Property" },
   { id: "contact", label: "Contact" },
+  { id: "payment", label: "Payment" },
   { id: "policies", label: "Policies" },
 ];
 
@@ -94,6 +99,12 @@ const MyAirBnBModal = ({ current, onClose, onSaved }: MyAirBnBModalProps) => {
     const token = localStorage.getItem("token");
     const hostId = getHost() as string;
     if (!token || !hostId) return;
+    const venmoUsername = cleanVenmoUsername(draft.venmoUsername);
+    if (draft.venmoUsername.trim() && !venmoUsername) {
+      setTab("payment");
+      setError("Check your Venmo name first.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -101,6 +112,7 @@ const MyAirBnBModal = ({ current, onClose, onSaved }: MyAirBnBModalProps) => {
         hostId,
         {
           ...withoutFlag(draft),
+          venmoUsername,
           // Counted from the reviews on record: not the host's to type, and not
           // written back over the fallback either.
           airbnbRating: draft.reviewsFromRecord || draft.airbnbRating === "" ? undefined : draft.airbnbRating,
@@ -114,7 +126,7 @@ const MyAirBnBModal = ({ current, onClose, onSaved }: MyAirBnBModalProps) => {
         },
         token
       );
-      onSaved(draft);
+      onSaved({ ...draft, venmoUsername });
       onClose();
     } catch {
       setError("Failed to save. Please try again.");
@@ -147,7 +159,7 @@ const MyAirBnBModal = ({ current, onClose, onSaved }: MyAirBnBModalProps) => {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 px-6 pt-4">
+        <div className="flex flex-wrap gap-1 px-6 pt-4">
           {TABS.map(({ id, label }) => (
             <button
               key={id}
@@ -402,6 +414,25 @@ const MyAirBnBModal = ({ current, onClose, onSaved }: MyAirBnBModalProps) => {
                   {formatCancellationPolicy(draft.cancellationFullRefundDays as number, draft.cancellationHalfRefundDays as number)}
                 </div>
               )}
+            </>
+          )}
+
+          {tab === "payment" && (
+            <>
+              <p className="text-xs text-gray-400">
+                Guests see this when they tap Pay on TiBook, and in the confirmation text while a stay is unpaid.
+              </p>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                <p className="text-sm font-semibold text-gray-900">Zelle: {draft.phone || "no number yet"}</p>
+                <p className="text-xs text-gray-500">Your number under Contact. Change it there.</p>
+              </div>
+              <VenmoFields
+                username={draft.venmoUsername}
+                qr={draft.venmoQr}
+                inputCls={inputCls}
+                onUsername={(v) => set("venmoUsername", v)}
+                onQr={(url) => set("venmoQr", url)}
+              />
             </>
           )}
 

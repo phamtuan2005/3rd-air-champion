@@ -191,6 +191,21 @@ export const booking: Record<string, string> = {
   Total: "합계",
   "Total to pay": "결제할 총액",
   "Message {host} to pay": "{host} 님께 메시지로 결제하기",
+  // Behind Pay (PayPopup). Zelle and Venmo keep their names. {note} stays
+  // English: TiMag reads the date in it.
+  Pay: "결제하기",
+  "Pay {amount}": "{amount} 결제하기",
+  "In your bank's app, send it to this number:": "은행 앱에서 이 번호로 보내 주세요:",
+  "Copy number": "번호 복사",
+  Copied: "복사했어요",
+  "Open Venmo": "Venmo 열기",
+  "Or scan this code with another phone:": "또는 다른 휴대폰으로 이 코드를 스캔하세요:",
+  "Scan this code with your phone:": "휴대폰으로 이 코드를 스캔하세요:",
+  "Venmo QR code": "Venmo QR 코드",
+  "Please write “{note}” in the note, so {host} can match it to your stay.": "메모에 “{note}”라고 적어 주세요. {host} 님이 어느 숙박의 결제인지 바로 알 수 있어요.",
+  "You'll get a text once your payment is confirmed.": "결제가 확인되면 문자로 알려 드려요.",
+  "Already received": "이미 받은 금액",
+  "Message {host}": "{host} 님께 메시지 보내기",
   "Got it": "알겠어요",
   "Asked for one of these by mistake? Just let {host} know and it will be released.":
     "실수로 요청하신 예약이 있나요? {host} 님께 알려 주시면 해제해 드릴게요.",
