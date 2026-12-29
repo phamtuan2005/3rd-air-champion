@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stayPriceWithDeals } from "./lastMinuteDeal";
+import { usualNightly } from "./loyaltyDiscount";
 
 // Chill at $55 on Thursday and Friday (host, 2026-12-16), which TiBook's
 // estimate ignored: every night was priced at the guest's own rate.
@@ -15,6 +16,15 @@ describe("a stay's price with last-minute deals", () => {
 
   it("keeps the guest's rate where it is already under the deal", () => {
     expect(stayPriceWithDeals(deals, "chill", "2026-12-17", 2, 50)).toEqual({ total: 100, dealNights: 0 });
+  });
+
+  // AnhTuan, 2026-12-29: a guest on $60 less $5 loyalty normally pays $55.
+  it("gives a loyalty guest the lower of the deal and what they normally pay", () => {
+    const usual = usualNightly(60, 5);
+    const at = (price: number) => stayPriceWithDeals([{ room: "chill", night: "2026-12-17", price }], "chill", "2026-12-17", 2, usual);
+    expect(at(57)).toEqual({ total: 110, dealNights: 0 });
+    expect(at(55)).toEqual({ total: 110, dealNights: 0 });
+    expect(at(50)).toEqual({ total: 105, dealNights: 1 });
   });
 
   it("only uses the deal of the room asked for", () => {

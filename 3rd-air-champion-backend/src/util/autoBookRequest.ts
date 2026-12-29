@@ -7,7 +7,7 @@ import { dayResolvers } from "../graphql/resolvers/day";
 import { redirectHost } from "./hostRedirect";
 import { phoneKey, phoneRegex } from "./usPhone";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
-import { dealNights } from "./lastMinuteDeal";
+import { dealNights, dealsBelowUsual } from "./lastMinuteDeal";
 import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
 
 // A booking request, booked by the server the moment it arrives.
@@ -150,13 +150,14 @@ const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBoo
   const price = Number(booking?.price ?? 0);
 
   // Deal nights: only those still deal nights today, and only where the deal
-  // is below what the guest would pay anyway (TiBook's stayPriceWithDeals).
+  // is below what the guest would pay anyway, their loyalty discount included
+  // (TiBook's stayPriceWithDeals).
   const deals: any[] = await LastMinuteDeal.find({
     host: host._id,
     room: room._id,
     night: { $in: stay.filter((n) => dealNights(today).includes(n)) },
   }).lean();
-  const cheaper = deals.filter((d) => d.price < price);
+  const cheaper = dealsBelowUsual(deals, price, guest.loyaltyDiscountPerNight);
   const dealOff = cheaper.reduce((s, d) => s + (price - d.price), 0);
   const fees: { label: string; amount: number }[] = [];
   if (dealOff > 0) fees.push({ label: DEAL_FEE_LABEL, amount: -dealOff });

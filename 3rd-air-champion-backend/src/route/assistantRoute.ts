@@ -349,7 +349,7 @@ const INSTRUCTIONS = [
   "Prices are a nightly range; the host texts the exact price. Never quote a figure the tools did not give.",
   // The host's $55 deal on Chill tonight was on TiBook and nowhere here
   // (2026-12-18); an assistant told only "a range" would have quoted $60–$70.
-  "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in list_rooms (last_minute_deals) and in the price check_availability and prepare_booking_request give for the nights it covers. Quote a deal as given, and say it is a last-minute deal.",
+  "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in list_rooms (last_minute_deals) and in the price check_availability and prepare_booking_request give for the nights it covers. Quote a deal as given, and say it is a last-minute deal. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
   "check_availability and prepare_booking_request give the cancellation deadline as a date for the stay (cancellation.full_refund_until, end of that day in Pacific time). Give the guest that date rather than working one out.",
   // A guest asks for "the private room"; Muse could not turn that into a room
   // name (2026-12). Said up front so the assistant knows the answer is "any

@@ -7,6 +7,7 @@ import {
   mergeAdjustments,
   splitAdjustments,
   splitLoyalty,
+  usualNightly,
 } from "./loyaltyDiscount";
 
 // Money off a stay for a guest who has earned it.
@@ -219,5 +220,17 @@ describe("a guest's nightly rate after her loyalty discount", () => {
 
   it("never goes below zero", () => {
     expect(discountedNightly(4, 5)).toBe(0);
+  });
+});
+
+describe("what a guest normally pays a night, which a deal has to beat", () => {
+  it("is their rate less the loyalty discount", () => {
+    expect(usualNightly(60, 5)).toBe(55);
+  });
+
+  it("is their rate when there is no discount, and $0 stays $0 for family", () => {
+    expect(usualNightly(60, 0)).toBe(60);
+    expect(usualNightly(60, undefined)).toBe(60);
+    expect(usualNightly(0, 5)).toBe(0);
   });
 });

@@ -68,7 +68,7 @@ export const createBookingRequest = async (r: NewBookingRequest, source = "") =>
   // mutation, whose Date scalar hands over a Date object, and String() of that
   // reads "Sat Dec 12 ...", which matched no deal night. Only the assistant
   // connector passed a plain string, so only its requests carried the note.
-  const deal = await dealForRequest(r.host, r.room, keyOf(r.date)).catch(() => null);
+  const deal = await dealForRequest(r.host, r.room, keyOf(r.date), guestPhone).catch(() => null);
   const notes = [r.notes ?? "", deal ? dealNote(deal.price, deal.night) : ""].filter(Boolean).join("\n");
 
   const saved: any = await new BookingRequest({
