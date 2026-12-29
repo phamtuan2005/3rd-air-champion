@@ -45,6 +45,8 @@ export const hostDefs = gql`
     licenseNumber: String
     cancellationFullRefundDays: Int
     cancellationHalfRefundDays: Int
+    venmoUsername: String
+    venmoQr: String
     createdAt: String
     updatedAt: String
   }
@@ -80,6 +82,8 @@ export const hostDefs = gql`
       licenseNumber: String
       cancellationFullRefundDays: Int
       cancellationHalfRefundDays: Int
+      venmoUsername: String
+      venmoQr: String
     ): Host!
     deleteCohosts(_id: String!, cohostIds: [String]!): Host!
     deleteGuests(_id: String!, guestIds: [String!]!): Host!

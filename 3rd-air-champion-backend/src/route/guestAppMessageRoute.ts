@@ -20,7 +20,7 @@ router.get("/:requestId", async (req: Request, res: any) => {
   if (!mongoose.isValidObjectId(requestId)) return res.status(400).json({ error: "Unknown request" });
   try {
     const host: any = await Host.findById((req as any).user.hostId)
-      .select("_id name cancellationFullRefundDays cancellationHalfRefundDays")
+      .select("_id name cancellationFullRefundDays cancellationHalfRefundDays phone venmoUsername venmoQr")
       .lean();
     if (!host) return res.status(401).json({ error: "Unknown host" });
     const message = await appMessageForRequest(host, requestId, new Date());

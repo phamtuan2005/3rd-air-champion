@@ -44,6 +44,25 @@ describe("the booking confirmation, outside the browser", () => {
     expect(text).toContain("To pay = $145");
   });
 
+  // Host, 2026-12-29: "proactive give the guest the info about the payment method".
+  describe("how to pay", () => {
+    const pay = { zellePhone: "4085550100", zelleName: "Anh-Tuan Pham", venmoUsername: "TT-House", venmoQr: "/uploads/rooms/venmo/qr.png", url: "https://booktthouse.com/book?pay" };
+    const stay = [{ startDate: "2027-01-10", duration: 2, roomName: "King", pricePerNight: 80 }];
+
+    it("comes right under what is owed, before the cancellation terms", () => {
+      const text = confirmationForBookings("Lan", stay, { now, pay, cancellationFullRefundDays: 7, cancellationHalfRefundDays: 3 });
+      expect(text).toContain(
+        "To pay = $160\n\nTwo ways to pay:\n* Zelle to (408) 555-0100 (Anh-Tuan Pham)\n* Venmo to @TT-House, QR code here: https://booktthouse.com/book?pay\n\n",
+      );
+      expect(text.indexOf("Two ways to pay")).toBeLessThan(text.indexOf("Full refund"));
+    });
+
+    it("is left out once it is paid, and for family on $0", () => {
+      expect(confirmationForBookings("Lan", stay, { now, pay, totalPaidAmount: 160 })).not.toContain("ways to pay");
+      expect(confirmationForBookings("Lan", [{ ...stay[0], pricePerNight: 0 }], { now, pay })).not.toContain("ways to pay");
+    });
+  });
+
   it("lists each month once, in order", () => {
     expect(monthsOf(["2027-01-03", "2026-12-20", "2026-12-28"]).map((d) => [d.getFullYear(), d.getMonth()])).toEqual([
       [2026, 11],

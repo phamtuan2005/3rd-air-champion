@@ -29,6 +29,8 @@ interface AirBnBInfo {
   licenseNumber: string;
   cancellationFullRefundDays: number | "";
   cancellationHalfRefundDays: number | "";
+  venmoUsername: string;
+  venmoQr: string;
 }
 
 interface NavBarDesktopProps {

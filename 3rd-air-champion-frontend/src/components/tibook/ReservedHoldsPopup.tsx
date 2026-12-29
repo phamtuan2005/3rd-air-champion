@@ -31,15 +31,23 @@ interface ReservedHoldsPopupProps {
   // to send rather than off a room — and is shown on its own line, so the
   // smaller number explains itself.
   credit?: number;
+  // What the server says to send, once it has answered (backend util/howToPay).
+  // It knows the credit taken off when the stay was booked, which the guest's
+  // rate alone does not, and it is the figure their payment is matched by.
+  toPay?: number;
+  // Money of theirs that arrived already without covering a stay.
+  received?: number;
   hostName?: string;
-  hostPhone?: string; // guest texts this to arrange payment
+  hostPhone?: string; // guest texts this with a question about it
+  // Opens the ways to pay. Absent when the host has none set up.
+  onPay?: () => void;
   onClose: () => void;
 }
 
 // A gentle heads-up the guest sees when the host is HOLDING room(s) for them that
 // aren't paid yet. It summarizes the holds and asks them to pay so the rooms
 // aren't released — warm, not threatening.
-const ReservedHoldsPopup = ({ holds, credit = 0, hostName, hostPhone, onClose }: ReservedHoldsPopupProps) => {
+const ReservedHoldsPopup = ({ holds, credit = 0, toPay, received = 0, hostName, hostPhone, onPay, onClose }: ReservedHoldsPopupProps) => {
   const { theme } = useTiBookTheme();
   const roomChip = useRoomChip();
   const hostFirstName = (hostName ?? "").split(" ")[0] || "the host";
@@ -62,7 +70,7 @@ const ReservedHoldsPopup = ({ holds, credit = 0, hostName, hostPhone, onClose }:
   // Her credit, taken off what she sends — never below $0. With no total to
   // take it from, it is still named on its own line below.
   const creditUsed = holdsTotal != null ? Math.min(credit, Math.max(0, holdsTotal)) : 0;
-  const total = holdsTotal != null ? holdsTotal - creditUsed : null;
+  const total = toPay ?? (holdsTotal != null ? holdsTotal - creditUsed : null);
   const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
   // The soonest date this guest gave across their holds, and whether it has
   // passed. String comparison on zero-padded yyyy-MM-dd, so no timezone can
@@ -95,7 +103,7 @@ const ReservedHoldsPopup = ({ holds, credit = 0, hostName, hostPhone, onClose }:
       // The total travels in the message too, so the host and the guest are
       // quoting the same figure to each other.
       (total == null ? "" : `\nTotal: ${priceLabel(total)}`) +
-      `\nHow would you like me to send the payment? Thank you!`;
+      (onPay ? `\nI have a question about the payment: ` : `\nHow would you like me to send the payment? Thank you!`);
     window.location.href = `sms:${hostPhone}?&body=${encodeURIComponent(body)}`;
   };
 
@@ -217,6 +225,12 @@ const ReservedHoldsPopup = ({ holds, credit = 0, hostName, hostPhone, onClose }:
               </span>
             </div>
           )}
+          {received > 0 && (
+            <div className="mb-1.5 flex items-center justify-between px-3">
+              <span className={`text-sm font-semibold ${theme.textPrimary}`}>✓ {t("Already received")}</span>
+              <span className={`text-sm font-bold ${theme.textPrimary}`}>−{money(received)}</span>
+            </div>
+          )}
           {total != null && (
             <div className={`flex items-center justify-between rounded-xl border ${theme.warmBorder} ${theme.warmFill} px-3 py-2`}>
               <span className={`text-sm font-semibold ${theme.warmStrong}`}>
@@ -226,14 +240,32 @@ const ReservedHoldsPopup = ({ holds, credit = 0, hostName, hostPhone, onClose }:
             </div>
           )}
 
-          {/* Pay via the host */}
+          {/* Pay, and the two ways to do it (PayPopup). Texting the host was
+              the only button here until 2026-12-29, and its text asked "How
+              would you like me to send the payment?" — an answer the app can
+              give. It stays as the second button, for a question; and as the
+              first where no way to pay is set up. Not for a $0 family stay,
+              which has nothing to send. */}
+          {onPay && total !== 0 && (
+            <button
+              type="button"
+              onClick={onPay}
+              className={`mt-3 w-full rounded-lg ${theme.btn} ${theme.btnHover} py-3 text-base font-bold text-white`}
+            >
+              {t("Pay")}
+            </button>
+          )}
           {hostPhone && (
             <button
               type="button"
               onClick={textHost}
-              className={`mt-3 w-full rounded-lg ${theme.btn} py-2.5 text-sm font-bold text-white`}
+              className={
+                onPay
+                  ? `mt-2 w-full rounded-lg border ${theme.tagBorder} py-2 text-sm font-semibold ${theme.textPrimary} ${theme.chromeHover}`
+                  : `mt-3 w-full rounded-lg ${theme.btn} py-2.5 text-sm font-bold text-white`
+              }
             >
-              💬 {t("Message {host} to pay", { host: hostShown })}
+              💬 {onPay ? t("Message {host}", { host: hostShown }) : t("Message {host} to pay", { host: hostShown })}
             </button>
           )}
           <button

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { PayWays } from "./payWays";
 const BACKEND_ENDPOINT = import.meta.env.VITE_BACKEND_ENDPOINT || "";
 
 export const createBookingRequest = async (request: {
@@ -62,6 +63,18 @@ export const fetchCalendarBookingsByGuest = async (
     { calendarId, phone },
   );
   return response.data;
+};
+
+/** What the guest owes on held stays, and how to send it (backend util/howToPay). null: nothing held. */
+export interface ToPay extends PayWays {
+  total: number;
+  credit: number;
+  received: number;
+  checkIns: string[];
+}
+export const fetchToPay = async (hostId: string, phone: string): Promise<ToPay | null> => {
+  const response = await axios.post(`${BACKEND_ENDPOINT}/booking-request/to-pay`, { hostId, phone });
+  return response.data && typeof response.data.total === "number" ? response.data : null;
 };
 
 export const updateBookingRequestStatus = async (
