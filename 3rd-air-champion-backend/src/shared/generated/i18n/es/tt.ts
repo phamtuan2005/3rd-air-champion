@@ -143,11 +143,11 @@ export const tt: Record<string, string> = {
   // Says what will happen (the host confirms, then the booking stands) rather
   // than "nothing is booked".
   // Requests book themselves on arrival since 2026-12-17; these say so.
-  "If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.": "Si sigue libre cuando lo envíes, queda reservado para ti al momento, y la confirmación de {host} te llega por mensaje de texto.",
+  "If it's still free when you send this, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "Si sigue libre cuando lo envíes, queda reservado para ti al momento. Reserva confirmada en unos 4 minutos, por mensaje de texto.",
   "Booked ✓ {room} — {stay} is yours.": "Reservado ✓ {room} — {stay} es tuyo.",
-  "{host}'s confirmation comes by text within a few minutes.": "La confirmación de {host} te llegará por mensaje de texto en unos minutos.",
+  "Booking confirmed in about 4 minutes, by text.": "Reserva confirmada en unos 4 minutos, por mensaje de texto.",
   "You can book any number of nights here, even one.": "Aquí puedes reservar las noches que quieras, incluso una sola.",
-  "If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.": "Si la habitación está libre, queda reservada para ti al momento, y la confirmación de {host} te llega por mensaje de texto.",
+  "If the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "Si la habitación está libre, queda reservada para ti al momento. Reserva confirmada en unos 4 minutos, por mensaje de texto.",
   "Nothing is booked until {host} confirms — you'll hear back by text.": "La reserva queda hecha cuando {host} la confirme — te responderá por mensaje de texto.",
   "Start over": "Empezar de nuevo",
   "How many guests? {room} sleeps up to {max}.": "¿Cuántos huéspedes serán? {room} es para {max} personas como máximo.",
@@ -233,7 +233,7 @@ export const tt: Record<string, string> = {
   // "Llegada autónoma" is Airbnb's Spanish for self check-in.
   "Every room has self check-in.": "Todas las habitaciones tienen llegada autónoma.",
   "Your door code and the address come in Your bookings once your stay is confirmed.": "El código de la puerta y la dirección aparecen en “Tus reservas” en cuanto se confirme tu estadía.",
-  "{host} will confirm your check-in and check-out times with your booking.": "{host} te confirmará los horarios de check-in y check-out con tu reserva.",
+  "For check-in and check-out times, just ask {host}.": "Para los horarios de check-in y check-out, pregúntale a {host}.",
   // The small-hours rule has already cost the house a room (CLAUDE.md): the
   // capitals stay, as in English.
   "Arriving after midnight? Book the night BEFORE — 1am Tuesday is the Monday night. If you're unsure, {host} will sort it out.": "¿Llegas después de medianoche? Reserva la noche ANTERIOR — la 1 a. m. del martes es la noche del lunes. Si tienes dudas, {host} lo resuelve contigo.",
@@ -242,7 +242,6 @@ export const tt: Record<string, string> = {
   "{host} sorts out payment with you directly — ask about it in a message and you'll have a straight answer.": "{host} arregla el pago directamente contigo — pregúntale en un mensaje y te dará una respuesta clara.",
   "Tell me the dates — like “Nov 1 for 30 nights” — and I'll check a room is free the whole time.": "Dime las fechas — por ejemplo, “1 de noviembre, 30 noches” — y reviso que haya una habitación libre todo ese tiempo.",
   "The rate for a longer stay is agreed with {host}: send the dates and {host} will come back with one.": "La tarifa para estadías largas se acuerda con {host}: envía las fechas y {host} te dará una.",
-  "You can ask for any number of nights here, even one. {host} confirms each request.": "Aquí puedes pedir las noches que quieras, incluso una sola. {host} confirma cada solicitud.",
   "Your prices, agreed with {host}:": "Tus precios, acordados con {host}:",
   "The price is something you settle with {host} directly — send your dates and {host} will give you a rate.": "El precio lo acuerdas directamente con {host} — envía tus fechas y {host} te dará una tarifa.",
   "Mini fridge in: {rooms}.": "Minirrefrigerador en: {rooms}.",

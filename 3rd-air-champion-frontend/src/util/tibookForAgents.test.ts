@@ -80,7 +80,7 @@ describe("/llms.txt", () => {
 
   it("gives no door code, street address or price figure", () => {
     expect(txt).not.toMatch(/\d{4}#|\$\d/);
-    expect(txt).toContain("street address is sent once the host confirms");
+    expect(txt).toContain("street address is sent once the stay is confirmed");
   });
 });
 
@@ -150,7 +150,7 @@ describe("the trust facts and the pages for a guest who doesn't know the house",
       expect(txt).toContain(`- ${line}\n`);
       expect(book).toContain(`<li>${line}</li>`);
     }
-    for (const page of [txt, book]) expect(page).toContain("PratikshaMilind, Dec 28, 2026, 5 stars");
+    for (const page of [txt, book]) expect(page).toContain("Pratiksha Milind, Dec 28, 2026, 5 stars");
   });
 
   it("names every guide page in the sitemap, llms.txt, robots.txt and /book", () => {

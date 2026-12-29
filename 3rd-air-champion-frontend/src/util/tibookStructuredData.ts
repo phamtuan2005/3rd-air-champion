@@ -66,7 +66,7 @@ export const tibookStructuredData = (host: hostType | null, rooms: roomType[], p
       `A five-room short-stay house in Silicon Valley, California, where the host lives. ` +
       `Its promise to guests: "Your comfort. Our mission." ` +
       roomsInOneLine(shown) +
-      `Requests are confirmed by the host by text; the street address is sent once a stay is confirmed.`,
+      `Booking confirmed in about 4 minutes, by text; the street address is sent once a stay is confirmed.`,
     // The city and never the street — the address is the guest's once the stay
     // is confirmed. The city itself is on the room pages and the Airbnb listing.
     address: { "@type": "PostalAddress", addressLocality: HOUSE_CITY, addressRegion: "CA", addressCountry: "US" },
@@ -125,7 +125,7 @@ export const tibookStructuredData = (host: hostType | null, rooms: roomType[], p
             maxPrice: range.max,
             unitText: "night",
           },
-          description: "A nightly range; the host agrees the exact price with the guest by text.",
+          description: "A nightly range; the booking confirmation, texted to the guest, gives the exact price.",
         },
       ];
     }),

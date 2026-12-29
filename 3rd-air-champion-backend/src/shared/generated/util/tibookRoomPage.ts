@@ -217,7 +217,7 @@ export const houseNode = (origin: string, house: PageHouse, rooms: PageRoom[]) =
   name: HOUSE_NAME,
   url: `${origin}/book`,
   description:
-    'A five-room short-stay house in Silicon Valley, California, where the host lives. Its promise to guests: "Your comfort. Our mission." Requests are confirmed by the host by text; the street address is sent once a stay is confirmed.',
+    'A five-room short-stay house in Silicon Valley, California, where the host lives. Its promise to guests: "Your comfort. Our mission." Booking confirmed in about 4 minutes, by text; the street address is sent once a stay is confirmed.',
   // The city, never the street: Airbnb already shows "Room in Milpitas" to
   // anyone, and a guest searching "private room Milpitas" (Anh-Tuan,
   // 2026-12-17) is searching by it. The street address still comes only once
@@ -545,7 +545,7 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
     ...(stay ? stayVerdict(room, house, stay, text, date) : []),
     "</div>",
     `<p><a class="btn" href="${esc(`${origin}/book`)}">${esc(t("Ask to book on TiBook"))}</a></p>`,
-    `<p>${esc(t("If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.", { host: house.hostFirstName }))}</p>`,
+    `<p>${esc(t("If the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text."))}</p>`,
     rooms.length > 1
       ? `<h2>${esc(t("Other rooms"))}</h2><ul>${rooms
           .filter((r) => r.name !== room.name)
@@ -638,7 +638,7 @@ export const renderRoomsIndex = ({ origin: originIn, house, rooms, stays, proble
   const body = [
     `<h1>${esc(t("The rooms at TT House"))}</h1>`,
     trustSection(text),
-    `<p>${esc(intro)} ${esc(t("The street address is sent once {host} confirms your stay.", { host: house.hostFirstName }))}</p>`,
+    `<p>${esc(intro)} ${esc(t("The street address is sent once your stay is confirmed."))}</p>`,
     `<h2 id="dates">${esc(t("Check your dates"))}</h2>`,
     `<div class="card">`,
     datesForm(`${roomsUrl(origin)}#dates`, text, asked ?? problem),

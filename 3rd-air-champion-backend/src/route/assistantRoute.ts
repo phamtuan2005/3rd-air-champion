@@ -349,9 +349,9 @@ const INSTRUCTIONS = [
   "",
   // Requests are booked as they arrive since 2026-12-17 (util/autoBookRequest);
   // this said "a sent request is not a booking" until then.
-  "A sent request for a room that is still free is booked straight away, and the host's phone texts the guest the confirmation within a few minutes. send_booking_request says which happened (booked); if it could not be booked, the host texts the guest instead.",
+  "A sent request for a room that is still free is booked straight away. Booking confirmed in about 4 minutes, by text to the guest's phone. send_booking_request says which happened (booked); if it could not be booked, the host texts the guest instead.",
   "Arrivals after midnight belong to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
-  "Prices are a nightly range; the host texts the exact price. Never quote a figure the tools did not give.",
+  "Prices are a nightly range; the confirmation text gives the exact price. Never quote a figure the tools did not give.",
   // The host's $55 deal on Chill tonight was on TiBook and nowhere here
   // (2026-12-18); an assistant told only "a range" would have quoted $60–$70.
   "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in list_rooms (last_minute_deals) and in the price check_availability and prepare_booking_request give for the nights it covers. Quote a deal as given, and say it is a last-minute deal. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
@@ -463,8 +463,8 @@ export const houseInfoAction = async (_args: Record<string, never>, host: any): 
     house: HOUSE_NAME,
     promise_to_guests: "Your comfort. Our mission.",
     host: `${firstName(host.name)}, an engineer who lives in the house`,
-    location: "Silicon Valley, California. The street address is sent once the host confirms the stay.",
-    check_in: `Every room has self check-in. ${firstName(host.name)} confirms check-in and check-out times with the booking.`,
+    location: "Silicon Valley, California. The street address is sent once the stay is confirmed.",
+    check_in: `Every room has self check-in. For check-in and check-out times, the guest can ask ${firstName(host.name)}.`,
     // Through TT's scrub: TiMag puts the house rules in the message a
     // confirmed guest gets, beside the door code, so a host may write a
     // gate code or a number here that a stranger must not read.
@@ -659,7 +659,7 @@ export const sendBookingRequestAction = async (args: { confirmation_id: string }
     sent: true,
     booked,
     message: booked
-      ? `Booked: ${p.room.name}, ${nightsWords}, for ${p.guestName}. ${firstName(host.name)}'s confirmation, with the exact price, comes by text to ${p.guestPhone} within a few minutes.`
+      ? `Booked: ${p.room.name}, ${nightsWords}, for ${p.guestName}. Booking confirmed in about 4 minutes, by text to ${p.guestPhone}, with the exact price.`
       : `Sent. ${firstName(host.name)} will confirm by text to ${p.guestPhone}. Nothing is booked until then.`,
     stay: { room: p.room.name, check_in: p.nights[0], check_out: addNights(p.nights[p.nights.length - 1], 1) },
   });

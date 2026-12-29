@@ -300,7 +300,9 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
     const canWishList = data.canWishList && canWishListNight(status, false);
     const isToday = isSameDay(date, startOfToday());
     const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-    const gone = status === "past";
+    // Rooms not loaded yet: like a night gone by, only the dimmed date, because
+    // nothing true can be said of it (util/nightStatus, "unknown").
+    const gone = status === "past" || status === "unknown";
     // None on a day already gone, as in the month grid (host, 2026-10-20).
     const holiday = gone ? undefined : usHolidayOn(key);
 

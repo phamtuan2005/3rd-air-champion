@@ -26,10 +26,11 @@ export const TRUST_LINES = [
 ] as const;
 
 // A real guest's words, so they are never translated or tidied; only the line
-// saying who wrote them and when is.
+// saying who wrote them and when is. The name has its space as Anh-Tuan gave it
+// (2026-12-29); it first went live run together.
 export const TRUST_REVIEW = {
   quote: "Best place to stay in the Bay Area! Highly recommend!",
-  by: "PratikshaMilind, Dec 28, 2026, 5 stars",
+  by: "Pratiksha Milind, Dec 28, 2026, 5 stars",
 } as const;
 
 /** What the block is, for a screen reader; not shown. */

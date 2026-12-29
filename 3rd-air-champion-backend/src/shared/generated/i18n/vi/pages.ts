@@ -32,7 +32,7 @@ export const pages: Record<string, string> = {
   "Other rooms": "Các phòng khác",
   "The rooms at TT House": "Các phòng tại TT House",
   "Five private rooms in a house in Silicon Valley, California, where the host lives.": "Năm phòng riêng trong một ngôi nhà ở Silicon Valley, California, nơi chủ nhà đang sống.",
-  "The street address is sent once {host} confirms your stay.": "Địa chỉ sẽ được gửi khi {host} xác nhận kỳ lưu trú của bạn.",
+  "The street address is sent once your stay is confirmed.": "Địa chỉ sẽ được gửi ngay khi kỳ lưu trú của bạn được xác nhận.",
   "Pick a check-in from today on, for up to {n} nights.": "Hãy chọn ngày nhận phòng từ hôm nay, tối đa {n} đêm.",
   "For AI assistants": "Dành cho trợ lý AI",
   // The guide pages (util/tibookGuidePages) and the links to them.
@@ -45,7 +45,7 @@ export const pages: Record<string, string> = {
   "500 guest reviews · Superhost · Host lives in the house": "500 đánh giá của khách · Chủ nhà siêu cấp · Chủ nhà sống ngay trong nhà",
   "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Được thành phố Milpitas cấp phép cho thuê ngắn hạn, giấy phép đã gia hạn đến hết ngày 31 tháng 12 năm 2027",
   "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "Đặt trực tiếp được xác nhận trong khoảng 4 phút: gửi yêu cầu, thanh toán, nhận tin nhắn xác nhận. Không có phí nền tảng.",
-  "PratikshaMilind, Dec 28, 2026, 5 stars": "PratikshaMilind, 28 tháng 12, 2026, 5 sao",
+  "Pratiksha Milind, Dec 28, 2026, 5 stars": "Pratiksha Milind, 28 tháng 12, 2026, 5 sao",
   "Why guests trust TT House": "Vì sao khách tin tưởng TT House",
   // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);
   // these lines are ready for when visitors show demand for this language.
@@ -59,7 +59,6 @@ export const pages: Record<string, string> = {
   "{room}: {text}": "{room}: {text}",
   "In these rooms and the house": "Trong các phòng và ngôi nhà",
   "Book direct": "Đặt trực tiếp",
-  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away and {host} texts you the confirmation.": "TiBook là trang đặt phòng riêng của nhà. Bạn xem đêm nào còn trống và chọn đêm của mình; nếu phòng còn trống, phòng sẽ được đặt cho bạn ngay và {host} sẽ nhắn tin xác nhận.",
-  "TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.": "TiBook là trang đặt phòng riêng của ngôi nhà. Bạn xem đêm nào còn trống, gửi yêu cầu cho {host}, và {host} sẽ xác nhận qua tin nhắn. Trước lúc đó thì chưa có gì được đặt.",
+  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "TiBook là trang đặt phòng riêng của nhà. Bạn xem đêm nào còn trống và chọn đêm của mình; nếu phòng còn trống, phòng sẽ được đặt cho bạn ngay. Đặt phòng được xác nhận trong khoảng 4 phút, qua tin nhắn.",
   "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "Các phòng này giá {range} một đêm. Hãy báo ngày của bạn cho {name}, hai bên sẽ tìm được mức giá phù hợp.",
 };

@@ -19,6 +19,7 @@ import TodayButton from "./Calendar/TodayButton";
 import CalendarViewToggle from "./Calendar/CalendarViewToggle";
 import { upcomingHolidaysInMonth } from "../../util/usHolidays";
 import { priceRangeOf, priceRangeText } from "../../util/priceRange";
+import { openNightsIn } from "../../util/nightStatus";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 import RoomStars, { RoomRating } from "./RoomStars";
 
@@ -562,29 +563,17 @@ const HeroShell = ({
   // card that said "TT picks the room".
   const hostFirstName = (host.name || "").split(" ")[0] || t("the host");
 
-  // What the month is showing, said in words above it. The count comes from the
-  // same monthMap the grid reads, so the sentence and the grid cannot disagree.
-  const freeNights = useMemo(() => {
-    let n = 0;
-    // Compared as STRINGS. Parsing "2026-09-01T00:00:00" gives local midnight,
-    // so for a guest east or west of the house the first and last night of the
-    // month fell into the wrong one and the count above the grid disagreed
-    // with the grid. The keys are already yyyy-MM-dd; the first seven
-    // characters are the month.
-    const monthKey = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, "0")}`;
-    monthMap.forEach((day, key) => {
-      if (key.slice(0, 7) !== monthKey) return;
-      if (day.isBlocked) return;
-      const taken = new Set<string>(day.bookings?.map((b) => b.room?.id).filter(Boolean) as string[] ?? []);
-      reservedMap.get(key)?.forEach((id) => taken.add(id));
-      day.blockedRooms?.forEach((r) => { if (r?.id) taken.add(r.id); });
-      // The picked rooms, as the grid scopes by them — not the card in front,
-      // which with several picked is only where the deck is turned.
-      const scope = pickedRooms.length > 0 ? pickedRooms : activeRooms;
-      if (scope.some((r) => !taken.has(r.id))) n += 1;
-    });
-    return n;
-  }, [monthMap, currentMonth, pickedRooms, activeRooms, reservedMap]);
+  // What the month is showing, said in words above it. Counted by the rule the
+  // grid prints from (util/nightStatus), so the sentence and the grid cannot
+  // disagree. The picked rooms, as the grid scopes by them — not the card in
+  // front, which with several picked is only where the deck is turned.
+  const freeNights = useMemo(
+    () => openNightsIn(currentMonth, pickedRooms.length > 0 ? pickedRooms : activeRooms, monthMap, reservedMap),
+    [monthMap, currentMonth, pickedRooms, activeRooms, reservedMap],
+  );
+  // The rooms and nights arrive a moment after the house does. Until then there
+  // is nothing to count, and "0 nights open" would say the house is full.
+  const roomsKnown = activeRooms.length > 0;
 
   // The month's line, said of the PICKED rooms. It was said of the card in
   // front, so with Cozy and Cute picked it read "Cozy is free 30 nights" over
@@ -704,7 +693,9 @@ const HeroShell = ({
               ? t("{n} rooms picked · swipe to see each", { n: picked.size })
               : activeRoom
               ? t("Room {i} of {n} · swipe for more", { i: activeRooms.findIndex((r) => r.id === activeId) + 1, n: activeRooms.length })
-              : t("Any room · swipe through all {n}", { n: activeRooms.length })}
+              : roomsKnown
+              ? t("Any room · swipe through all {n}", { n: activeRooms.length })
+              : t("Loading…")}
           </div>
         </div>
         </button>
@@ -987,7 +978,7 @@ const HeroShell = ({
               sit empty, and gets its whole width there instead of being cut
               off at the toggle (host, 2026-10-20). See monthSummary below. */}
           <span className={`min-w-0 flex-1 ${SLIDES} text-[15px] ${theme.surfaceMuted}`}>
-            {summaryInHeader && <FitsOr full={`· ${monthSummary}`} short={`· ${monthSummaryShort}`} />}
+            {summaryInHeader && roomsKnown && <FitsOr full={`· ${monthSummary}`} short={`· ${monthSummaryShort}`} />}
           </span>
           {/* The same way back to now the stacked layout has always had, and
               the same component, so it disables itself on the current month
@@ -1018,7 +1009,7 @@ const HeroShell = ({
             todayOnTop
             // Above the sticky bottom bar (h-[4.6rem]).
             holidayBottom="4.6rem"
-            holidayFallback={summaryInHeader ? undefined : <FitsOr full={monthSummary} short={monthSummaryShort} />}
+            holidayFallback={summaryInHeader || !roomsKnown ? undefined : <FitsOr full={monthSummary} short={monthSummaryShort} />}
             currentMonth={currentMonth}
             monthMap={monthMap}
             rooms={rooms}

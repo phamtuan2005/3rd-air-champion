@@ -459,6 +459,10 @@ The backend needs `TIBOOK_HOST_ID` (the same id as `VITE_TI_BOOK_HOST_ID`) in
 its `.env`. Without it, every tool tells the assistant the connector is not set
 up yet.
 
+**`/assistant` sends on to `/llms.txt`** (`src/routes/ForAssistants.tsx`), the
+page that explains the connector. Nothing was ever there, and any address
+without a route came up white; the others now open `/book`.
+
 **How an assistant finds it.** Until 2026-12 nothing did: Muse, asked about
 TiBook, said it had "no special access for external AI agents through API, MCP
 or llms.txt", while the connector was live. `/book` was served as TiMag's shell

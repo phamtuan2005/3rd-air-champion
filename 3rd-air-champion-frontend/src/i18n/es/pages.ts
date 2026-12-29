@@ -22,7 +22,7 @@ export const pages: Record<string, string> = {
   "Other rooms": "Otras habitaciones",
   "The rooms at TT House": "Las habitaciones de TT House",
   "Five private rooms in a house in Silicon Valley, California, where the host lives.": "Cinco habitaciones privadas en una casa en Silicon Valley, California, donde vive el anfitrión.",
-  "The street address is sent once {host} confirms your stay.": "Te enviamos la dirección cuando {host} confirme tu estadía.",
+  "The street address is sent once your stay is confirmed.": "Te enviamos la dirección en cuanto se confirme tu estadía.",
   "Pick a check-in from today on, for up to {n} nights.": "Elige una llegada desde hoy, para un máximo de {n} noches.",
   "For AI assistants": "Para asistentes de IA",
   // The guide pages (util/tibookGuidePages) and the links to them.
@@ -35,7 +35,7 @@ export const pages: Record<string, string> = {
   "500 guest reviews · Superhost · Host lives in the house": "500 reseñas de huéspedes · Superanfitrión · El anfitrión vive en la casa",
   "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Con permiso de la ciudad de Milpitas para alquiler de corta estadía, renovado hasta el 31 de diciembre de 2027",
   "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "Reserva directa confirmada en unos 4 minutos: solicitud, pago y mensaje de confirmación. Sin comisión de plataforma.",
-  "PratikshaMilind, Dec 28, 2026, 5 stars": "PratikshaMilind, 28 de diciembre de 2026, 5 estrellas",
+  "Pratiksha Milind, Dec 28, 2026, 5 stars": "Pratiksha Milind, 28 de diciembre de 2026, 5 estrellas",
   "Why guests trust TT House": "Por qué los huéspedes confían en TT House",
   // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);
   // these lines are ready for when visitors show demand for this language.
@@ -49,7 +49,6 @@ export const pages: Record<string, string> = {
   "{room}: {text}": "{room}: {text}",
   "In these rooms and the house": "En estas habitaciones y en la casa",
   "Book direct": "Reserva directo",
-  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away and {host} texts you the confirmation.": "TiBook es la página de reservas de la propia casa. Ves qué noches están libres y eliges las tuyas; si la habitación está libre, queda reservada para ti al momento y {host} te envía la confirmación por mensaje de texto.",
-  "TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.": "TiBook es la página de reservas de la propia casa. Ves qué noches están libres, le envías tu solicitud a {host} y {host} te confirma por mensaje de texto. Hasta entonces no hay nada reservado.",
+  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "TiBook es la página de reservas de la propia casa. Ves qué noches están libres y eliges las tuyas; si la habitación está libre, queda reservada para ti al momento. Reserva confirmada en unos 4 minutos, por mensaje de texto.",
   "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "Estas habitaciones cuestan {range} la noche. Dile a {name} tus fechas y encontrarán un precio que les funcione a los dos.",
 };

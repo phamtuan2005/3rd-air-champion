@@ -13,7 +13,7 @@ import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
 
 // What the guest calendar says about one night: free, partly taken, sold out,
-// blocked, or gone.
+// blocked, gone, or not known yet.
 //
 // This was a function inside the month grid. It moved out when the calendar
 // gained a day-by-day list, because the list has to answer "is this night
@@ -21,7 +21,13 @@ import { roomType } from "./types/roomType";
 // the guest sees "3 rooms free" in one and "sold out" in the other
 // (TIBOOK.md rule 1). Both views call this, so they cannot.
 
-export type TileStatus = "available" | "partial" | "full" | "blocked" | "past";
+// "unknown": the rooms have not arrived yet. TiBook draws the month as soon as
+// it knows the house, a moment before the rooms and nights load, and no rooms
+// used to read as no rooms FREE: every night said "sold out" over "0 nights
+// open" until they came (Anh-Tuan, 2026-12-29, while Dec 30 had a room left).
+// Whoever read the page in that moment, a guest or an assistant, was told the
+// house was full.
+export type TileStatus = "available" | "partial" | "full" | "blocked" | "past" | "unknown";
 
 export interface NightStatus {
   status: TileStatus;
@@ -44,6 +50,7 @@ export const nightStatus = (
   today: Date = startOfToday(),
 ): NightStatus => {
   if (isBefore(date, today)) return { status: "past", roomsLeft: 0, freeRooms: [] };
+  if (scopedRooms.length === 0) return { status: "unknown", roomsLeft: 0, freeRooms: [] };
   const dateKey = nightKey(date);
   const day = monthMap.get(dateKey);
   if (day?.isBlocked) return { status: "blocked", roomsLeft: 0, freeRooms: [] };
@@ -58,6 +65,32 @@ export const nightStatus = (
   if (roomsLeft === 0) return { status: "full", roomsLeft: 0, freeRooms };
   if (roomsLeft < scopedRooms.length) return { status: "partial", roomsLeft, freeRooms };
   return { status: "available", roomsLeft, freeRooms };
+};
+
+/**
+ * How many nights of a month still have a room free, for the line above the
+ * grid ("3 nights open").
+ *
+ * Asked of nightStatus night by night, so the line and the grid cannot
+ * disagree. HeroShell counted them itself: it had no "past" in it, so nights
+ * already gone were counted as open ("2 nights open" over a December with one,
+ * 2026-12-29), and it walked only the nights that have a record, while the
+ * grid calls a night with no record free.
+ */
+export const openNightsIn = (
+  month: Date,
+  scopedRooms: roomType[],
+  monthMap: Map<string, dayType>,
+  reservedMap?: Map<string, Set<string>>,
+  today: Date = startOfToday(),
+): number => {
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  let open = 0;
+  for (let d = 1; d <= last; d++) {
+    const { status } = nightStatus(new Date(month.getFullYear(), month.getMonth(), d), scopedRooms, monthMap, reservedMap, today);
+    if (status === "available" || status === "partial") open += 1;
+  }
+  return open;
 };
 
 // Whether TiBook offers a night for the guest's wish list (the ☆ on a

@@ -1340,7 +1340,7 @@ const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnsw
         lines: [
           t("Every room has self check-in."),
           t("Your door code and the address come in Your bookings once your stay is confirmed."),
-          ...(askingTime ? [t("{host} will confirm your check-in and check-out times with your booking.", { host })] : []),
+          ...(askingTime ? [t("For check-in and check-out times, just ask {host}.", { host })] : []),
           t("Arriving after midnight? Book the night BEFORE — 1am Tuesday is the Monday night. If you're unsure, {host} will sort it out.", { host }),
         ],
         actions: [{ kind: "bookings", label: t("Open Your bookings") }, chat(ctx)],

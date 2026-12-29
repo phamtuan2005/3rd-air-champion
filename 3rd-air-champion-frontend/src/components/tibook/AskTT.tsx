@@ -539,7 +539,7 @@ const AskTTSheet = ({ ctx, hostId, guestName, guestPhone, onBook, testMode, room
         finish(guestSaid, {
           lines: [
             t("Booked ✓ {room} — {stay} is yours.", { room: room.name, stay: stayLine(b.dates) }),
-            t("{host}'s confirmation comes by text within a few minutes.", { host }),
+            t("Booking confirmed in about 4 minutes, by text."),
           ],
           actions: [{ kind: "bookings", label: t("Open Your bookings") }],
         });

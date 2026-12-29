@@ -22,7 +22,7 @@ export const pages: Record<string, string> = {
   "Other rooms": "다른 객실",
   "The rooms at TT House": "TT House 객실",
   "Five private rooms in a house in Silicon Valley, California, where the host lives.": "캘리포니아 실리콘밸리에 있는 집의 개인실 다섯 개예요. 호스트가 이 집에 살아요.",
-  "The street address is sent once {host} confirms your stay.": "{host} 님이 숙박을 확정하면 주소를 보내 드려요.",
+  "The street address is sent once your stay is confirmed.": "숙박이 확정되면 주소를 보내 드려요.",
   "Pick a check-in from today on, for up to {n} nights.": "오늘 이후 체크인 날짜를 골라 주세요. 최대 {n}박까지 가능해요.",
   "For AI assistants": "AI 어시스턴트용",
   // The guide pages (util/tibookGuidePages) and the links to them.
@@ -35,7 +35,7 @@ export const pages: Record<string, string> = {
   "500 guest reviews · Superhost · Host lives in the house": "게스트 후기 500개 · 슈퍼호스트 · 호스트가 이 집에 살아요",
   "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Milpitas시의 단기 숙박 임대 허가를 받았고, 허가는 2027년 12월 31일까지 갱신됐어요",
   "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "직접 예약은 약 4분이면 확정돼요: 요청, 결제, 확정 문자. 플랫폼 수수료가 없어요.",
-  "PratikshaMilind, Dec 28, 2026, 5 stars": "PratikshaMilind, 2026년 12월 28일, 별점 5점",
+  "Pratiksha Milind, Dec 28, 2026, 5 stars": "Pratiksha Milind, 2026년 12월 28일, 별점 5점",
   "Why guests trust TT House": "게스트가 TT House를 믿는 이유",
   // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);
   // these lines are ready for when visitors show demand for this language.
@@ -49,7 +49,6 @@ export const pages: Record<string, string> = {
   "{room}: {text}": "{room}: {text}",
   "In these rooms and the house": "객실과 집에 있는 것",
   "Book direct": "직접 예약하기",
-  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away and {host} texts you the confirmation.": "TiBook은 이 집의 자체 예약 페이지예요. 비어 있는 밤을 보고 원하는 날을 고르면, 방이 비어 있는 한 바로 예약되고 {host} 님이 확정 문자를 보내드려요.",
-  "TiBook is the house's own booking page. You see which nights are free, send {host} your request, and {host} confirms by text. Nothing is booked until then.": "TiBook은 이 집의 예약 페이지예요. 빈 날짜를 보고 {host} 님께 요청을 보내면, {host} 님이 문자로 확정해 드려요. 그전까지는 예약된 게 아니에요.",
+  "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "TiBook은 이 집의 자체 예약 페이지예요. 비어 있는 밤을 보고 원하는 날을 고르면, 방이 비어 있는 한 바로 예약돼요. 예약은 약 4분이면 문자로 확정돼요.",
   "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "이 객실들은 1박에 {range}예요. {name} 님께 날짜를 알려 주시면 서로 맞는 가격을 정할 수 있어요.",
 };

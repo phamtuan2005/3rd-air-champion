@@ -175,7 +175,7 @@ export const readBack = (r: ReadBackInput): string[] => {
         // and the host's phone texts the confirmation. The old "nothing is
         // booked until the host confirms" told the guest to wait for a yes
         // that had already been given.
-        `If ${r.roomName} is still free when this is sent, it is booked for the guest straight away, and ${r.hostFirstName}'s confirmation comes by text within a few minutes.`
+        `If ${r.roomName} is still free when this is sent, it is booked for the guest straight away. Booking confirmed in about 4 minutes, by text.`
       : `Nothing is booked until ${r.hostFirstName} confirms — the guest will hear back by text.`,
   ];
 };
