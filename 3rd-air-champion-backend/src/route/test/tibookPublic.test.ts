@@ -2,13 +2,15 @@ import express from "express";
 import request from "supertest";
 import mongoose from "mongoose";
 import publicApiRoute from "../publicApiRoute";
-import roomPagesRoute from "../roomPagesRoute";
+import roomPagesRoute, { guidePagesRouter } from "../roomPagesRoute";
 import { resetAssistantState } from "../assistantRoute";
 import Host from "../../model/hostSchema";
 import Room from "../../model/roomSchema";
 import Day from "../../model/daySchema";
 import Guest from "../../model/guestSchema";
 import BookingRequest from "../../model/bookingRequestSchema";
+import TTReviewEntry from "../../model/ttReviewEntrySchema";
+import { GUIDE_PAGES } from "../../shared/generated/util/tibookSite";
 import { createMockHost } from "../../model/test/util/mockHost";
 import { addNights, houseToday } from "../../util/houseNights";
 
@@ -22,6 +24,8 @@ import { addNights, houseToday } from "../../util/houseNights";
 const app = express();
 app.use(express.json());
 app.use("/api/public/v1", publicApiRoute);
+// Before the room pages, as in server.ts: their /:slug would claim these.
+app.use(guidePagesRouter);
 app.use("/rooms", roomPagesRoute);
 
 const KING_LISTING = "https://www.airbnb.com/rooms/1586635483950294231";
@@ -173,7 +177,7 @@ describe("the public API", () => {
     expect(prep.status).toBe(200);
     expect(prep.body.read_back[0]).toContain("King · 2 nights");
     // The read-back names the date the guest can cancel by, not "7 days before".
-    expect(prep.body.read_back.join("\n")).toContain("Free cancellation until the end of");
+    expect(prep.body.read_back.join("\n")).toContain("Free cancellation until 11:59 PM Pacific time on");
     expect(prep.body.cancellation.full_refund_until).toBe(night(3));
     // Told the next step as an endpoint, not as the connector's tool name.
     expect(prep.body.next).toContain("POST /booking-requests/send");
@@ -211,7 +215,7 @@ describe("the public room pages", () => {
     expect(res.text).toContain("<title>King at TT House · Private room · own bathroom · TiBook</title>");
     expect(res.text).toContain(`<link rel="canonical" href="${ORIGIN}/rooms/king" />`);
     expect(res.text).toContain("$75–$85");
-    expect(res.text).toContain("Free cancellation until the end of");
+    expect(res.text).toContain("Free cancellation until 11:59 PM Pacific time on");
     expect(res.text).toContain('"@type":"HotelRoom"');
     expect(res.text).not.toMatch(SECRETS);
   });
@@ -249,5 +253,42 @@ describe("the public room pages", () => {
     expect(res.status).toBe(404);
     expect(res.text).toContain(`href="${ORIGIN}/rooms/king"`);
     expect(res.text).toContain("noindex");
+  });
+});
+
+describe("the public guide pages", () => {
+  // Anh-Tuan's spec, 2026-12-29: five pages for a guest who has not heard of
+  // the house, one of them two folders deep, where the room pages' /:slug
+  // would not have reached it.
+  it.each(GUIDE_PAGES.map((g) => g.path))("serve %s with the trust facts, the live price and nothing private", async (path) => {
+    await setup();
+    const res = await request(app).get(path);
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(`<link rel="canonical" href="${ORIGIN}${path}" />`);
+    expect(res.text).toContain('<section class="trust"');
+    expect(res.text).toContain("$75–$85");
+    expect(res.text).toContain('"@type":"FAQPage"');
+    expect(res.text).not.toMatch(SECRETS);
+  });
+
+  it("serve the Chinese page in Chinese with no ?lang= behind it", async () => {
+    await setup();
+    const res = await request(app).get("/rooms/zh/milpitas-minsu");
+    expect(res.text).toContain('<html lang="zh-Hans">');
+    expect(res.text).toContain("可免费取消");
+  });
+});
+
+describe("the rating", () => {
+  // The banner counted 500 reviews while these said 428, the number last typed
+  // (2026-12-29).
+  it("is counted from the reviews on record, on the pages and in the API, over what was typed", async () => {
+    const s = await setup();
+    expect((await request(app).get("/api/public/v1/house")).body.airbnb_rating).toEqual({ stars: 4.9, reviews: 120 });
+    for (const [i, stars] of [5, 4].entries())
+      await TTReviewEntry.create({ host: s.host._id, room: s.king._id, stars, text: `review ${i}`, hash: `${s.host._id}-${i}` });
+    expect((await request(app).get("/api/public/v1/house")).body.airbnb_rating).toEqual({ stars: 4.5, reviews: 2 });
+    const page = await request(app).get("/rooms/king");
+    expect(page.text).toContain('"ratingValue":4.5,"reviewCount":2');
   });
 });

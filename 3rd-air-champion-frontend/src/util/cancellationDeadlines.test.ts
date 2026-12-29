@@ -39,14 +39,14 @@ describe("the deadline in words", () => {
   it("names the date free cancellation ends, in the house's time, and what follows", () => {
     const lines = cancellationDeadlineLines(cancellationDeadlines("2027-01-10", "2026-12-20", 7, 3), 3, date);
     expect(lines).toEqual([
-      "Free cancellation until the end of <2027-01-03> (Pacific time).",
-      "50% refund if cancelled by the end of <2027-01-07>; no refund after that.",
+      "Free cancellation until 11:59 PM Pacific time on <2027-01-03>.",
+      "After that, cancelling by 11:59 PM on <2027-01-07> costs 50% of the stay, and later the full price.",
     ]);
   });
 
   it("says only the tiers still ahead", () => {
     expect(cancellationDeadlineLines(cancellationDeadlines("2027-01-10", "2027-01-05", 7, 3), 3, date)).toEqual([
-      "50% refund if cancelled by the end of <2027-01-07> (Pacific time); no refund after that.",
+      "Cancelling by 11:59 PM Pacific time on <2027-01-07> costs 50% of the stay, and later the full price.",
     ]);
     expect(cancellationDeadlineLines(cancellationDeadlines("2027-01-10", "2027-01-09", 7, 3), 3, date)).toEqual([
       "This stay starts in under 3 days, so cancelling it now would not be refunded.",

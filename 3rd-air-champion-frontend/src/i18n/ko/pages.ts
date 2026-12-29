@@ -2,10 +2,10 @@
 // the cancellation deadline as a date. See index.ts.
 
 export const pages: Record<string, string> = {
-  "Free cancellation until the end of {date} (Pacific time).": "{date}까지(태평양 시간 기준) 무료로 취소할 수 있어요.",
-  "50% refund if cancelled by the end of {date}; no refund after that.": "{date}까지 취소하면 50% 환불되고, 그 이후에는 환불되지 않아요.",
-  "No refund after that.": "그 이후에는 환불되지 않아요.",
-  "50% refund if cancelled by the end of {date} (Pacific time); no refund after that.": "{date}까지(태평양 시간 기준) 취소하면 50% 환불되고, 그 이후에는 환불되지 않아요.",
+  "Free cancellation until 11:59 PM Pacific time on {date}.": "{date} 오후 11시 59분(태평양 시간)까지 무료로 취소할 수 있어요.",
+  "After that, cancelling by 11:59 PM on {date} costs 50% of the stay, and later the full price.": "그 이후 {date} 오후 11시 59분까지 취소하면 숙박 요금의 50%, 더 늦으면 전액을 내야 해요.",
+  "After that, cancelling costs the full price of the stay.": "그 이후에 취소하면 숙박 요금 전액을 내야 해요.",
+  "Cancelling by 11:59 PM Pacific time on {date} costs 50% of the stay, and later the full price.": "{date} 오후 11시 59분(태평양 시간)까지 취소하면 숙박 요금의 50%, 더 늦으면 전액을 내야 해요.",
   "This stay starts in under {half} days, so cancelling it now would not be refunded.": "이번 숙박은 {half}일 안에 시작돼서, 지금 취소하면 환불되지 않아요.",
   "{room} at TT House": "TT House의 {room} 객실",
   "Private room · own bathroom": "개인실 · 전용 욕실",
@@ -30,6 +30,13 @@ export const pages: Record<string, string> = {
   "Private room with a private bathroom in Milpitas": "밀피타스의 전용 욕실이 있는 개인실",
   "Near the Great Mall and Milpitas BART": "Great Mall 및 Milpitas BART역 근처",
   "For engineers and nurses working in Silicon Valley": "실리콘밸리에서 일하는 엔지니어와 간호사를 위한 숙소",
+  "Near Samsung, Cisco and Nvidia in Milpitas": "Milpitas의 Samsung, Cisco, Nvidia 근처",
+  // Why a guest can trust the house (util/tibookTrust): on /book and every public page.
+  "500 guest reviews · Superhost · Host lives in the house": "게스트 후기 500개 · 슈퍼호스트 · 호스트가 이 집에 살아요",
+  "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Milpitas시의 단기 숙박 임대 허가를 받았고, 허가는 2027년 12월 31일까지 갱신됐어요",
+  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "직접 예약은 약 4분이면 확정돼요: 요청, 결제, 확정 문자. 플랫폼 수수료가 없어요.",
+  "PratikshaMilind, Dec 28, 2026, 5 stars": "PratikshaMilind, 2026년 12월 28일, 별점 5점",
+  "Why guests trust TT House": "게스트가 TT House를 믿는 이유",
   // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);
   // these lines are ready for when visitors show demand for this language.
   "Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley": "실리콘밸리 Milpitas의 전용 욕실과 스마트 변기가 있는 개인실",

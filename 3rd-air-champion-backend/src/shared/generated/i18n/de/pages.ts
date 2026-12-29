@@ -12,10 +12,10 @@
 // the cancellation deadline as a date. See index.ts.
 
 export const pages: Record<string, string> = {
-  "Free cancellation until the end of {date} (Pacific time).": "Kostenlose Stornierung bis einschließlich {date} (Pazifikzeit).",
-  "50% refund if cancelled by the end of {date}; no refund after that.": "50 % Rückerstattung bei Stornierung bis einschließlich {date}; danach keine Rückerstattung.",
-  "No refund after that.": "Danach keine Rückerstattung.",
-  "50% refund if cancelled by the end of {date} (Pacific time); no refund after that.": "50 % Rückerstattung bei Stornierung bis einschließlich {date} (Pazifikzeit); danach keine Rückerstattung.",
+  "Free cancellation until 11:59 PM Pacific time on {date}.": "Kostenlose Stornierung bis {date}, 23:59 Uhr (Pazifikzeit).",
+  "After that, cancelling by 11:59 PM on {date} costs 50% of the stay, and later the full price.": "Danach kostet eine Stornierung bis {date}, 23:59 Uhr, 50 % des Aufenthalts, später den vollen Preis.",
+  "After that, cancelling costs the full price of the stay.": "Danach kostet eine Stornierung den vollen Preis des Aufenthalts.",
+  "Cancelling by 11:59 PM Pacific time on {date} costs 50% of the stay, and later the full price.": "Eine Stornierung bis {date}, 23:59 Uhr (Pazifikzeit), kostet 50 % des Aufenthalts, später den vollen Preis.",
   "This stay starts in under {half} days, so cancelling it now would not be refunded.": "Dieser Aufenthalt beginnt in weniger als {half} Tagen, eine Stornierung jetzt würde also nicht erstattet.",
   "{room} at TT House": "{room} im TT House",
   "Private room · own bathroom": "Privatzimmer · eigenes Bad",
@@ -40,4 +40,11 @@ export const pages: Record<string, string> = {
   "Private room with a private bathroom in Milpitas": "Privatzimmer mit eigenem Bad in Milpitas",
   "Near the Great Mall and Milpitas BART": "Nahe der Great Mall und der BART-Station Milpitas",
   "For engineers and nurses working in Silicon Valley": "Für Ingenieure und Pflegekräfte, die im Silicon Valley arbeiten",
+  "Near Samsung, Cisco and Nvidia in Milpitas": "Nahe Samsung, Cisco und Nvidia in Milpitas",
+  // Why a guest can trust the house (util/tibookTrust): on /book and every public page.
+  "500 guest reviews · Superhost · Host lives in the house": "500 Gästebewertungen · Superhost · Der Gastgeber wohnt im Haus",
+  "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Von der Stadt Milpitas für die Kurzzeitvermietung genehmigt, Genehmigung verlängert bis 31. Dezember 2027",
+  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "Direktbuchung in etwa 4 Minuten bestätigt: anfragen, bezahlen, Bestätigung per SMS. Keine Plattformgebühr.",
+  "PratikshaMilind, Dec 28, 2026, 5 stars": "PratikshaMilind, 28. Dezember 2026, 5 Sterne",
+  "Why guests trust TT House": "Warum Gäste TT House vertrauen",
 };

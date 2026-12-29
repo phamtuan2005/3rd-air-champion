@@ -17,6 +17,7 @@ import { MONTHS_FORWARD } from "../components/tibook/Calendar/calendarScroll";
 import { firstOpenMonth } from "../util/firstOpenMonth";
 import HostProfileBanner from "../components/tibook/HostProfileBanner";
 import HouseFactsStrip from "../components/tibook/HouseFactsStrip";
+import TrustBlock from "../components/tibook/TrustBlock";
 import { dayType } from "../util/types/dayType";
 import { fetchDays } from "../util/dayOperations";
 import { stayPaidFromNights } from "../util/stayPaid";
@@ -1558,6 +1559,7 @@ const TiBookInner = () => {
           className="sticky shrink-0"
           style={{ top: `min(${navH}px, calc(100dvh - ${headerH + selectionBarH + CAL_PEEK_PX}px))` }}
         >
+          <TrustBlock />
           {currentHost && (
             <HostProfileBanner
               host={currentHost}

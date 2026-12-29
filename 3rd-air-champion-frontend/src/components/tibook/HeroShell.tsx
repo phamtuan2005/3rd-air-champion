@@ -8,6 +8,7 @@ import { useTiBookTheme, useRoomChip, useCalendarView } from "../../contexts/TiB
 import { AppearanceMenu } from "./NavBarDesktop";
 import { AskTTButton } from "./AskTT";
 import LastMinuteDealsStrip from "./LastMinuteDealsStrip";
+import TrustBlock from "./TrustBlock";
 import type { Deal } from "../../util/lastMinuteDeal";
 import GuestCreditRibbon from "./GuestCreditRibbon";
 import FitsOr from "./FitsOr";
@@ -743,6 +744,8 @@ const HeroShell = ({
           </div>
         </>
       )}
+
+      <TrustBlock />
 
       {/* Deals before the rooms: Hero drew no deal at all, so a $55 night
           changed nothing a guest could see (host, 2026-12-16). */}

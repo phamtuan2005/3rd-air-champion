@@ -10,8 +10,8 @@
 
 import { bathroomTypeOf, getRoomFacts, houseBathrooms, houseKitchen, houseParking } from "./roomFactsData";
 import { priceRangeOf, priceRangeText } from "./priceRange";
-import { cancellationHeadline, formatCancellationPolicy } from "./cancellationPolicy";
-import { GuideKey, cleanOrigin, connectorUrl, guidePage, guideUrl, roomPageUrl } from "./tibookSite";
+import { cancellationDeadlineLines, cancellationHeadline, cancellationTiers, shiftDayKey } from "./cancellationPolicy";
+import { GuideKey, cleanOrigin, connectorUrl, guideHref, guideLang, guidePage, roomPageUrl, roomsUrl } from "./tibookSite";
 import {
   HOUSE_CITY,
   PAGE_LANG_TAGS,
@@ -20,18 +20,24 @@ import {
   PageRoom,
   PageText,
   agentsSection,
+  datesForm,
+  deadlinesFor,
   esc,
+  exampleCheckInFrom,
   guidesSection,
   houseNode,
   kindLine,
   offerOf,
+  pageDate,
   photosOf,
   plain,
   shell,
+  spanOf,
+  trustSection,
   withLang,
 } from "./tibookRoomPage";
 
-// TiBook's guide pages: three plain HTML pages, each answering one guest who
+// TiBook's guide pages: plain HTML pages, each answering one guest who
 // is searching without knowing TT House exists, then linking to the rooms
 // that fit them. Served by the backend (route/roomPagesRoute, guidePagesRouter)
 // with the live price range and cancellation terms, like the room pages.
@@ -44,6 +50,13 @@ import {
 // Kaiser Santa Clara nurse" found hotels, Airbnb and travel-nurse sites. The
 // pages that won used the guest's words: private bathroom, Great Mall, BART,
 // Kaiser, engineer, nurse, workspace, parking. TiBook's pages said room names.
+//
+// What every guide has, whoever it is for (Anh-Tuan, 2026-12-29), put on by
+// page() below so that a new guide cannot be written without it: the trust
+// block under the heading, a way to see which rooms are free on real dates, the
+// cancellation deadline as a date and time with what it costs after, the way
+// to book, and the four questions every guest asks. The questions are also
+// given as schema.org FAQPage data, from the same strings the page shows.
 //
 // Not keyword pages. Each says what is true for that guest, from the same
 // facts the room cards read (roomFactsData), and nothing a stranger may not
@@ -170,26 +183,112 @@ const roomCards = (origin: string, rooms: PageRoom[], text: PageText) => {
     .join("\n");
 };
 
-const cancellationSection = (house: PageHouse, t: PageText["t"]) =>
-  house.fullRefundDays != null && house.halfRefundDays != null
-    ? [
-        `<h2>${esc(t("Cancellation"))}</h2>`,
-        `<p><strong>${esc(cancellationHeadline(house.fullRefundDays, t))}</strong></p>`,
-        `<p>${esc(formatCancellationPolicy(house.fullRefundDays, house.halfRefundDays, t))}</p>`,
-      ].join("\n")
-    : "";
+// The words only the guides use, in the languages they are written in. Not in
+// i18n/, where a line must be in all of TiBook's languages: no guide is in
+// Korean or Spanish yet, and one that is will need its own words here anyway.
+interface GuideWords {
+  /** The link that opens the calendar on real dates. */
+  freeOn: (from: string, to: string) => string;
+  faq: string;
+  parkingQ: string;
+  parkingA: (parking: string) => string;
+  kitchenQ: string;
+  kitchenA: (kitchen: string) => string;
+  workQ: string;
+  workAll: string;
+  workSome: (rooms: string) => string;
+  checkInQ: string;
+  checkInA: (host: string) => string;
+}
+const EN: GuideWords = {
+  freeOn: (from, to) => `See which rooms are free from ${from} to ${to}`,
+  faq: "Questions guests ask",
+  parkingQ: "Is there parking?",
+  parkingA: (parking) => `Yes. ${parking}.`,
+  kitchenQ: "Can I use the kitchen?",
+  kitchenA: (kitchen) => `Yes. ${kitchen}.`,
+  workQ: "Is there a workspace in the room?",
+  workAll: "Yes. Every room on this page has a dedicated workspace and Wifi.",
+  workSome: (rooms) => `Yes, in ${rooms}: a dedicated workspace and Wifi.`,
+  checkInQ: "How does check-in work?",
+  checkInA: (host) =>
+    `Every room has self check-in. ${host} confirms check-in and check-out times with the booking, and the street address is sent once your stay is confirmed.`,
+};
+const ZH: GuideWords = {
+  freeOn: (from, to) => `查看${from}至${to}有哪些空房`,
+  faq: "常见问题",
+  parkingQ: "可以停车吗？",
+  parkingA: (parking) => `可以。${parking}。`,
+  kitchenQ: "可以用厨房吗？",
+  kitchenA: (kitchen) => `可以。${kitchen}。`,
+  workQ: "房间里有办公的地方吗？",
+  workAll: "有。本页的每个房间都有专用办公区和无线网络。",
+  workSome: (rooms) => `有，${rooms} 有专用办公区和无线网络。`,
+  checkInQ: "怎么办理入住？",
+  checkInA: (host) => `每个房间都可以自助入住。${host} 会在预订时与您确认入住和退房时间；入住确认后，会把详细地址发给您。`,
+};
+const wordsFor = (lang: PageLang) => (lang === "zh" ? ZH : EN);
 
-/** The lowest and highest nightly price across the rooms a guide lists. */
-const spanOf = (rooms: PageRoom[]) => {
-  const ranges = rooms.map((r) => priceRangeOf(r.price)).filter((r): r is NonNullable<typeof r> => r !== null);
-  return ranges.length ? { min: Math.min(...ranges.map((r) => r.min)), max: Math.max(...ranges.map((r) => r.max)) } : null;
+// Which rooms are free, asked of the live calendar: a link that already has
+// dates in it, so a guest or their assistant sees an answer in one step, and
+// the form for their own. Both land on /rooms, which reads the calendar.
+const datesSection = (origin: string, text: PageText) => {
+  const date = pageDate(text.lang);
+  const checkIn = exampleCheckInFrom(text.today);
+  const checkOut = shiftDayKey(checkIn, 2);
+  const href = withLang(roomsUrl(origin), text.lang, { check_in: checkIn, check_out: checkOut });
+  return [
+    `<h2 id="dates">${esc(text.t("Check your dates"))}</h2>`,
+    '<div class="card">',
+    datesForm(`${roomsUrl(origin)}#dates`, text),
+    `<p><a href="${esc(href)}">${esc(wordsFor(text.lang).freeOn(date(checkIn), date(checkOut)))}</a></p>`,
+    "</div>",
+  ].join("\n");
+};
+
+// The deadline as a date and a time, for a check-in a month away, the same
+// example the room pages use; the rule it comes from follows it.
+const cancellationSection = (house: PageHouse, text: PageText) => {
+  const { t } = text;
+  if (house.fullRefundDays == null || house.halfRefundDays == null) return "";
+  const date = pageDate(text.lang);
+  const checkIn = exampleCheckInFrom(text.today);
+  const deadlines = deadlinesFor(house, checkIn, text.today)!;
+  return [
+    `<h2>${esc(t("Cancellation"))}</h2>`,
+    `<p><strong>${esc(cancellationHeadline(house.fullRefundDays, t))}</strong></p>`,
+    `<p>${esc(t("For a check-in on {date}:", { date: date(checkIn) }))} ${esc(cancellationDeadlineLines(deadlines, house.halfRefundDays, date, t).join(text.lang === "zh" ? "" : " "))}</p>`,
+    `<p>${esc(cancellationTiers(house.fullRefundDays, house.halfRefundDays, t))}</p>`,
+  ].join("\n");
+};
+
+/** The questions and answers, once, for the page and for its FAQPage data. */
+const faqOf = (rooms: PageRoom[], house: PageHouse, { lang, t }: PageText): { q: string; a: string }[] => {
+  const w = wordsFor(lang);
+  const withDesk = rooms.filter((r) => hasHighlight(r, "Dedicated workspace"));
+  return [
+    { q: w.parkingQ, a: w.parkingA(t(houseParking)) },
+    { q: w.kitchenQ, a: w.kitchenA(t(houseKitchen)) },
+    ...(withDesk.length > 0
+      ? [{ q: w.workQ, a: withDesk.length === rooms.length ? w.workAll : w.workSome(listOf(lang, withDesk.map((r) => r.name))) }]
+      : []),
+    { q: w.checkInQ, a: w.checkInA(house.hostFirstName) },
+  ];
 };
 
 // The page and its rooms in schema.org terms: a WebPage about the house, the
 // house with the offers for the rooms the page lists, and each room by the
 // same @id its own page uses, so a reader joins the two.
-const guideJsonLd = (origin: string, key: GuideKey, lang: PageLang, title: string, description: string, house: PageHouse, rooms: PageRoom[]) => {
-  const url = withLang(guideUrl(origin, key), lang);
+const guideJsonLd = (
+  origin: string,
+  key: GuideKey,
+  lang: PageLang,
+  { title, description, rooms }: Pick<Guide, "title" | "description" | "rooms">,
+  house: PageHouse,
+  allRooms: PageRoom[],
+  faq: ReturnType<typeof faqOf>,
+) => {
+  const url = guideHref(origin, key, lang);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -207,7 +306,7 @@ const guideJsonLd = (origin: string, key: GuideKey, lang: PageLang, title: strin
         },
       },
       {
-        ...houseNode(origin, house),
+        ...houseNode(origin, house, allRooms),
         containsPlace: rooms.map((r) => {
           const facts = getRoomFacts(r.airbnbUrl);
           return {
@@ -240,6 +339,13 @@ const guideJsonLd = (origin: string, key: GuideKey, lang: PageLang, title: strin
           ],
         },
       },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        url,
+        inLanguage: PAGE_LANG_TAGS[lang],
+        mainEntity: faq.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+      },
     ],
   };
 };
@@ -256,20 +362,26 @@ export interface GuidePageInput {
   houseRules?: string | null;
 }
 
-/** The languages a guide is written in; any other asks for English. */
-export const guideLangOf = (key: GuideKey, asked: PageLang): PageLang =>
-  (guidePage(key).langs as readonly string[]).includes(asked) ? asked : "en";
+/** The languages a guide is written in; any other asks for its first. */
+export const guideLangOf = (key: GuideKey, asked: PageLang): PageLang => guideLang(key, asked) as PageLang;
+
+/** What one guide says of its own; page() adds what every guide has. */
+interface Guide {
+  title: string;
+  heading: string;
+  description: string;
+  /** The rooms that fit this guest. */
+  rooms: PageRoom[];
+  body: string[];
+}
 
 const bookButton = (origin: string, t: PageText["t"]) =>
   `<p><a class="btn" href="${esc(`${origin}/book`)}">${esc(t("Ask to book on TiBook"))}</a></p>`;
 
-const page = (
-  key: GuideKey,
-  input: GuidePageInput,
-  build: { title: string; description: string; rooms: PageRoom[]; body: string[] },
-) => {
+const page = (key: GuideKey, input: GuidePageInput, build: Guide) => {
   const origin = cleanOrigin(input.origin);
   const { text } = input;
+  const faq = faqOf(build.rooms, input.house, text);
   return shell({
     origin,
     text,
@@ -278,10 +390,16 @@ const page = (
     canonicalPath: guidePage(key).path,
     dated: false,
     langs: [...guidePage(key).langs] as PageLang[],
-    data: guideJsonLd(origin, key, text.lang, build.title, build.description, input.house, build.rooms),
+    data: guideJsonLd(origin, key, text.lang, build, input.house, input.rooms, faq),
     body: [
+      `<h1>${esc(build.heading)}</h1>`,
+      trustSection(text),
       ...build.body,
+      datesSection(origin, text),
+      cancellationSection(input.house, text),
       bookButton(origin, text.t),
+      `<h2>${esc(wordsFor(text.lang).faq)}</h2>`,
+      ...faq.map(({ q, a }) => `<h3>${esc(q)}</h3>\n<p>${esc(a)}</p>`),
       guidesSection(origin, text, key),
       agentsSection(origin, text),
     ]
@@ -319,7 +437,6 @@ export const renderPrivateBathroomGuide = (input: GuidePageInput) => {
     .join(" · ");
 
   const body = [
-    `<h1>${esc(t("A private room with its own bathroom in Milpitas"))}</h1>`,
     `<p>${esc(t("TT House is a house in {city}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door.", { city: HOUSE_CITY }))} ${
       own.length > 0
         ? esc(t("{rooms} each have their own bathroom, attached to the room.", { rooms: names }))
@@ -346,10 +463,10 @@ export const renderPrivateBathroomGuide = (input: GuidePageInput) => {
       ? `<p>${esc(t("These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.", { range: priceRangeText(span), name: house.hostFirstName }))}</p>`
       : "",
     roomCards(origin, rooms, text),
-    cancellationSection(house, t),
   ];
 
-  return page("privateBathroom", input, { title, description, rooms, body });
+  const heading = t("A private room with its own bathroom in Milpitas");
+  return page("privateBathroom", input, { title, heading, description, rooms, body });
 };
 
 /**
@@ -372,7 +489,6 @@ export const renderGreatMallGuide = (input: GuidePageInput) => {
     .join(" · ");
 
   const body = [
-    `<h1>${esc(`A private room in ${HOUSE_CITY}, near the Great Mall and Milpitas BART`)}</h1>`,
     `<p>${esc(
       `TT House is a house in ${HOUSE_CITY}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door. The street address is sent once ${house.hostFirstName} confirms your stay.`,
     )}</p>`,
@@ -387,10 +503,10 @@ export const renderGreatMallGuide = (input: GuidePageInput) => {
       : "",
     "<h2>The rooms</h2>",
     roomCards(origin, rooms, text),
-    cancellationSection(house, t),
   ];
 
-  return page("greatMall", input, { title, description, rooms, body });
+  const heading = `A private room in ${HOUSE_CITY}, near the Great Mall and Milpitas BART`;
+  return page("greatMall", input, { title, heading, description, rooms, body });
 };
 
 /**
@@ -401,7 +517,6 @@ export const renderGreatMallGuide = (input: GuidePageInput) => {
 export const renderWorkStaysGuide = (input: GuidePageInput) => {
   const origin = cleanOrigin(input.origin);
   const { house, text, rooms } = input;
-  const { t } = text;
   const host = house.hostFirstName;
   const span = spanOf(rooms);
   const withDesk = rooms.filter((r) => hasHighlight(r, "Dedicated workspace"));
@@ -422,7 +537,6 @@ export const renderWorkStaysGuide = (input: GuidePageInput) => {
     .join(" · ");
 
   const body = [
-    `<h1>A private room for engineers and nurses working in Silicon Valley</h1>`,
     `<p>${esc(
       `Weekday stays and longer stays at TT House in ${HOUSE_CITY}: your own room with a lock on the door, a shared kitchen, free street parking, and a host who lives in the house.`,
     )}</p>`,
@@ -467,11 +581,128 @@ export const renderWorkStaysGuide = (input: GuidePageInput) => {
     rules ? `<h2>House rules</h2>\n<p style="white-space:pre-line">${esc(rules)}</p>` : "",
     "<h2>The rooms</h2>",
     roomCards(origin, rooms, text),
-    cancellationSection(house, t),
   ];
 
-  return page("workStays", input, { title, description, rooms, body });
+  const heading = "A private room for engineers and nurses working in Silicon Valley";
+  return page("workStays", input, { title, heading, description, rooms, body });
 };
 
-export const renderGuide = (key: GuideKey, input: GuidePageInput) =>
-  key === "privateBathroom" ? renderPrivateBathroomGuide(input) : key === "greatMall" ? renderGreatMallGuide(input) : renderWorkStaysGuide(input);
+/**
+ * /near-samsung-cisco-nvidia-milpitas, in English: the guest working at one of
+ * the three, who searches by the company's name (Anh-Tuan, 2026-12-29).
+ */
+const NAMED_COMPANIES = ["Samsung", "Cisco", "Nvidia"];
+
+export const renderTechCompaniesGuide = (input: GuidePageInput) => {
+  const origin = cleanOrigin(input.origin);
+  const { house, text, rooms } = input;
+  const { t } = text;
+  const host = house.hostFirstName;
+  const span = spanOf(rooms);
+  // Only a company the host has given a drive for is given one: he named
+  // Samsung and Nvidia (Dec 18) and has not said Cisco. Add a name to
+  // TECH_COMPANIES once he has, and it moves up to the timed line by itself.
+  const timed = NAMED_COMPANIES.filter((c) => techDrive() && TECH_COMPANIES.names.includes(c));
+  const untimed = NAMED_COMPANIES.filter((c) => !timed.includes(c));
+
+  const title = "Private room near Samsung, Cisco and Nvidia in Milpitas";
+  const description = [
+    `Private room in ${HOUSE_CITY} for work at Samsung, Cisco or Nvidia`,
+    rooms.length > 0 && rooms.every((r) => hasHighlight(r, "Dedicated workspace")) ? "a desk in every room" : "",
+    "free street parking",
+    span ? `${priceRangeText(span)}/night` : "",
+    `book direct with ${host} on TiBook`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const body = [
+    `<p>${esc(
+      `TT House is a house in ${HOUSE_CITY}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door.`,
+    )}</p>`,
+    "<h2>Getting to work</h2>",
+    `<ul>${[
+      timed.length > 0 ? `${listOf("en", timed)}: ${techDrive()}` : "",
+      untimed.length > 0 ? `${listOf("en", untimed)}: tell ${host} which building, and you'll hear how long the drive is` : "",
+    ]
+      .filter(Boolean)
+      .map((l) => `<li>${esc(l)}</li>`)
+      .join("")}</ul>`,
+    timed.length > 0 ? `<p>${esc(`Drive times are the ones ${host} gives guests. Traffic at rush hour can add to them.`)}</p>` : "",
+    `<p>${esc(t(houseParking))}.</p>`,
+    span
+      ? `<p>${esc(`The rooms are ${priceRangeText(span)} a night. Tell ${host} your dates and you'll find a price that works for you both.`)}</p>`
+      : "",
+    "<h2>The rooms</h2>",
+    roomCards(origin, rooms, text),
+  ];
+
+  return page("techCompanies", input, { title, heading: title, description, rooms, body });
+};
+
+// The Chinese names of the places the host timed (NEAR_THE_HOUSE). One with no
+// Chinese name here shows under its English one, never dropped.
+const ZH_PLACES: Record<string, string> = {
+  "Milpitas BART and VTA light rail station": "Milpitas BART 和 VTA 轻轨站",
+  "Levi's Stadium": "Levi's 体育场",
+  "San José airport (SJC)": "圣何塞机场（SJC）",
+};
+
+/**
+ * /zh/milpitas-minsu, in Chinese: the guest searching for a 民宿, a room in a
+ * host's own house (Anh-Tuan, 2026-12-29). The private-bathroom page is also in
+ * Chinese but says 私人房间 and 住宿, and a search for 民宿 or 独立卫浴 is
+ * another search. Written in Chinese here, as the English guides are in
+ * English, because it exists in no other language.
+ */
+export const renderMinsuGuide = (input: GuidePageInput) => {
+  const origin = cleanOrigin(input.origin);
+  const { house, text } = input;
+  const { t, lang } = text;
+  const host = house.hostFirstName;
+  // The heading promises a bathroom of one's own, so the rooms, and the price
+  // beside that promise, are the ones that have it. The others are named after.
+  const own = input.rooms.filter(ownBathroom);
+  const rooms = own.length > 0 ? own : input.rooms;
+  const others = input.rooms.filter((r) => !rooms.includes(r));
+  const names = listOf(lang, rooms.map((r) => r.name));
+  const span = spanOf(rooms);
+  const otherSpan = spanOf(others);
+
+  const title = "Milpitas 民宿 · 独立卫浴 · 硅谷安静房间";
+  const description = `硅谷 Milpitas 民宿，房东就住在这里。${own.length > 0 ? `${names} 带独立卫浴` : "独立房间"}${span ? `，每晚 ${priceRangeText(span)}` : ""}。在 TiBook 上直接向 ${host} 预订，不收平台费。`;
+
+  const drives = [
+    ...NEAR_THE_HOUSE.map((p) => `${ZH_PLACES[p.name] ?? p.name}${p.driveMinutes ? `：开车约${p.driveMinutes}分钟` : ""}`),
+    ...(TECH_COMPANIES.typicalDriveMinutes
+      ? [`${listOf(lang, TECH_COMPANIES.names)}：开车通常${TECH_COMPANIES.typicalDriveMinutes.join("到")}分钟`]
+      : []),
+  ];
+
+  const body = [
+    `<p>${esc(t("TT House is a house in {city}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door.", { city: HOUSE_CITY }))}${
+      own.length > 0 ? esc(t("{rooms} each have their own bathroom, attached to the room.", { rooms: names })) : esc(t("Right now the bathrooms are shared."))
+    }</p>`,
+    span ? `<p>${esc(t("These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.", { range: priceRangeText(span), name: host }))}</p>` : "",
+    `<h2>${own.length > 0 ? "带独立卫浴的房间" : "房间"}</h2>`,
+    roomCards(origin, rooms, text),
+    others.length > 0
+      ? `<p>${esc(`${listOf(lang, others.map((r) => r.name))} 共用卫生间${otherSpan ? `，每晚 ${priceRangeText(otherSpan)}` : ""}。`)}<a href="${esc(withLang(roomsUrl(origin), lang))}">查看所有房间</a></p>`
+      : "",
+    "<h2>开车去附近</h2>",
+    `<ul>${drives.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`,
+    `<p>${esc(`以上车程由 ${host} 提供，高峰时段可能更久。`)}</p>`,
+  ];
+
+  return page("minsu", input, { title, heading: title, description, rooms, body });
+};
+
+const GUIDES: Record<GuideKey, (input: GuidePageInput) => string> = {
+  privateBathroom: renderPrivateBathroomGuide,
+  greatMall: renderGreatMallGuide,
+  workStays: renderWorkStaysGuide,
+  techCompanies: renderTechCompaniesGuide,
+  minsu: renderMinsuGuide,
+};
+
+export const renderGuide = (key: GuideKey, input: GuidePageInput) => GUIDES[key](input);

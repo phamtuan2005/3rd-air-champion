@@ -86,7 +86,7 @@ export const roomPageUrl = (origin: string, roomName: string) => `${roomsUrl(ori
 
 // ── Guide pages ──────────────────────────────────────────────────────────────
 //
-// Three pages that answer the guest who does not know TT House exists yet
+// Pages that answer the guest who does not know TT House exists yet
 // (Anh-Tuan, 2026-12-17, "Generic discovery"). A search for TT House or
 // TiBook by name found TiBook; a search for "private room private bathroom
 // Milpitas book direct", in English or in Chinese, found the house's own
@@ -105,15 +105,35 @@ export const roomPageUrl = (origin: string, roomName: string) => `${roomsUrl(ori
 //
 // `langs` is what each is written in. The private-bathroom page has Chinese
 // because the Chinese search was tested and lost; the others are English
-// until TiMag's visitor numbers show a demand for more.
+// until TiMag's visitor numbers show a demand for more. The first language is
+// the one the bare address is in, so /rooms/zh/milpitas-minsu, which exists
+// only in Chinese, needs no ?lang=zh behind it.
+//
+// The last two are from the host's spec of 2026-12-29: the guest working at
+// Samsung, Cisco or Nvidia, and the one searching for a 民宿 (minsu, a room in
+// a host's own house), a word the private-bathroom page's Chinese never uses.
 export const GUIDE_PAGES = [
   { key: "privateBathroom", path: "/rooms/milpitas-private-room-private-bathroom", langs: ["en", "zh"] },
   { key: "greatMall", path: "/rooms/near-great-mall-milpitas-bart", langs: ["en"] },
   { key: "workStays", path: "/rooms/engineers-nurses-silicon-valley", langs: ["en"] },
+  { key: "techCompanies", path: "/rooms/near-samsung-cisco-nvidia-milpitas", langs: ["en"] },
+  { key: "minsu", path: "/rooms/zh/milpitas-minsu", langs: ["zh"] },
 ] as const;
 
 export type GuideKey = (typeof GUIDE_PAGES)[number]["key"];
 
 export const guidePage = (key: GuideKey) => GUIDE_PAGES.find((g) => g.key === key)!;
 
-export const guideUrl = (origin: string, key: GuideKey) => `${cleanOrigin(origin)}${guidePage(key).path}`;
+/** The language a guide shows a reader who asked for `lang`: theirs if it is written in it. */
+export const guideLang = (key: GuideKey, lang: string): string => {
+  const langs = guidePage(key).langs as readonly string[];
+  return langs.includes(lang) ? lang : langs[0];
+};
+
+/** A guide's address in the reader's language, where it has one. */
+export const guideHref = (origin: string, key: GuideKey, lang: string) => {
+  const g = guidePage(key);
+  const written = guideLang(key, lang);
+  const url = `${origin.replace(/\/+$/, "")}${g.path}`;
+  return written === g.langs[0] ? url : `${url}?lang=${written}`;
+};

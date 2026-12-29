@@ -4,6 +4,7 @@ import { ZH } from "../i18n/zh";
 import { KO } from "../i18n/ko";
 import { ES } from "../i18n/es";
 import { VI } from "../i18n/vi";
+import { TRUST_LINES } from "./tibookTrust";
 import { PageHouse, PageRoom, PageText, readPageStay, renderRoomPage, renderRoomsIndex, roomJsonLd, Translate } from "./tibookRoomPage";
 
 // TiBook's public room pages (/rooms, /rooms/<room>). Written because a
@@ -42,9 +43,20 @@ describe("a room's page", () => {
     expect(html).toContain("This room is $75–$85 a night. Tell Anh-Tuan your dates");
   });
 
+  // Anh-Tuan, 2026-12-29: a guest who finds the page cold decides here
+  // whether to trust a house they have never heard of. Under the room's name,
+  // above the photos, and never in the footer.
+  it("says why to trust the house right under the room's name, in the host's exact words", () => {
+    const trust = html.indexOf('<section class="trust"');
+    expect(trust).toBeGreaterThan(html.indexOf("<h1>"));
+    expect(trust).toBeLessThan(html.indexOf('class="photos"'));
+    for (const line of TRUST_LINES) expect(html).toContain(`<li>${line}</li>`);
+    expect(html).toContain('<span lang="en">“Best place to stay in the Bay Area! Highly recommend!”</span> — PratikshaMilind, Dec 28, 2026, 5 stars');
+  });
+
   it("puts a date on the cancellation deadline, in the house's time", () => {
     // A month from today (2027-01-31) minus 7 days.
-    expect(html).toContain("For a check-in on Sun, Jan 31, 2027: Free cancellation until the end of Sun, Jan 24, 2027 (Pacific time).");
+    expect(html).toContain("For a check-in on Sun, Jan 31, 2027: Free cancellation until 11:59 PM Pacific time on Sun, Jan 24, 2027. After that, cancelling by 11:59 PM on Thu, Jan 28, 2027 costs 50% of the stay, and later the full price.");
   });
 
   it("says nothing a stranger may not read", () => {
@@ -55,6 +67,9 @@ describe("a room's page", () => {
     const ld = ldOf(html);
     const [house, room] = ld["@graph"];
     expect(house["@type"]).toBe("LodgingBusiness");
+    // The whole house's range, not this room's: King from $75, Chill from $55.
+    expect(house.priceRange).toBe("$55–$85");
+    expect(house.amenityFeature.map((f: { name: string }) => f.name)).toContain("Self check-in");
     expect(house.aggregateRating.ratingValue).toBe(4.9);
     expect(house.makesOffer[0].priceSpecification).toMatchObject({ minPrice: 75, maxPrice: 85, priceCurrency: "USD", unitText: "night" });
     expect(house.makesOffer[0].additionalProperty[0]).toMatchObject({ name: "Free cancellation, days before check-in", value: 7 });
@@ -81,8 +96,8 @@ describe("dates on a room's page", () => {
     const html = renderRoomPage({ origin: O, room: KING, house: HOUSE, rooms: [KING], stay: stay(), text: english });
     expect(html).toContain("King is free every night from check-in Wed, Feb 10, 2027 to check-out Fri, Feb 12, 2027.");
     expect(html).toContain("About $150–$170 for the whole stay.");
-    expect(html).toContain("Free cancellation until the end of Wed, Feb 3, 2027 (Pacific time).");
-    expect(html).toContain("50% refund if cancelled by the end of Sun, Feb 7, 2027; no refund after that.");
+    expect(html).toContain("Free cancellation until 11:59 PM Pacific time on Wed, Feb 3, 2027.");
+    expect(html).toContain("After that, cancelling by 11:59 PM on Sun, Feb 7, 2027 costs 50% of the stay, and later the full price.");
     // For the reader who asked, not for an index; the canonical stays undated.
     expect(html).toContain('<meta name="robots" content="noindex, follow" />');
     expect(html).toContain('<link rel="canonical" href="https://tibook.test/rooms/king" />');
@@ -157,7 +172,7 @@ describe("in TiBook's languages", () => {
     const html = renderRoomPage({ origin: O, room: KING, house: HOUSE, rooms: [KING], text: { ...english, lang: "de", t: tr } });
     expect(html).toContain('<html lang="de">');
     expect(html).toContain("King im TT House");
-    expect(html).toMatch(/Kostenlose Stornierung bis einschließlich So\., 24\. Jan\. 2027 \(Pazifikzeit\)\./);
+    expect(html).toMatch(/Kostenlose Stornierung bis So\., 24\. Jan\. 2027, 23:59 Uhr \(Pazifikzeit\)\./);
     expect(html).toContain('<link rel="canonical" href="https://tibook.test/rooms/king?lang=de" />');
   });
 });

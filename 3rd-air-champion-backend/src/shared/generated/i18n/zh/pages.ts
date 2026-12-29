@@ -12,10 +12,10 @@
 // the cancellation deadline as a date. See index.ts.
 
 export const pages: Record<string, string> = {
-  "Free cancellation until the end of {date} (Pacific time).": "{date}（太平洋时间）当天结束前可免费取消。",
-  "50% refund if cancelled by the end of {date}; no refund after that.": "{date}当天结束前取消可退款50%；之后不予退款。",
-  "No refund after that.": "之后不予退款。",
-  "50% refund if cancelled by the end of {date} (Pacific time); no refund after that.": "{date}（太平洋时间）当天结束前取消可退款50%；之后不予退款。",
+  "Free cancellation until 11:59 PM Pacific time on {date}.": "{date}晚上11点59分（太平洋时间）前可免费取消。",
+  "After that, cancelling by 11:59 PM on {date} costs 50% of the stay, and later the full price.": "之后，在{date}晚上11点59分前取消，需支付房费的50%；再晚取消，需支付全额房费。",
+  "After that, cancelling costs the full price of the stay.": "之后取消，需支付全额房费。",
+  "Cancelling by 11:59 PM Pacific time on {date} costs 50% of the stay, and later the full price.": "{date}晚上11点59分（太平洋时间）前取消，需支付房费的50%；再晚取消，需支付全额房费。",
   "This stay starts in under {half} days, so cancelling it now would not be refunded.": "此次入住距今不到{half}天，现在取消将不予退款。",
   "{room} at TT House": "TT House 的 {room} 房间",
   "Private room · own bathroom": "独立房间 · 独立卫生间",
@@ -40,6 +40,13 @@ export const pages: Record<string, string> = {
   "Private room with a private bathroom in Milpitas": "Milpitas 带独立卫生间的私人房间",
   "Near the Great Mall and Milpitas BART": "靠近 Great Mall 和 Milpitas BART 站",
   "For engineers and nurses working in Silicon Valley": "适合在硅谷工作的工程师和护士",
+  "Near Samsung, Cisco and Nvidia in Milpitas": "Milpitas 靠近 Samsung、Cisco 和 Nvidia",
+  // Why a guest can trust the house (util/tibookTrust): on /book and every public page.
+  "500 guest reviews · Superhost · Host lives in the house": "500条房客评价 · 超赞房东 · 房东就住在这里",
+  "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "经 Milpitas 市批准经营短期住宿，许可证已续期至2027年12月31日",
+  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "直接预订约4分钟即可确认：申请、付款、收到确认短信。不收平台费。",
+  "PratikshaMilind, Dec 28, 2026, 5 stars": "PratikshaMilind，2026年12月28日，5星",
+  "Why guests trust TT House": "房客为什么信任 TT House",
   "Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley": "硅谷 Milpitas 的私人房间住宿，带独立卫生间和智能马桶",
   "Book direct with {host} on TiBook": "在 TiBook 上直接向 {host} 预订",
   "A private room with its own bathroom in Milpitas": "Milpitas 带独立卫生间的私人房间住宿",

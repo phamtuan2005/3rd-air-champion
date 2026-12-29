@@ -2,6 +2,7 @@ import express, { Request, Response } from "express";
 import { HouseRoom, activeRooms, firstName, runAction } from "./assistantRoute";
 import { MAX_NIGHTS } from "../util/assistantStay";
 import { houseToday, loadHouseNights } from "../util/houseNights";
+import { houseRatingFor } from "../util/reviewSummary";
 import { tibookPublicOrigin } from "../util/tibookPublicOrigin";
 import { GUIDE_PAGES, GuideKey, roomSlug } from "../shared/generated/util/tibookSite";
 import { guideLangOf, renderGuide } from "../shared/generated/util/tibookGuidePages";
@@ -63,15 +64,15 @@ const langOf = (req: Request): PageLang => (isPageLang(req.query.lang) ? req.que
 
 const pageRoom = (r: HouseRoom): PageRoom => ({ name: r.name, price: r.price, airbnbUrl: r.airbnbUrl, photos: r.photos });
 
-const pageHouse = (host: any): PageHouse => ({
-  hostFirstName: firstName(host.name),
-  fullRefundDays: host.cancellationFullRefundDays ?? null,
-  halfRefundDays: host.cancellationHalfRefundDays ?? null,
-  rating:
-    host.airbnbRating != null && host.airbnbReviewCount != null
-      ? { stars: host.airbnbRating, reviews: host.airbnbReviewCount }
-      : null,
-});
+const pageHouse = async (host: any): Promise<PageHouse> => {
+  const { stars, reviews } = await houseRatingFor(host);
+  return {
+    hostFirstName: firstName(host.name),
+    fullRefundDays: host.cancellationFullRefundDays ?? null,
+    halfRefundDays: host.cancellationHalfRefundDays ?? null,
+    rating: stars != null && reviews != null ? { stars, reviews } : null,
+  };
+};
 
 /** For each room, what the calendar says about the asked-for stay. */
 const checkStays = async (host: any, rooms: HouseRoom[], asked: NonNullable<ReturnType<typeof readPageStay>>, today: string) => {
@@ -95,7 +96,7 @@ const page = async (req: Request, res: Response, slug: string | null): Promise<v
   const result = await runAction(req.ip ?? "", async (host) => {
     const today = houseToday();
     const rooms = await activeRooms(String(host._id));
-    const house = pageHouse(host);
+    const house = await pageHouse(host);
     const text = { lang, t: translator(lang), today, maxNights: MAX_NIGHTS };
     const origin = tibookPublicOrigin();
     const asked = readPageStay(req.query.check_in, req.query.check_out, today, MAX_NIGHTS);
@@ -148,11 +149,10 @@ router.get("/:slug", async (req: Request, res: Response) => {
   await page(req, res, String(req.params.slug));
 });
 
-// The guide pages (Anh-Tuan, 2026-12-17, "Generic discovery, part 2"):
-// /rooms/milpitas-private-room-private-bathroom, /rooms/near-great-mall-
-// milpitas-bart and /rooms/engineers-nurses-silicon-valley, each answering one
-// guest who searched without knowing TT House's name, then pointing to the
-// rooms that fit. Why and what each says: the frontend's util/tibookGuidePages.
+// The guide pages (Anh-Tuan, 2026-12-17, "Generic discovery, part 2"), at the
+// addresses in GUIDE_PAGES (util/tibookSite), each answering one guest who
+// searched without knowing TT House's name, then pointing to the rooms that
+// fit. Why and what each says: the frontend's util/tibookGuidePages.
 //
 // Under /rooms/ because CloudFront's /rooms* behavior already brings them
 // here; the house's plan allows no more behaviors (util/tibookSite). Mounted
@@ -167,7 +167,7 @@ const guidePage = async (req: Request, res: Response, key: GuideKey): Promise<vo
     const rooms = await activeRooms(String(host._id));
     const html = renderGuide(key, {
       origin: tibookPublicOrigin(),
-      house: pageHouse(host),
+      house: await pageHouse(host),
       rooms: rooms.map(pageRoom),
       text: { lang, t: translator(lang), today: houseToday(), maxNights: MAX_NIGHTS },
       // Through TT's scrub, exactly as the connector's house_info hands them

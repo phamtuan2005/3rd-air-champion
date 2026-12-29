@@ -8,15 +8,16 @@ import {
   roomFacts,
   roomTypeOf,
 } from "./roomFactsData";
-import { priceRangeOf, priceRangeText } from "./priceRange";
+import { PriceRange, priceRangeOf, priceRangeText } from "./priceRange";
 import {
   cancellationDeadlineLines,
   cancellationDeadlines,
   cancellationHeadline,
+  cancellationTiers,
   CancellationDeadlines,
-  formatCancellationPolicy,
 } from "./cancellationPolicy";
-import { GUIDE_PAGES, GuideKey, cleanOrigin, connectorUrl, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
+import { GUIDE_PAGES, GuideKey, cleanOrigin, connectorUrl, guideHref, guideLang, openApiUrl, publicApiUrl, roomPageUrl, roomsUrl } from "./tibookSite";
+import { TRUST_LABEL, TRUST_LINES, TRUST_REVIEW } from "./tibookTrust";
 import { roomType } from "./types/roomType";
 
 // TiBook's public room pages: /rooms and /rooms/<room>, one plain HTML page per
@@ -171,9 +172,36 @@ export const deadlinesFor = (house: PageHouse, checkIn: string, today: string): 
     ? cancellationDeadlines(checkIn, today, house.fullRefundDays, house.halfRefundDays)
     : null;
 
+/** The lowest and highest nightly price across some rooms, by the range a stranger is shown. */
+export const spanOf = (rooms: PageRoom[]): PriceRange | null => {
+  const ranges = rooms.map((r) => priceRangeOf(r.price)).filter((r): r is PriceRange => r !== null);
+  return ranges.length ? { min: Math.min(...ranges.map((r) => r.min)), max: Math.max(...ranges.map((r) => r.max)) } : null;
+};
+
+/** A month from today: a check-in to show the cancellation deadline as a real date for. */
+export const exampleCheckInFrom = (today: string) =>
+  new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Why to trust the house (util/tibookTrust), right under a page's heading
+ * (Anh-Tuan, 2026-12-29: "Do not bury in footer"). The guest's own words stay
+ * as they wrote them in every language, and say so to a screen reader.
+ */
+export const trustSection = ({ t }: PageText) =>
+  [
+    `<section class="trust" aria-label="${esc(t(TRUST_LABEL))}">`,
+    `<ul>${TRUST_LINES.map((l) => `<li>${esc(t(l))}</li>`).join("")}</ul>`,
+    `<p><span lang="en">“${esc(TRUST_REVIEW.quote)}”</span> — ${esc(t(TRUST_REVIEW.by))}</p>`,
+    "</section>",
+  ].join("\n");
+
 // ── schema.org ───────────────────────────────────────────────────────────────
 
-export const houseNode = (origin: string, house: PageHouse) => ({
+/** What every guest at the house has, whichever room: the same lines the pages show. */
+export const HOUSE_AMENITIES = [houseKitchen, houseParking, houseBathrooms, "Self check-in"];
+
+/** `rooms`: every room of the house the page knows, for the house's price range. */
+export const houseNode = (origin: string, house: PageHouse, rooms: PageRoom[]) => ({
   "@type": "LodgingBusiness",
   "@id": `${origin}/book#house`,
   name: HOUSE_NAME,
@@ -186,6 +214,8 @@ export const houseNode = (origin: string, house: PageHouse) => ({
   // the host confirms a stay.
   address: { "@type": "PostalAddress", addressLocality: HOUSE_CITY, addressRegion: "CA", addressCountry: "US" },
   areaServed: "Silicon Valley",
+  amenityFeature: HOUSE_AMENITIES.map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })),
+  ...(spanOf(rooms) ? { priceRange: priceRangeText(spanOf(rooms)!) } : {}),
   ...(house.rating && house.rating.reviews > 0
     ? {
         aggregateRating: {
@@ -238,7 +268,7 @@ export const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?:
 };
 
 /** One room in schema.org terms, with the house it is in and its offer. */
-export const roomJsonLd = (originIn: string, room: PageRoom, house: PageHouse, stay?: StayCheck) => {
+export const roomJsonLd = (originIn: string, room: PageRoom, house: PageHouse, stay?: StayCheck, rooms: PageRoom[] = [room]) => {
   const origin = cleanOrigin(originIn);
   const facts = getRoomFacts(room.airbnbUrl);
   const photos = photosOf(room);
@@ -249,7 +279,7 @@ export const roomJsonLd = (originIn: string, room: PageRoom, house: PageHouse, s
     "@context": "https://schema.org",
     "@graph": [
       {
-        ...houseNode(origin, house),
+        ...houseNode(origin, house, rooms),
         ...(offer ? { makesOffer: [offer] } : {}),
         potentialAction: {
           "@type": "ReserveAction",
@@ -304,6 +334,11 @@ form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 label{display:flex;flex-direction:column;font-size:14px}
 input{font:inherit;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px}
 button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-weight:600}
+.trust{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:10px 14px;margin:8px 0 12px;color:#065f46;font-size:15px}
+.trust ul{list-style:none;margin:0;padding:0}
+.trust li{padding-left:22px;position:relative;margin:2px 0}
+.trust li::before{content:"✓";position:absolute;left:0;font-weight:700}
+.trust p{margin:6px 0 0}
 .langs a{margin-right:10px}
 code{font-size:13px;word-break:break-all}
 ul{padding-left:20px}
@@ -322,7 +357,8 @@ export interface Shell {
   body: string;
   /**
    * The languages this page is written in, for hreflang and the footer's
-   * switch. Every room page is in all six; a guide page (tibookGuidePages)
+   * switch. A page in one language has one address, whatever the language:
+   * /rooms/zh/milpitas-minsu, never that with ?lang=zh behind it. Every room page is in all six; a guide page (tibookGuidePages)
    * only in the ones it was written for, because a switch to a language the
    * page does not have would be English under another address.
    */
@@ -331,7 +367,7 @@ export interface Shell {
 
 export const shell = ({ origin, text, title, description, canonicalPath, dated, data, body, langs = PAGE_LANGS }: Shell) => {
   const { lang, t } = text;
-  const canonical = withLang(`${origin}${canonicalPath}`, lang);
+  const canonical = langs.length > 1 ? withLang(`${origin}${canonicalPath}`, lang) : `${origin}${canonicalPath}`;
   // A page in one language has no other to point to, and hreflang naming only
   // itself is noise to a search engine.
   const alternates = (langs.length > 1 ? langs : []).map(
@@ -382,7 +418,7 @@ export const shell = ({ origin, text, title, description, canonicalPath, dated, 
 };
 
 /** The dates form, kept on the page it is on, with the language kept too. */
-const datesForm = (action: string, text: PageText, stay?: StayCheck | null) => {
+export const datesForm = (action: string, text: PageText, stay?: StayCheck | null) => {
   const { t, lang, today } = text;
   return [
     `<form method="get" action="${esc(action)}">`,
@@ -453,12 +489,13 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
 
   // The deadline for a check-in a reader can picture: a month from today
   // unless they asked about dates, so "7 days before" becomes a real date.
-  const exampleCheckIn = stay?.ok ? stay.checkIn : new Date(Date.parse(`${text.today}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+  const exampleCheckIn = stay?.ok ? stay.checkIn : exampleCheckInFrom(text.today);
   const deadlines = deadlinesFor(house, exampleCheckIn, text.today);
 
   const body = [
     `<h1>${esc(t("{room} at TT House", { room: room.name }))}</h1>`,
     kind ? `<p class="kind">${esc(kind)}</p>` : "",
+    trustSection(text),
     photos.length
       ? `<section aria-label="${esc(t("Photos"))}" class="photos">${photos
           .map((src, i) => `<img src="${esc(src)}" alt="${esc(`${room.name} ${i + 1}/${photos.length}`)}" loading="${i < 2 ? "eager" : "lazy"}" />`)
@@ -489,7 +526,7 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
           stay?.ok || !deadlines
             ? ""
             : `<p>${esc(t("For a check-in on {date}:", { date: date(exampleCheckIn) }))} ${esc(cancellationDeadlineLines(deadlines, house.halfRefundDays, date, t).join(" "))}</p>`,
-          `<p>${esc(formatCancellationPolicy(house.fullRefundDays, house.halfRefundDays, t))}</p>`,
+          `<p>${esc(cancellationTiers(house.fullRefundDays, house.halfRefundDays, t))}</p>`,
         ].join("\n")
       : "",
     `<h2 id="dates">${esc(t("Check your dates"))}</h2>`,
@@ -522,7 +559,7 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
     description,
     canonicalPath: new URL(pageUrl).pathname,
     dated: Boolean(stay),
-    data: roomJsonLd(origin, room, house, stay ?? undefined),
+    data: roomJsonLd(origin, room, house, stay ?? undefined, rooms.length > 0 ? rooms : [room]),
     body,
   });
 };
@@ -535,7 +572,15 @@ export const GUIDE_LABELS: Record<GuideKey, string> = {
   privateBathroom: "Private room with a private bathroom in Milpitas",
   greatMall: "Near the Great Mall and Milpitas BART",
   workStays: "For engineers and nurses working in Silicon Valley",
+  techCompanies: "Near Samsung, Cisco and Nvidia in Milpitas",
+  // Written only in Chinese and for a guest who reads it, so its link is in
+  // Chinese on every page: translated, it would send a reader to a page they
+  // cannot read.
+  minsu: "Milpitas 民宿 · 独立卫浴 · 硅谷安静房间",
 };
+
+/** A page written only in Chinese keeps its Chinese name wherever it is linked. */
+export const isChineseOnly = (key: GuideKey) => guideLang(key, "en") === "zh";
 
 /** Links to the guide pages, each in the reader's language where it has one. */
 export const guidesSection = (origin: string, text: PageText, except?: GuideKey) =>
@@ -543,8 +588,9 @@ export const guidesSection = (origin: string, text: PageText, except?: GuideKey)
     `<h2>${esc(text.t("Which room fits your stay"))}</h2>`,
     "<ul>",
     ...GUIDE_PAGES.filter((g) => g.key !== except).map((g) => {
-      const lang: PageLang = (g.langs as readonly string[]).includes(text.lang) ? text.lang : "en";
-      return `<li><a hreflang="${PAGE_LANG_TAGS[lang]}" href="${esc(withLang(`${origin}${g.path}`, lang))}">${esc(text.t(GUIDE_LABELS[g.key]))}</a></li>`;
+      const tag = PAGE_LANG_TAGS[guideLang(g.key, text.lang) as PageLang];
+      const label = isChineseOnly(g.key) ? `<span lang="${tag}">${esc(GUIDE_LABELS[g.key])}</span>` : esc(text.t(GUIDE_LABELS[g.key]));
+      return `<li><a hreflang="${tag}" href="${esc(guideHref(origin, g.key, text.lang))}">${label}</a></li>`;
     }),
     "</ul>",
   ].join("\n");
@@ -581,6 +627,7 @@ export const renderRoomsIndex = ({ origin: originIn, house, rooms, stays, proble
   const intro = t("Five private rooms in a house in Silicon Valley, California, where the host lives.");
   const body = [
     `<h1>${esc(t("The rooms at TT House"))}</h1>`,
+    trustSection(text),
     `<p>${esc(intro)} ${esc(t("The street address is sent once {host} confirms your stay.", { host: house.hostFirstName }))}</p>`,
     `<h2 id="dates">${esc(t("Check your dates"))}</h2>`,
     `<div class="card">`,
@@ -619,7 +666,7 @@ export const renderRoomsIndex = ({ origin: originIn, house, rooms, stays, proble
     "@context": "https://schema.org",
     "@graph": [
       {
-        ...houseNode(origin, house),
+        ...houseNode(origin, house, rooms),
         containsPlace: rooms.map((r) => ({ "@type": "HotelRoom", "@id": `${roomPageUrl(origin, r.name)}#room`, name: r.name, url: roomPageUrl(origin, r.name) })),
         makesOffer: rooms.map((r) => offerOf(origin, r, house)).filter(Boolean),
       },

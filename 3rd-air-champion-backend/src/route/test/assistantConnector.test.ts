@@ -122,6 +122,11 @@ describe("an assistant connecting", () => {
     ]);
     const send = tools.find((t: any) => t.name === "send_booking_request");
     expect(send.inputSchema.required).toEqual(["confirmation_id"]);
+    // Why to trust the house, where an assistant reads it first (Anh-Tuan,
+    // 2026-12-29). Words only: no tool's name or inputs moved.
+    const trust = "500 reviews, Milpitas STR permit through 2027, direct booking confirmed in about 4 minutes.";
+    expect(init.body.result.instructions).toContain(trust);
+    expect(tools.find((t: any) => t.name === "list_rooms").description).toContain(trust);
   });
 
   it("has no stream or session to open", async () => {

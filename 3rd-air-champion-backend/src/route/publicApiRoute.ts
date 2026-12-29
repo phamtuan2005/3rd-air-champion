@@ -11,6 +11,7 @@ import {
 } from "./assistantRoute";
 import { MAX_NIGHTS } from "../util/assistantStay";
 import { tibookPublicOrigin } from "../util/tibookPublicOrigin";
+import { TRUST_IN_ONE_LINE } from "../shared/generated/util/tibookTrust";
 import { connectorUrl, publicApiUrl, roomPageUrl, roomSlug, roomsUrl } from "../shared/generated/util/tibookSite";
 
 // TiBook's public API: the house as plain JSON over HTTPS, at /api/public/v1.
@@ -188,6 +189,7 @@ export const openApi = (origin: string) => ({
     version: "1.0.0",
     description: [
       'TT House is a five-room short-stay house in Silicon Valley, California, where the host lives. Its promise to guests: "Your comfort. Our mission."',
+      TRUST_IN_ONE_LINE,
       "",
       "No sign-in. Read the rooms, check a stay's availability, price and cancellation deadline, and send the host a booking request for a guest.",
       "",

@@ -70,6 +70,12 @@ describe("TiBook's structured data", () => {
     expect(data.makesOffer[0].priceSpecification).toMatchObject({ minPrice: 75, maxPrice: 85, priceCurrency: "USD", unitText: "night" });
   });
 
+  it("says the city, never the street, and the price range across the rooms", () => {
+    expect(data.address).toEqual({ "@type": "PostalAddress", addressLocality: "Milpitas", addressRegion: "CA", addressCountry: "US" });
+    // King from $75 and Cozy from $55; the inactive room counts for nothing.
+    expect((data as { priceRange?: string }).priceRange).toBe("$55–$85");
+  });
+
   it("names the motto as the house's promise to its guests", () => {
     expect(data.description).toContain('Its promise to guests: "Your comfort. Our mission."');
   });

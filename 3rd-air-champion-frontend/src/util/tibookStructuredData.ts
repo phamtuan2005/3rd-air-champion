@@ -1,9 +1,10 @@
 import { roomType } from "./types/roomType";
 import { hostType } from "./types/hostType";
-import { bathroomTypeOf, getRoomFacts, getRoomPhotos, houseBathrooms, houseKitchen, houseParking, roomTypeOf } from "./roomFactsData";
-import { priceRangeOf } from "./priceRange";
+import { bathroomTypeOf, getRoomFacts, getRoomPhotos, roomTypeOf } from "./roomFactsData";
+import { priceRangeOf, priceRangeText } from "./priceRange";
 import { bookingActions } from "./tibookForAgents";
 import { roomPageUrl } from "./tibookSite";
+import { HOUSE_AMENITIES, HOUSE_CITY, spanOf } from "./tibookRoomPage";
 
 // TiBook described in schema.org terms, for software rather than people.
 //
@@ -52,7 +53,7 @@ const roomsInOneLine = (rooms: roomType[]) => {
 
 export const tibookStructuredData = (host: hostType | null, rooms: roomType[], pageUrl: string) => {
   const shown = rooms.filter((r) => r.active !== false);
-  const houseFeatures = [houseKitchen, houseParking, houseBathrooms, "Self check-in"];
+  const span = spanOf(shown.map((r) => ({ name: r.name, price: r.price, airbnbUrl: r.airbnbUrl ?? "", photos: [] })));
   const feature = (name: string) => ({ "@type": "LocationFeatureSpecification", name, value: true });
 
   return {
@@ -66,10 +67,12 @@ export const tibookStructuredData = (host: hostType | null, rooms: roomType[], p
       `Its promise to guests: "Your comfort. Our mission." ` +
       roomsInOneLine(shown) +
       `Requests are confirmed by the host by text; the street address is sent once a stay is confirmed.`,
-    // Region only — the address is the guest's once the stay is confirmed.
-    address: { "@type": "PostalAddress", addressRegion: "CA", addressCountry: "US" },
+    // The city and never the street — the address is the guest's once the stay
+    // is confirmed. The city itself is on the room pages and the Airbnb listing.
+    address: { "@type": "PostalAddress", addressLocality: HOUSE_CITY, addressRegion: "CA", addressCountry: "US" },
     areaServed: "Silicon Valley",
-    amenityFeature: houseFeatures.map(feature),
+    amenityFeature: HOUSE_AMENITIES.map(feature),
+    ...(span ? { priceRange: priceRangeText(span) } : {}),
     ...(host?.airbnbRating && host.airbnbReviewCount
       ? {
           aggregateRating: {

@@ -16,7 +16,7 @@ describe("the cancellation deadline for a stay", () => {
     expect(c.refund_if_cancelled_today).toBe("full");
     expect(c.time_zone).toBe("America/Los_Angeles");
     expect(c.in_words).toBe(
-      "Free cancellation until the end of Sun, Jan 24, 2027 (Pacific time). 50% refund if cancelled by the end of Thu, Jan 28, 2027; no refund after that.",
+      "Free cancellation until 11:59 PM Pacific time on Sun, Jan 24, 2027. After that, cancelling by 11:59 PM on Thu, Jan 28, 2027 costs 50% of the stay, and later the full price.",
     );
   });
 
