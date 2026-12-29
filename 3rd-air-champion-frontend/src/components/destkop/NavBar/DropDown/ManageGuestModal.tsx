@@ -255,7 +255,7 @@ const ManageGuestModal = ({
     // so a person looks like a person everywhere in TiMag. Nothing to upload,
     // nothing stored: no photos on a disk whose filling up takes mongod with it,
     // and no guest faces held for a need that does not exist.
-    node: <CleanerAvatar name={g.name} character={g.character} sizeClass="h-8 w-8" />,
+    node: <CleanerAvatar guest name={g.name} character={g.character} sizeClass="h-8 w-8" />,
     rowActive: "bg-gray-50 text-gray-900",
   }));
 
@@ -357,6 +357,7 @@ const ManageGuestModal = ({
                 className="mt-1 flex w-full items-center gap-2 rounded-lg border border-gray-300 px-2.5 py-1.5 text-left"
               >
                 <CleanerAvatar
+                  guest
                   name={selectedGuest?.name ?? ""}
                   character={character}
                   sizeClass="h-8 w-8"
@@ -448,6 +449,7 @@ const ManageGuestModal = ({
                     shut until asked for. */}
                 <div className="mt-1 flex items-center gap-2 rounded-xl border border-gray-200 px-2.5 py-2">
                   <CleanerAvatar
+                    guest
                     name={selectedGuest?.name ?? ""}
                     character={character}
                     sizeClass="h-9 w-9"
@@ -487,6 +489,7 @@ const ManageGuestModal = ({
                         }`}
                       >
                         <CleanerAvatar
+                          guest
                           name={selectedGuest?.name ?? ""}
                           character={preset.character}
                           sizeClass="h-9 w-9"
