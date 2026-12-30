@@ -51,7 +51,7 @@ describe("a room's page", () => {
     expect(trust).toBeGreaterThan(html.indexOf("<h1>"));
     expect(trust).toBeLessThan(html.indexOf('class="photos"'));
     for (const line of TRUST_LINES) expect(html).toContain(`<li>${line}</li>`);
-    expect(html).toContain('<span lang="en">“Best place to stay in the Bay Area! Highly recommend!”</span> — PratikshaMilind, Dec 28, 2026, 5 stars');
+    expect(html).toContain('<span lang="en">“Best place to stay in the Bay Area! Highly recommend!”</span> — Pratiksha Milind, Dec 28, 2026, 5 stars');
   });
 
   it("puts a date on the cancellation deadline, in the house's time", () => {

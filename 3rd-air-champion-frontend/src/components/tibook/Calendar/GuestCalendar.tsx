@@ -824,7 +824,7 @@ const MonthGrid = ({
       isStayNight || isReservedNight ? `font-bold ${theme.surfaceText}` :
       isWishlisted ? struck :
       (status === "available" || status === "partial") ? `font-bold ${theme.textPrimary}` :
-      status === "past"      ? theme.dim :
+      status === "past" || status === "unknown" ? theme.dim :
                                struck,
     ].join(" ");
 

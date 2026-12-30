@@ -83,7 +83,7 @@ export const llmsTxt = (origin: string) => {
   return [
     "# TT House — TiBook",
     "",
-    `> ${HOUSE_LINE} TiBook (${o}/book) is where guests see the rooms, check dates and ask to book. A request for a room that is still free is booked straight away, and the host's phone texts the guest the confirmation.`,
+    `> ${HOUSE_LINE} TiBook (${o}/book) is where guests see the rooms, check dates and ask to book. A request for a room that is still free is booked straight away. Booking confirmed in about 4 minutes, by text.`,
     "",
     `Every room has its own page at ${roomsUrl(o)}/<room>, with photos, beds, the bathroom, amenities, the nightly price range and the cancellation terms. ${roomsUrl(o)}?check_in=yyyy-MM-dd&check_out=yyyy-MM-dd shows which rooms are free on those dates.`,
     "",
@@ -107,7 +107,7 @@ export const llmsTxt = (origin: string) => {
     "- The check-out day is the morning the guest leaves; it is not a night.",
     "- Arriving after midnight belongs to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
     "- Send the room by its name, as listed below or by list_rooms. A guest asking for \"a private room\" can have any of them; ask whether they want their own bathroom.",
-    "- Prices are a nightly range; the host texts the exact price. Quote only what the connector or TiBook shows.",
+    "- Prices are a nightly range; the confirmation text gives the exact price. Quote only what the connector or TiBook shows.",
     // TiBook showed Chill at $55 tonight while every agent was told "a range"
     // and quoted $60–$70 (host, 2026-12-18).
     "- The exception is a last-minute deal: an exact price the host puts on an empty room for tonight or one of the next two nights. TiBook shows it, and list_rooms, check_availability and prepare_booking_request give it for the nights it covers. Quote it as given. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
@@ -143,7 +143,7 @@ export const llmsTxt = (origin: string) => {
     `- ${houseKitchen}.`,
     `- ${houseParking}.`,
     `- ${houseBathrooms}.`,
-    "- Self check-in. The street address is sent once the host confirms the stay.",
+    "- Self check-in. The street address is sent once the stay is confirmed.",
     "",
     "## Links",
     "",
@@ -237,7 +237,7 @@ const bookJsonLd = (origin: string) => {
     "@type": "LodgingBusiness",
     name: "TT House",
     url: `${o}/book`,
-    description: `${HOUSE_LINE} Requests are confirmed by the host by text; the street address is sent once a stay is confirmed.`,
+    description: `${HOUSE_LINE} Booking confirmed in about 4 minutes, by text; the street address is sent once a stay is confirmed.`,
     // The city, as the room pages say it, and never the street.
     address: { "@type": "PostalAddress", addressLocality: HOUSE_CITY, addressRegion: "CA", addressCountry: "US" },
     areaServed: "Silicon Valley",

@@ -137,11 +137,11 @@ export const tt: Record<string, string> = {
   // Says what will happen (the host confirms, then the booking stands) rather
   // than "nothing is booked".
   // Requests book themselves on arrival since 2026-12-17; these say so.
-  "If it's still free when you send this, it's booked for you straight away — {host}'s confirmation comes by text.": "Nếu phòng vẫn còn trống khi bạn gửi, phòng sẽ được đặt cho bạn ngay — {host} sẽ nhắn tin xác nhận.",
+  "If it's still free when you send this, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "Nếu phòng vẫn còn trống khi bạn gửi, phòng sẽ được đặt cho bạn ngay. Đặt phòng được xác nhận trong khoảng 4 phút, qua tin nhắn.",
   "Booked ✓ {room} — {stay} is yours.": "Đã đặt ✓ {room} — {stay} là của bạn.",
-  "{host}'s confirmation comes by text within a few minutes.": "{host} sẽ nhắn tin xác nhận trong vài phút.",
+  "Booking confirmed in about 4 minutes, by text.": "Đặt phòng được xác nhận trong khoảng 4 phút, qua tin nhắn.",
   "You can book any number of nights here, even one.": "Ở đây bạn đặt bao nhiêu đêm cũng được, kể cả một đêm.",
-  "If the room is free, it's booked for you straight away — {host}'s confirmation comes by text.": "Nếu phòng còn trống, phòng sẽ được đặt cho bạn ngay — {host} sẽ nhắn tin xác nhận.",
+  "If the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "Nếu phòng còn trống, phòng sẽ được đặt cho bạn ngay. Đặt phòng được xác nhận trong khoảng 4 phút, qua tin nhắn.",
   "Nothing is booked until {host} confirms — you'll hear back by text.": "Đặt phòng sẽ hoàn tất khi {host} xác nhận — anh ấy sẽ nhắn tin trả lời bạn.",
   "Start over": "Làm lại từ đầu",
   "How many guests? {room} sleeps up to {max}.": "Bạn đi mấy người? {room} ở được tối đa {max} người.",
@@ -224,7 +224,7 @@ export const tt: Record<string, string> = {
   // "Tự nhận phòng" is Airbnb Vietnam's term for self check-in.
   "Every room has self check-in.": "Phòng nào cũng có thể tự nhận phòng.",
   "Your door code and the address come in Your bookings once your stay is confirmed.": "Mã cửa và địa chỉ sẽ hiện trong “Đặt phòng của bạn” ngay khi kỳ lưu trú được xác nhận.",
-  "{host} will confirm your check-in and check-out times with your booking.": "{host} sẽ xác nhận giờ nhận phòng và trả phòng cùng với đặt phòng của bạn.",
+  "For check-in and check-out times, just ask {host}.": "Về giờ nhận phòng và trả phòng, bạn cứ hỏi {host}.",
   // The small-hours rule has already cost the house a room (CLAUDE.md): the
   // capitals stay, as in English.
   "Arriving after midnight? Book the night BEFORE — 1am Tuesday is the Monday night. If you're unsure, {host} will sort it out.": "Đến sau nửa đêm? Hãy đặt đêm HÔM TRƯỚC — 1 giờ sáng thứ Ba là đêm thứ Hai. Nếu chưa chắc, {host} sẽ sắp xếp giúp bạn.",
@@ -233,7 +233,6 @@ export const tt: Record<string, string> = {
   "{host} sorts out payment with you directly — ask about it in a message and you'll have a straight answer.": "{host} sẽ trao đổi việc thanh toán trực tiếp với bạn — bạn cứ nhắn tin hỏi, anh ấy sẽ trả lời rõ ràng.",
   "Tell me the dates — like “Nov 1 for 30 nights” — and I'll check a room is free the whole time.": "Cho mình biết ngày — ví dụ “1 tháng 11, 30 đêm” — mình sẽ kiểm tra có phòng trống suốt thời gian đó không.",
   "The rate for a longer stay is agreed with {host}: send the dates and {host} will come back with one.": "Giá cho kỳ lưu trú dài sẽ thỏa thuận với {host}: bạn gửi ngày, {host} sẽ báo giá lại.",
-  "You can ask for any number of nights here, even one. {host} confirms each request.": "Ở đây bạn đặt bao nhiêu đêm cũng được, kể cả một đêm. {host} sẽ xác nhận từng yêu cầu.",
   "Your prices, agreed with {host}:": "Giá của bạn, đã thỏa thuận với {host}:",
   "The price is something you settle with {host} directly — send your dates and {host} will give you a rate.": "Giá sẽ do bạn thỏa thuận trực tiếp với {host} — bạn gửi ngày, {host} sẽ báo giá cho bạn.",
   "Mini fridge in: {rooms}.": "Tủ lạnh mini có ở: {rooms}.",

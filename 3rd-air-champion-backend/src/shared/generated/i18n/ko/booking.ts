@@ -27,7 +27,7 @@ export const booking: Record<string, string> = {
 
   // ── Success screen ──
   "You're booked!": "예약 완료!",
-  "Your confirmation comes by text within a few minutes. Can't wait to host you!": "몇 분 안에 확정 문자가 갈 거예요. 곧 만나요!",
+  "Booking confirmed in about 4 minutes, by text. Can't wait to host you!": "예약은 약 4분이면 문자로 확정돼요. 곧 만나요!",
   "Request sent!": "요청을 보냈어요!",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "숙박을 확정하기 위해 곧 연락드릴게요. 곧 뵙기를 기다릴게요!",

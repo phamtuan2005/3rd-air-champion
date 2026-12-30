@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canWishListNight, nightStatus } from "./nightStatus";
+import { canWishListNight, nightStatus, openNightsIn } from "./nightStatus";
 import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
 import { bookingType } from "./types/bookingType";
@@ -88,5 +88,40 @@ describe("when a night is offered for the wish list", () => {
     const s = nightStatus(night, [king], new Map(), new Map([[key, new Set([king.id])]]), today);
     expect(s.status).toBe("full");
     expect(canWishListNight(s.status, true)).toBe(false);
+  });
+});
+
+// Anh-Tuan, 2026-12-29: /book said "sold out" and "0 nights open" while Dec 30
+// had one room left. Both lines now come from the one rule.
+describe("while the rooms are still loading", () => {
+  it("does not call a night sold out before it knows the rooms", () => {
+    const s = nightStatus(night, [], new Map(), undefined, today);
+    expect(s.status).toBe("unknown");
+    expect(canWishListNight(s.status, false)).toBe(false);
+  });
+
+  it("still calls a night gone by gone", () => {
+    expect(nightStatus(new Date(2026, 8, 24), [], new Map(), undefined, today).status).toBe("past");
+  });
+});
+
+describe("how many nights of the month are open", () => {
+  const sep = (d: number) => `2026-09-${String(d).padStart(2, "0")}`;
+  const full = day({ bookings: house.map(bookedIn) });
+
+  it("counts exactly the nights the grid offers", () => {
+    // Today is the 25th: 25 to 30 are left, the 26th and 28th are full.
+    const map = new Map([[sep(26), full], [sep(28), full]]);
+    expect(openNightsIn(today, house, map, undefined, today)).toBe(4);
+  });
+
+  it("leaves out nights gone by, even ones with a room free", () => {
+    const map = new Map([[sep(3), day({ bookings: [bookedIn(king)] })], ...[25, 26, 27, 28, 29].map((d) => [sep(d), full] as [string, dayType])]);
+    expect(openNightsIn(today, house, map, undefined, today)).toBe(1);
+  });
+
+  it("counts a held room as taken", () => {
+    const held = new Map([25, 26, 27, 28, 29].map((d) => [sep(d), new Set(["k"])] as [string, Set<string>]));
+    expect(openNightsIn(today, [king], new Map(), held, today)).toBe(1);
   });
 });

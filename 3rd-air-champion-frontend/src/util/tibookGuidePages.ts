@@ -202,7 +202,7 @@ const EN: GuideWords = {
   workSome: (rooms) => `Yes, in ${rooms}: a dedicated workspace and Wifi.`,
   checkInQ: "How does check-in work?",
   checkInA: (host) =>
-    `Every room has self check-in. ${host} confirms check-in and check-out times with the booking, and the street address is sent once your stay is confirmed.`,
+    `Every room has self check-in. The street address is sent once your stay is confirmed. For check-in and check-out times, just ask ${host}.`,
 };
 const ZH: GuideWords = {
   freeOn: (from, to) => `查看${from}至${to}有哪些空房`,
@@ -215,7 +215,7 @@ const ZH: GuideWords = {
   workAll: "有。本页的每个房间都有专用办公区和无线网络。",
   workSome: (rooms) => `有，${rooms} 有专用办公区和无线网络。`,
   checkInQ: "怎么办理入住？",
-  checkInA: (host) => `每个房间都可以自助入住。${host} 会在预订时与您确认入住和退房时间；入住确认后，会把详细地址发给您。`,
+  checkInA: (host) => `每个房间都可以自助入住。入住确认后，会把详细地址发给您。入住和退房时间，请直接问 ${host}。`,
 };
 const wordsFor = (lang: PageLang) => (lang === "zh" ? ZH : EN);
 
@@ -445,9 +445,7 @@ export const renderPrivateBathroomGuide = (input: GuidePageInput) => {
       .join("")}</ul>`,
     `<h2>${esc(t("Book direct"))}</h2>`,
     `<p>${esc(
-      t("TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away and {host} texts you the confirmation.", {
-        host: house.hostFirstName,
-      }),
+      t("TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text."),
     )}</p>`,
     span
       ? `<p>${esc(t("These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.", { range: priceRangeText(span), name: house.hostFirstName }))}</p>`
@@ -480,7 +478,7 @@ export const renderGreatMallGuide = (input: GuidePageInput) => {
 
   const body = [
     `<p>${esc(
-      `TT House is a house in ${HOUSE_CITY}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door. The street address is sent once ${house.hostFirstName} confirms your stay.`,
+      `TT House is a house in ${HOUSE_CITY}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door. The street address is sent once your stay is confirmed.`,
     )}</p>`,
     "<h2>Getting around</h2>",
     placesList(NEAR_THE_HOUSE),

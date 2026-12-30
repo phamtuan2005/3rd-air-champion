@@ -806,7 +806,7 @@ const BookingRequestModal = ({
             <p className={`text-center text-sm ${theme.surfaceMuted} leading-relaxed`}>
               {cartDates.size > 0
                 ? allBooked
-                  ? t("Your confirmation comes by text within a few minutes. Can't wait to host you!")
+                  ? t("Booking confirmed in about 4 minutes, by text. Can't wait to host you!")
                   : t("We'll be in touch shortly to confirm your stay. Can't wait to host you!")
                 : t("We'll let you know as soon as those dates open up!")}
               {hasWishList && cartDates.size > 0 && ` ${t("We'll also notify you if your wish list dates become available.")}`}

@@ -1,5 +1,4 @@
 import React from "react";
-import { MdOutlineSmartphone } from "react-icons/md";
 
 interface AboutProps {
   setIsAboutModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -44,16 +43,10 @@ const About = ({ setIsAboutModalOpen }: AboutProps) => {
           <li>Availability & date-blocking tools with action-item reminders</li>
         </ul>
         <p className="mt-4">
-          For inquiries, please reach out to Anh-Tri Pham:
-          <div className="flex items-center space-x-2">
-            <MdOutlineSmartphone />
-            <a
-              href="tel:+14086096660"
-              className="text-blue-500 underline hover:text-blue-700"
-            >
-              (408) 609-6660
-            </a>
-          </div>
+          {/* The name only. This box is TiMag's, but it ships in the same
+              script every TiBook visitor downloads, so a number here is a
+              public one (Anh-Tuan, 2026-12-29). */}
+          For inquiries, please reach out to Anh-Tri Pham.
         </p>
       </div>
     </div>

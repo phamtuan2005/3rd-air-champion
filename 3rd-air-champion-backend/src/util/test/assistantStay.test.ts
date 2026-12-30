@@ -92,7 +92,7 @@ describe("the read-back the guest sees", () => {
   it("says a free room is booked straight away when requests book themselves", () => {
     const lines = readBack({ ...base, autoBook: true });
     expect(lines[lines.length - 1]).toBe(
-      "If King is still free when this is sent, it is booked for the guest straight away, and Anh-Tuan's confirmation comes by text within a few minutes.",
+      "If King is still free when this is sent, it is booked for the guest straight away. Booking confirmed in about 4 minutes, by text.",
     );
     expect(lines.join("\n")).not.toContain("Nothing is booked");
     expect(lines).toContain("The price is usually $75–$85 a night; Anh-Tuan's confirmation text gives the exact price.");

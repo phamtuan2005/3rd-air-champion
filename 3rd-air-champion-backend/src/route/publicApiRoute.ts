@@ -199,7 +199,7 @@ export const openApi = (origin: string) => ({
       "3. Show the guest the read_back exactly as given and ask them to confirm.",
       "4. Only after the guest says yes, POST /booking-requests/send with the confirmation_id, within 30 minutes.",
       "",
-      "A sent request for a room that is still free is booked straight away (booked: true in the answer), and the host's phone texts the guest the confirmation within a few minutes. If it could not be booked, the host texts the guest instead.",
+      "A sent request for a room that is still free is booked straight away (booked: true in the answer). Booking confirmed in about 4 minutes, by text to the guest's phone. If it could not be booked, the host texts the guest instead.",
       "Prices are a nightly range; the host texts the exact price, which falls inside it. Never quote a figure this API did not give.",
       "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in GET /rooms (last_minute_deals) and in the price GET /availability and POST /booking-requests/prepare give for the nights it covers. Quote it as given. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
       "Cancellation deadlines are whole days in Pacific time (America/Los_Angeles): cancellation.full_refund_until_time is the exact moment.",
