@@ -11,6 +11,8 @@ import Room from "../../model/roomSchema";
 import Guest from "../../model/guestSchema";
 import Day from "../../model/daySchema";
 import PushSubscription from "../../model/pushSubscriptionSchema";
+import CancelledStay from "../../model/cancelledStaySchema";
+import Charge from "../../model/chargeSchema";
 import { createMockHost } from "../../model/test/util/mockHost";
 import { dayResolvers } from "../../graphql/resolvers/day";
 import { addNights, houseToday, keyOf, localDate } from "../../util/houseNights";
@@ -444,16 +446,6 @@ describe("the other alerts", () => {
     expect(alerts[0].body).toContain("Jane Roe");
   });
 
-  it("a cancelled stay still on the calendar is left for the host", async () => {
-    const h = await house();
-    await send(h, BOOKED());
-    await check(h);
-    await send(h, fromApp("Reservation canceled", `Sam cancelled ${span(2)} at Balcony + private bath`));
-    await check(h, true);
-    expect(await nights(h)).toHaveLength(2);
-    expect(last().title).toContain("Sam cancelled");
-  });
-
   it("a line under Checked lately can be deleted, and stays gone", async () => {
     const h = await house();
     await send(h, BOOKED());
@@ -480,5 +472,232 @@ describe("the other alerts", () => {
     await house();
     user = { ...user, role: "TiBook" };
     expect((await request(app).get("/airbnb-alert-host")).status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+// Host, 2026-12-30, about Kain, who cancelled on the day and still blocked Chill:
+// "by default we need to proactive remove the booking from TiMag and the
+// cancelation fee matching to the profit … in order to get more booking ASAP".
+// This replaced a test that a cancelled stay "is left for the host".
+describe("an alert that a guest cancelled", () => {
+  const CANCELLED = (n = 2, from = arrival, title = "Sam canceled their reservation") =>
+    fromApp(title, `They were scheduled for ${span(n, from)} at Balcony + private bath • Smart toilet. We’ve updated your calendar so you can accept new reservations.`);
+  /** A stay as the feed and the host left it, on any night, past ones too. */
+  const stayOn = async (h: House, from: string, n: number, over: Record<string, unknown> = {}) => {
+    const date = (key: string) => new Date(`${key}T00:00:00Z`);
+    for (let i = 0; i < n; i++)
+      await Day.create({
+        calendar: h.calendar,
+        date: date(addNights(from, i)),
+        bookings: [{
+          guest: h.airbnb, room: h.rooms.Queen, alias: "Sam", numberOfGuests: 2, duration: n, airbnbPrice: 147.02,
+          startDate: date(from), endDate: date(addNights(from, n - 1)), description: feed("HMSAMS1111"), ...over,
+        }],
+      });
+    // The alert always comes at least a moment after the stay was written.
+    await new Promise((r) => setTimeout(r, 5));
+  };
+  const card = async () => (await list()).alerts.find((a: any) => a.kind === "cancelled");
+  const act = (id: string, what: string, body: object = {}) => request(app).post(`/airbnb-alert-host/${id}/${what}`).send(body);
+
+  it("takes the stay off at once and asks what AirBnB paid", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, CANCELLED());
+    expect(await nights(h)).toEqual([]);
+    expect(last().title).toContain("Sam cancelled");
+    expect(last().body).toContain("took the stay off Queen, so the room is open again");
+    expect(await card()).toMatchObject({ state: "open", askFee: true, payout: 147.02, canPutBack: true, canRemove: false });
+    await check(h);
+    await check(h, true);
+    expect(alerts).toHaveLength(1);
+    expect(await card()).toMatchObject({ askFee: true });
+  });
+
+  it("also a stay that starts today, which the sync never takes off", async () => {
+    const h = await house();
+    await stayOn(h, houseToday(), 1);
+    await send(h, CANCELLED(1, houseToday()));
+    expect(await nights(h)).toEqual([]);
+  });
+
+  it("also one TiMag put in itself, before AirBnB's calendar had it", async () => {
+    const h = await house();
+    await send(h, BOOKED());
+    expect(await nights(h)).toHaveLength(2);
+    await new Promise((r) => setTimeout(r, 5));
+    await send(h, CANCELLED());
+    await check(h, true);
+    expect(await nights(h)).toEqual([]);
+  });
+
+  it("counts the fee once, in the month they cancelled", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, CANCELLED());
+    const { id } = await card();
+    for (const amount of ["", 0, -5, "abc", 1e9]) expect((await act(id, "fee", { amount })).status).toBe(400);
+    expect((await act(id, "fee", { amount: 73.51 })).status).toBe(200);
+    expect((await act(id, "fee", { amount: 73.51 })).status).toBe(409);
+    const charges: any[] = await Charge.find({ host: h.id }).lean();
+    expect(charges).toHaveLength(1);
+    expect(charges[0]).toMatchObject({
+      alias: "Sam", label: "Cancellation", amount: 73.51, date: houseToday(), paid: true, roomName: "Queen", stayStart: arrival, stayNights: 2,
+    });
+    expect(String(charges[0].guest)).toBe(h.airbnb);
+    expect(await card()).toMatchObject({ state: "done", askFee: false, detail: "$73.51 added to your profit." });
+  });
+
+  it("adds nothing when the host says there is no fee", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, CANCELLED());
+    expect((await act((await card()).id, "dismiss")).status).toBe(200);
+    await check(h, true);
+    expect((await list()).alerts).toEqual([]);
+    expect(await Charge.countDocuments({ host: h.id })).toBe(0);
+    expect(await nights(h)).toEqual([]);
+  });
+
+  it("puts the stay back whole when they are coming after all", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    const before: any[] = await Day.find({ calendar: h.calendar }).sort({ date: 1 }).lean();
+    await send(h, CANCELLED());
+    expect((await act((await card()).id, "restore")).status).toBe(200);
+    const after: any[] = await Day.find({ calendar: h.calendar }).sort({ date: 1 }).lean();
+    expect(after.map((d) => d.bookings)).toEqual(before.map((d) => d.bookings));
+    await check(h, true);
+    expect(await nights(h)).toHaveLength(2);
+  });
+
+  it("does not put it back over a guest who has taken the room since", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, CANCELLED());
+    await direct(h, "Queen");
+    const res = await act((await card()).id, "restore");
+    expect(res.status).toBe(409);
+    expect(res.body.error).toContain("Jane Roe");
+    expect(await nights(h)).toHaveLength(1);
+  });
+
+  it("never takes off a stay by itself on a text, which anyone can send", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, `Airbnb: Reservation canceled. Sam cancelled ${span(2)} at Balcony + private bath.`);
+    await check(h, true);
+    expect(await nights(h)).toHaveLength(2);
+    const a = await card();
+    expect(a).toMatchObject({ state: "open", canRemove: true, askFee: false });
+    expect((await act(a.id, "remove")).status).toBe(200);
+    expect(await nights(h)).toEqual([]);
+    expect(await card()).toMatchObject({ canRemove: false, askFee: true, payout: 147.02 });
+    expect((await act(a.id, "remove")).status).toBe(409);
+  });
+
+  it("asks once when the text and the app both say it", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, CANCELLED());
+    await send(h, `Airbnb: Reservation canceled. Sam cancelled ${span(2)} at Balcony + private bath.`);
+    await check(h, true);
+    expect((await list()).alerts.filter((a: any) => a.state === "open")).toHaveLength(1);
+    expect(alerts).toHaveLength(1);
+  });
+
+  // Somebody may be asleep in the room.
+  it("leaves a stay that has started to the host", async () => {
+    const h = await house();
+    await stayOn(h, addNights(houseToday(), -1), 3);
+    await send(h, CANCELLED(3, addNights(houseToday(), -1)));
+    await check(h, true);
+    expect(await nights(h)).toHaveLength(3);
+    expect(await card()).toMatchObject({ canRemove: true });
+    expect(last().body).toContain("already started");
+  });
+
+  it("does not touch another guest in that room, whoever booked them in", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2, { alias: "Lee" });
+    await send(h, CANCELLED());
+    await check(h, true);
+    expect((await nights(h)).map((n) => n.alias)).toEqual(["Lee", "Lee"]);
+    expect((await card()).detail).toContain("Lee has Queen from that day");
+    expect(await card()).toMatchObject({ canRemove: false });
+  });
+
+  it("never takes off a guest who booked with the house directly", async () => {
+    const h = await house();
+    await direct(h, "Queen");
+    await send(h, CANCELLED(1, arrival, "Jane canceled their reservation"));
+    await check(h, true);
+    expect(await nights(h)).toHaveLength(1);
+  });
+
+  it("asks when the stay has no name, or the alert has none", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2, { alias: "" });
+    // A stay is dated to the second, so it is told from one made after the alert.
+    await send(h, CANCELLED());
+    expect(await nights(h)).toHaveLength(2);
+    expect(await card()).toMatchObject({ canRemove: true });
+    await Day.updateMany({ calendar: h.calendar }, { $set: { "bookings.$[].alias": "Lee" } });
+    await AirbnbText.deleteMany({ host: h.id });
+    await send(h, CANCELLED(2, arrival, "Reservation canceled"));
+    expect(await nights(h)).toHaveLength(2);
+    expect((await card()).detail).toContain("TiMag has Lee there");
+  });
+
+  // The room is sold again within the hour, to somebody else or to the same guest.
+  it("takes off one stay and never the next one in the room", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, CANCELLED());
+    await sync(h, "Queen", 2, "HMNEXT2222");
+    await Day.updateMany({ calendar: h.calendar }, { $set: { "bookings.$[].alias": "Sam" } });
+    const there = (await nights(h)).length;
+    expect(there).toBeGreaterThan(0);
+    await check(h);
+    await check(h, true);
+    expect(await nights(h)).toHaveLength(there);
+  });
+
+  it("remembers the payout of a stay the host had already taken off", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    const day: any = await Day.findOne({ calendar: h.calendar }).lean();
+    await dayResolvers.Mutation.unbookGuest(null, { _id: String(day.bookings[0]._id) } as any);
+    await send(h, CANCELLED());
+    expect(await card()).toMatchObject({ state: "open", askFee: true, payout: 147.02 });
+    // And the sync, which would have brought it back, leaves it out from now on.
+    expect(await CancelledStay.countDocuments({ calendar: h.calendar, code: "HMSAMS1111", stopped: true })).toBe(1);
+  });
+
+  it("says so when AirBnB's calendar still lists the stay hours later", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await send(h, CANCELLED());
+    await act((await card()).id, "fee", { amount: 50 });
+    await CancelledStay.updateMany({}, { $set: { listedAt: new Date(Date.now() + 5 * 60 * 60 * 1000) } });
+    await check(h);
+    expect(alerts).toHaveLength(1);
+    await CancelledStay.updateMany({}, { $set: { listedAt: new Date(Date.now() + 7 * 60 * 60 * 1000) } });
+    await check(h);
+    await check(h);
+    expect(alerts).toHaveLength(2);
+    expect(await card()).toMatchObject({ state: "open", canPutBack: true, askFee: false });
+    expect((await act((await card()).id, "restore")).status).toBe(200);
+    expect(await nights(h)).toHaveLength(2);
+    // The fee was for a cancellation that did not happen.
+    expect(await Charge.countDocuments({ host: h.id })).toBe(0);
+  });
+
+  it("asks for the fee of a stay TiMag never had", async () => {
+    const h = await house();
+    await send(h, CANCELLED());
+    expect(await card()).toMatchObject({ state: "open", askFee: true, payout: 0, canPutBack: false });
+    expect((await act((await card()).id, "fee", { amount: 20 })).status).toBe(200);
+    expect(await Charge.countDocuments({ host: h.id, amount: 20, alias: "Sam" })).toBe(1);
   });
 });

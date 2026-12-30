@@ -568,6 +568,13 @@ const MainView = ({
     };
   }, [hostId, token, chargeMonthKey, badgeTick, isChargesOpen, chargeRetry]);
   const chargesReady = monthCharges?.month === chargeMonthKey;
+  // Something in To Do changed the calendar or the money: a paid stay, or a
+  // cancelled one and its fee. The tick reads the charges again now rather than
+  // at the next poll, so the fee is in the total when the host looks up.
+  const refreshAfterToDo = () => {
+    setIsCalendarLoading(true);
+    setBadgeTick((t) => t + 1);
+  };
   const monthChargeTotal = chargesReady ? monthCharges.total : 0;
 
   // Cleaner labels for the calendar. Only fetched while Clean mode is on, and
@@ -1902,7 +1909,7 @@ const MainView = ({
             hostId={hostId}
             token={token}
             senderName={senderName}
-            onPaid={() => setIsCalendarLoading(true)}
+            onPaid={refreshAfterToDo}
             requestsKey={requestsKey}
             onOpenRequests={() => {
               setIsTodoModalOpen(false);
@@ -2057,7 +2064,7 @@ const MainView = ({
           hostId={hostId}
           token={token}
           senderName={senderName}
-          onPaid={() => setIsCalendarLoading(true)}
+          onPaid={refreshAfterToDo}
           requestsKey={requestsKey}
           onOpenRequests={() => {
             setIsTodoModalOpen(false);

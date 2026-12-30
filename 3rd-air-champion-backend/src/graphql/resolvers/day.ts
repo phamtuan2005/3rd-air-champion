@@ -24,6 +24,7 @@ const SOFA_BED_FROM_GUESTS = 3;
 import { buildDateRange } from "../../util/dateRange";
 import { splitStay } from "../../util/holdSplit";
 import { reservationCode, reservationMatch, sameReservation } from "../../util/reservationCode";
+import { keepStay, oneAirbnbStay } from "../../util/cancelledStays";
 import BookingRequest from "../../model/bookingRequestSchema";
 
 export const dayResolvers = {
@@ -1110,18 +1111,12 @@ export const dayResolvers = {
       // no code and is known by its span.
       const owner = currentBooking && (await Guest.findById(currentBooking.guest));
       if (owner?.name === "AirBnB") {
-        const description = currentBooking!.description ?? "";
-        const stay = {
-          room: currentBooking!.room,
-          ...(reservationCode(description) !== description
-            ? { description: reservationMatch(description) }
-            : {
-                guest: currentBooking!.guest,
-                startDate,
-                endDate,
-                description: description || { $in: ["", null] },
-              }),
-        };
+        const stay = oneAirbnbStay(currentBooking);
+        // Kept first: AirBnB's alert may come after the host has already taken
+        // the stay off, and asks what it paid. Never a reason not to remove it.
+        await keepStay(calendar, _id, "host").catch((error: any) =>
+          console.error("unbookGuest: could not keep the stay:", error?.message ?? error),
+        );
         await Day.updateMany(
           { calendar, bookings: { $elemMatch: stay } },
           { $pull: { bookings: stay } } as any,

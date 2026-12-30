@@ -24,6 +24,14 @@ export interface AirbnbAlertRow {
   canAdd: boolean;
   /** TiMag put the stay on the calendar from this alert and can take it off again. */
   canFree?: boolean;
+  /** A cancelled stay TiMag was not certain about: still on the calendar. */
+  canRemove?: boolean;
+  /** A cancelled stay TiMag took off, that can go back if they are coming after all. */
+  canPutBack?: boolean;
+  /** Waits for what AirBnB paid for the cancellation. */
+  askFee?: boolean;
+  /** What the cancelled stay itself was going to pay, 0 when TiMag never had it. */
+  payout?: number;
   receivedAt: string;
 }
 export interface AirbnbAlertList {
@@ -58,6 +66,12 @@ export const addAlertStay = (id: string, stay: AlertStay, token: string) => post
 /** They were only asking: takes the stay TiMag entered off the calendar. */
 export const freeAlertNight = (id: string, token: string) => post(id, "free", {}, token);
 export const setAlertGuests = (id: string, guests: number, token: string) => post(id, "guests", { guests }, token);
+/** The host says the cancelled stay is this one: takes it off the calendar. */
+export const removeCancelledStay = (id: string, token: string) => post(id, "remove", {}, token);
+/** They are coming after all: puts the cancelled stay back as it was. */
+export const putStayBack = (id: string, token: string) => post(id, "restore", {}, token);
+/** What AirBnB paid for the cancellation, counted in the profit as a guest charge. */
+export const addCancellationFee = (id: string, amount: number, token: string) => post(id, "fee", { amount }, token);
 export const dismissAlert = (id: string, token: string) => post(id, "dismiss", {}, token);
 
 /**
@@ -75,6 +89,15 @@ export const alertsToHandle = (list: AirbnbAlertList) =>
 export const alertCards = (list: AirbnbAlertList) => {
   const waiting = alertsToHandle(list);
   return list.alerts.filter((a) => waiting.includes(a) || a.canFree);
+};
+
+/**
+ * The amount typed as a cancellation fee, 0 when it is not one yet. Cents are
+ * kept: they are the real figure. "$1,204.50" is how AirBnB's page copies.
+ */
+export const feeTyped = (text: string): number => {
+  const plain = text.replace(/[$,\s]/g, "");
+  return /^\d+(\.\d{0,2})?$/.test(plain) ? Number(plain) : 0;
 };
 
 /** What the form still needs before the stay can be added, "" when nothing. */

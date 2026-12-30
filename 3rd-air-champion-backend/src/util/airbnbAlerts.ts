@@ -4,9 +4,12 @@ import AirbnbText from "../model/airbnbTextSchema";
 import Day from "../model/daySchema";
 import Host from "../model/hostSchema";
 import Room from "../model/roomSchema";
+import CancelledStay from "../model/cancelledStaySchema";
+import Charge from "../model/chargeSchema";
 import { dayResolvers } from "../graphql/resolvers/day";
 import { firstNameOf } from "./airbnbNames";
 import { AirbnbAlert } from "./airbnbAlertText";
+import { codeOf, endOf, goneStays, keepStay, putBack } from "./cancelledStays";
 import { addNights, houseToday, keyOf, localDate } from "./houseNights";
 import { whenFree } from "./houseLock";
 import { pushToHost } from "./pushAlert";
@@ -42,8 +45,18 @@ import { pushToHost } from "./pushAlert";
 // host is told, and nothing is taken off: AirBnB often never lists a stay booked
 // at the last minute, and an empty night by mistake is a double booking.
 //
+// A CANCELLATION takes the stay off at once (host, 2026-12-30: "by default we
+// need to proactive remove the booking from TiMag … in order to get more booking
+// ASAP"). It used to be left to AirBnB's calendar, which still listed Kain ten
+// minutes after AirBnB had said the night was open again, and the sync never
+// takes off a stay that starts today. So the one night that most needs selling
+// was the one that stayed blocked. Taking off the wrong stay would sell a room
+// somebody is in, so it happens by itself only when nothing is in doubt
+// (whichCancelled); otherwise the card has a button. Then the card asks what
+// AirBnB paid for it: no alert says, and TiMag never fills in an amount.
+//
 // Nothing here ever writes to a guest or answers a request, and the only stays
-// it takes off are its own.
+// it takes off are its own and those AirBnB says are cancelled.
 
 /** How long AirBnB's calendar gets to catch up before "not there" is an answer. */
 export const SETTLE_MS = 9.5 * 60 * 1000;
@@ -65,6 +78,10 @@ interface Stay {
   feed: boolean;
   fromAlert: boolean;
   numberOfGuests: number;
+  /** The reservation's code, "" when TiMag does not have it. */
+  code: string;
+  /** When it was written on the calendar. */
+  made: number;
 }
 
 /** Every AirBnB stay on the calendar around now, once each. */
@@ -91,6 +108,8 @@ const loadStays = async (host: any, today: string): Promise<Stay[]> => {
         feed: String(b.description ?? "").startsWith("Reservation URL"),
         fromAlert: !!b.fromAlert,
         numberOfGuests: b.numberOfGuests ?? 1,
+        code: codeOf(b),
+        made: mongoose.isValidObjectId(b._id) ? new mongoose.Types.ObjectId(String(b._id)).getTimestamp().getTime() : 0,
       });
     }
   }
@@ -299,6 +318,10 @@ interface Found {
   entered?: boolean;
   /** Buzz the phone: something was done, or waits for the host. */
   tell?: boolean;
+  /** A cancellation: see airbnbTextSchema. */
+  stay?: any;
+  canRemove?: boolean;
+  askFee?: boolean;
 }
 interface Ctx {
   synced: boolean;
@@ -328,7 +351,7 @@ const write = async (host: any, a: any, f: Found) => {
   // Only if it is still as it was read: the host may have tapped meanwhile.
   const saved = await AirbnbText.updateOne(
     { _id: a._id, state: a.state },
-    { $set: { state: f.state, headline: f.headline, detail: f.detail, canAdd: !!f.canAdd, entered: f.entered ?? !!a.entered, seen: true } },
+    { $set: { state: f.state, headline: f.headline, detail: f.detail, canAdd: !!f.canAdd, entered: f.entered ?? !!a.entered, stay: f.stay ?? a.stay ?? null, canRemove: !!f.canRemove, askFee: !!f.askFee, seen: true } },
   );
   if (saved.modifiedCount && f.tell)
     // One tag per alert: the check's word replaces the first one on the phone.
@@ -343,8 +366,7 @@ const arrived = async (host: any, a: any, ctx: Ctx): Promise<Found> => {
   const room = a.room ? ctx.roomName(a.room) : "";
 
   if (a.kind === "other") return { state: "done", headline: a.title || "AirBnB alert", detail: a.body };
-  if (a.kind === "cancelled")
-    return { state: "checking", headline: `${who} cancelled${when ? `, ${when}` : ""}`, detail: "Checking that it comes off the calendar.", tell: true };
+  if (a.kind === "cancelled") return (await handleCancelled(host, a, await loadStays(host, ctx.today), ctx)) ?? { state: "done", headline: a.headline, detail: a.detail };
   if (a.kind === "change")
     return { state: "done", headline: `${who} asked for a change`, detail: `${when ? `${when}. ` : ""}Answer it on AirBnB. TiMag follows AirBnB's calendar.`, tell: true };
 
@@ -440,6 +462,7 @@ const onCalendar = async (host: any, a: any, stay: Stay, ctx: Ctx, tell: boolean
 
 /** Every alert still waiting, against the calendar as it stands. `synced`: AirBnB's calendar was read just now. */
 export const checkAirbnbAlerts = async (host: any, synced: boolean, now = new Date()): Promise<void> => {
+  if (synced) await stillListed(host, now).catch((error: any) => console.error("[AirBnB alert] still listed check failed:", error?.message ?? error));
   const waiting: any[] = await AirbnbText.find({ host: host._id, state: { $in: ["checking", "open"] } })
     .sort({ createdAt: 1 })
     .lean();
@@ -465,6 +488,10 @@ const lookInto = async (host: any, a: any, stays: Stay[], ctx: Ctx): Promise<Fou
   // Its first look is waiting for this very sync to finish. One that never came
   // (the server stopped just then) is done here.
   if (a.state === "checking" && !a.seen) return age < 60_000 ? null : arrived(host, a, ctx);
+  // The stay is off, and the card waits for the host: what AirBnB paid is as
+  // good a question after the night as before it.
+  if (a.kind === "cancelled" && a.stay) return null;
+  if (a.kind === "cancelled" && a.askFee && a.startDate && addNights(a.startDate, a.nights || 1) < ctx.today) return null;
   // Nobody can act on a stay that has been and gone.
   if (a.startDate && addNights(a.startDate, a.nights || 1) < ctx.today) return { state: "done", headline: a.headline, detail: a.detail };
   if (a.entered) return settleEntered(host, a, stays, ctx, age);
@@ -472,17 +499,7 @@ const lookInto = async (host: any, a: any, stays: Stay[], ctx: Ctx): Promise<Fou
   const stay = findStay(a, stays);
   const settled = age >= SETTLE_MS;
 
-  if (a.kind === "cancelled") {
-    if (!a.startDate && !a.guest) return { state: "done", headline: "A reservation was cancelled", detail: "TiMag has read AirBnB's calendar again." };
-    if (!stay) return ctx.synced || settled ? { state: "done", headline: a.headline, detail: "It is not on TiMag's calendar." } : null;
-    if (!settled) return null;
-    return {
-      state: "open",
-      headline: a.headline,
-      detail: `TiMag still has the stay in ${ctx.roomName(stay.room)}. ${stay.feed ? "AirBnB's calendar still lists it. If it stays, take it off yourself." : "It was not entered by AirBnB's calendar, so take it off yourself."}`,
-      tell: a.state === "checking",
-    };
-  }
+  if (a.kind === "cancelled") return handleCancelled(host, a, stays, ctx);
 
   if (stay) {
     const found = await onCalendar(host, a, stay, ctx, a.state === "checking");
@@ -499,6 +516,170 @@ const lookInto = async (host: any, a: any, stays: Stay[], ctx: Ctx): Promise<Fou
   if (!a.canAdd && a.room && a.startDate && a.nights && !(await inTheWay(host, a)))
     return { state: "open", headline: a.headline, detail: `${ctx.roomName(a.room)} is free ${when} now. If ${who} is booked on AirBnB, add the stay.`, canAdd: true };
   return null;
+};
+
+/** After this long an alert may be about an earlier booking than the one on the calendar. */
+const FRESH_MS = DAY_MS;
+
+interface Which {
+  /** The stay on the calendar, with any second copy of it. Empty: it is not there. */
+  copies: Stay[];
+  /** Why TiMag leaves it to the host's tap, "" when it is certain. */
+  doubt: string;
+  /** Kept when it came off, by the sync or by the host's own hand. */
+  gone?: any;
+  /** Who else has the room from that day. */
+  other?: string;
+}
+
+/**
+ * The stay a cancellation is about. Certain only when AirBnB's app names the
+ * guest, the room and the dates, and the stay there is that guest's, has not
+ * started before today and was on the calendar before the alert came: the room
+ * may have been sold again since, to somebody else or to the same guest.
+ */
+const whichCancelled = async (host: any, a: any, stays: Stay[], ctx: Ctx): Promise<Which> => {
+  const gone = await goneStays(host.calendar, a);
+  const exact = !!a.room && !!a.startDate;
+  const here = exact ? stays.filter((s) => s.room === String(a.room) && s.start === a.startDate) : [];
+  // The host took it off, and AirBnB's calendar brought it back, now nameless:
+  // the code says it is the same one.
+  const codes = [a.code, ...gone.filter((g) => g.by === "host").map((g) => g.code)].filter(Boolean);
+  const byCode = here.filter((s) => s.code && codes.includes(s.code));
+  const fits = here.filter((s) => !a.code || !s.code || s.code === a.code);
+  // With no name in the alert, whoever is there: said, never taken off unasked.
+  const named = fits.filter((s) => !a.guest || sameName(s.alias, a.guest));
+  const guess = exact ? null : findStay(a, stays);
+  const arrivedAt = new Date(a.createdAt).getTime();
+  // A nameless stay written after the alert is most likely the next guest's.
+  const nameless = fits.filter((s) => !s.alias && s.made <= arrivedAt);
+  const copies = byCode.length
+    ? [...byCode, ...named.filter((n) => !n.code)] // and the host's own copy of it
+    : named.length
+      ? named
+      : guess
+        ? [guess]
+        : nameless;
+  const s = copies[0];
+  if (!s) return { copies, doubt: "", gone: gone[0], other: here[0] && (here[0].alias || "Another AirBnB guest") };
+
+  const age = ctx.now.getTime() - arrivedAt;
+  const doubt =
+    new Set(copies.map((c) => c.code).filter(Boolean)).size > 1
+      ? "TiMag has more than one reservation there, so it changed nothing. Take the right one off yourself."
+      : a.from !== "app"
+        ? "It came as a text, which anyone can send, so TiMag did not take the stay off by itself."
+        : !exact
+          ? "The alert does not say which room and which dates."
+          : s.start < ctx.today
+            ? "The stay has already started. Make sure nobody is in the room."
+            : age > FRESH_MS
+              ? "The alert is more than a day old. Check on AirBnB that they have not booked again."
+              : byCode.length
+                ? ""
+                : !a.guest
+                  ? `The alert does not name the guest. TiMag has ${s.alias || "no name"} there.`
+                  : !s.alias
+                    ? "The stay has no name in TiMag, so check that it is theirs."
+                    : s.made > arrivedAt || gone.some((g) => g.by === "feed" && g.code !== s.code)
+                      ? "They may have booked again. Check on AirBnB."
+                      : "";
+  return { copies, doubt, gone: gone[0] };
+};
+
+/** Takes a cancelled stay off, for good: the sync leaves it out from here on. */
+const takeOffCancelled = async (host: any, copies: Stay[], alertId: any) => {
+  const kept: any[] = [];
+  for (const s of copies) {
+    const rec = await keepStay(host.calendar, s.id, "alert", alertId);
+    // Never taken off without being kept: the code and the payout go with it.
+    if (!rec) throw new Error("the stay could not be kept");
+    kept.push(rec);
+    await dayResolvers.Mutation.unbookGuest(null, { _id: s.id } as any);
+  }
+  // Typed in by hand AND listed by AirBnB: one stay, whichever has the payout.
+  const main = kept.find((k) => k.code) ?? kept[0];
+  const payout = Math.max(...kept.map((k) => k.payout));
+  if (payout !== main.payout) await CancelledStay.updateOne({ _id: main._id }, { $set: { payout } });
+  return main;
+};
+
+const ASK_FEE = "If AirBnB pays you for it, add the amount to your profit.";
+/** What the calendar looks like once the stay is off. */
+const offNow = async (host: any, s: Stay, room: string) => {
+  const taken = await whoHasRoom(host, s.room, s.start, s.nights);
+  return `TiMag took the stay off ${room}${taken === "blocked" ? ", but the room is blocked in TiMag" : taken ? `. ${taken} has the room` : ", so the room is open again"}.`;
+};
+
+/** A cancellation: take the stay off, or say why not, and ask what AirBnB paid. */
+const handleCancelled = async (host: any, a: any, stays: Stay[], ctx: Ctx): Promise<Found | null> => {
+  const who = a.guest || "A guest";
+  const when = datesInWords(a.startDate, a.nights);
+  const headline = `${who} cancelled${when ? `, ${when}` : ""}`;
+  if (!a.startDate && !a.guest) return { state: "done", headline: "A reservation was cancelled", detail: "TiMag is reading AirBnB's calendar again.", tell: !a.seen };
+
+  // The app and the text say the same thing: one card, one question.
+  const said = ((await AirbnbText.find({
+    _id: { $ne: a._id },
+    host: host._id,
+    kind: "cancelled",
+    startDate: a.startDate,
+    createdAt: { $gte: new Date(new Date(a.createdAt).getTime() - SAME_GUEST_DAYS * DAY_MS) },
+  }).select("guest state stay askFee canRemove dismissed").lean()) as any[]).filter((o) => sameName(o.guest, a.guest));
+
+  const which = await whichCancelled(host, a, stays, ctx);
+  const s = which.copies[0];
+  if (s) {
+    const room = ctx.roomName(s.room);
+    if (which.doubt && said.some((o) => o.state === "open" && o.canRemove)) return { state: "done", headline, detail: "Already on your list." };
+    if (which.doubt)
+      return {
+        state: "open",
+        headline,
+        detail: `${room}, ${datesInWords(s.start, s.nights)}, is still on TiMag's calendar. ${which.doubt}`,
+        canRemove: new Set(which.copies.map((c) => c.code).filter(Boolean)).size <= 1,
+        tell: !a.seen,
+      };
+    const kept = await takeOffCancelled(host, which.copies, a._id);
+    return { state: "open", headline, stay: kept._id, askFee: true, detail: `${await offNow(host, s, room)} ${ASK_FEE}`, tell: true };
+  }
+
+  if (!which.gone && said.some((o) => o.stay || o.askFee || o.dismissed)) return { state: "done", headline, detail: "The stay is off TiMag's calendar." };
+
+  if (which.gone) {
+    await CancelledStay.updateOne(
+      { _id: which.gone._id },
+      // Only the app's word keeps a reservation out of the sync.
+      { $set: { alert: a._id, ...(a.from === "app" ? { stopped: true, stoppedAt: new Date() } : {}) } },
+    );
+    return { state: "open", headline, stay: which.gone._id, askFee: true, detail: `The stay is off TiMag's calendar. ${ASK_FEE}`, tell: !a.seen };
+  }
+  // Asked already. It is looked for again after each sync, in case AirBnB's
+  // calendar brings the stay back.
+  if (a.askFee) return null;
+  if (!a.startDate) return { state: "done", headline, detail: "TiMag does not find their stay on its calendar.", tell: !a.seen };
+  const other = which.other ? ` ${which.other} has ${ctx.roomName(a.room)} from that day, and nothing was changed.` : "";
+  return { state: "open", headline, askFee: true, detail: `TiMag does not find their stay on its calendar.${other} ${ASK_FEE}`, tell: !a.seen };
+};
+
+/** AirBnB's calendar has dropped a cancelled stay by now. One it still lists may not be cancelled at all. */
+const STILL_LISTED_MS = 6 * 60 * 60 * 1000;
+const stillListed = async (host: any, now: Date) => {
+  const kept: any[] = await CancelledStay.find({ calendar: host.calendar, stopped: true, restored: false, warned: false, listedAt: { $ne: null } }).lean();
+  for (const rec of kept) {
+    if (new Date(rec.listedAt).getTime() - new Date(rec.stoppedAt).getTime() < STILL_LISTED_MS) continue;
+    await CancelledStay.updateOne({ _id: rec._id }, { $set: { warned: true } });
+    const a: any = rec.alert && endOf(rec) > houseToday(now) ? await AirbnbText.findById(rec.alert).lean() : null;
+    if (!a) continue;
+    await AirbnbText.updateOne({ _id: a._id }, { $set: { dismissed: false } });
+    await write(host, a, {
+      state: "open",
+      headline: a.headline,
+      detail: "AirBnB's calendar still lists this stay, hours after the alert. Check on AirBnB. If they are coming after all, put the stay back.",
+      askFee: a.askFee,
+      tell: true,
+    });
+  }
 };
 
 /** A stay TiMag entered from an alert, until AirBnB's calendar lists it or the host answers. */
@@ -619,3 +800,76 @@ const addStay = async (host: any, alertId: string, e: Entry): Promise<void> => {
     await Host.updateOne({ _id: host._id }, { $push: { airbnbListingRooms: { listing, room: e.room } } });
   }
 };
+
+/** The host's tap on a cancellation TiMag was not certain about: it is this stay, take it off. */
+export const removeCancelled = (host: any, alertId: string): Promise<void> =>
+  whenFree(String(host._id), async () => {
+    const a: any = await AirbnbText.findOne({ _id: alertId, host: host._id, state: "open", canRemove: true }).lean();
+    if (!a) throw new AlertError("This one was already handled.");
+    const rooms = await activeRooms(host._id);
+    const now = new Date();
+    const ctx: Ctx = { synced: false, now, today: houseToday(now), roomName: (id) => rooms.find((r) => r.id === String(id))?.name ?? "" };
+    const { copies } = await whichCancelled(host, a, await loadStays(host, ctx.today), ctx);
+    if (!copies.length) throw new AlertError("The stay is not on the calendar any more.");
+    const kept = await takeOffCancelled(host, copies, a._id);
+    const detail = `${await offNow(host, copies[0], ctx.roomName(copies[0].room))} ${ASK_FEE}`;
+    await AirbnbText.updateOne({ _id: a._id }, { $set: { canRemove: false, askFee: true, stay: kept._id, detail } });
+  });
+
+const dollars = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * What AirBnB paid for a cancellation, in the host's own figure. A guest charge,
+ * like every fee whose stay is gone (chargeSchema), so it counts in the profit
+ * of the month the guest cancelled in.
+ */
+export const recordCancellationFee = async (host: any, alertId: string, amount: number): Promise<void> => {
+  if (!host.airbnbGuestId) throw new AlertError("AirBnB is not set up on this account.");
+  // Claimed first, so two taps cannot add it twice.
+  const a: any = await AirbnbText.findOneAndUpdate(
+    { _id: alertId, host: host._id, state: "open", askFee: true },
+    { $set: { askFee: false, state: "done", detail: `${dollars(amount)} added to your profit.` } },
+  ).lean();
+  if (!a) throw new AlertError("This one was already handled.");
+  try {
+    const rec: any = a.stay ? await CancelledStay.findById(a.stay).lean() : null;
+    const start = rec?.startDate ?? a.startDate;
+    const nights = rec?.nights ?? a.nights;
+    const room = rec?.room ?? a.room;
+    const roomName = room ? (((await Room.findById(room).select("name").lean()) as any)?.name ?? "") : "";
+    const charge = await Charge.create({
+      host: host._id,
+      guest: host.airbnbGuestId,
+      alias: a.guest || rec?.alias || "",
+      label: "Cancellation",
+      amount,
+      // The day they cancelled, not the day the host got round to this.
+      date: houseToday(new Date(a.createdAt)),
+      note: [roomName, datesInWords(start, nights), "cancelled on AirBnB"].filter(Boolean).join(", "),
+      // AirBnB pays it out by itself: nobody is to be chased for it.
+      paid: true,
+      roomName,
+      stayStart: start ?? "",
+      stayNights: nights ?? 0,
+    });
+    if (rec) await CancelledStay.updateOne({ _id: rec._id }, { $set: { charge: charge._id } });
+  } catch (error) {
+    await AirbnbText.updateOne({ _id: a._id }, { $set: { askFee: true, state: "open", detail: a.detail } });
+    throw error;
+  }
+};
+
+/** The host's tap: they are coming after all. */
+export const putStayBack = (host: any, alertId: string): Promise<void> =>
+  whenFree(String(host._id), async () => {
+    const a: any = await AirbnbText.findOne({ _id: alertId, host: host._id, state: "open", stay: { $ne: null } }).lean();
+    const rec: any = a && (await CancelledStay.findOne({ _id: a.stay, stopped: true, restored: false }).lean());
+    if (!rec) throw new AlertError("This one was already handled.");
+    if (endOf(rec) <= houseToday()) throw new AlertError("That stay is over.");
+    const taken = await whoHasRoom(host, String(rec.room), rec.startDate, rec.nights);
+    if (taken) throw new AlertError(taken === "blocked" ? "That room is blocked on one of those nights." : `${taken} already has that room on one of those nights.`);
+    await putBack(rec);
+    // The fee this card wrote down was for a cancellation that did not happen.
+    if (rec.charge) await Charge.deleteOne({ _id: rec.charge, host: host._id });
+    await AirbnbText.updateOne({ _id: a._id }, { $set: { state: "done", askFee: false, detail: "You put the stay back on the calendar." } });
+  });
