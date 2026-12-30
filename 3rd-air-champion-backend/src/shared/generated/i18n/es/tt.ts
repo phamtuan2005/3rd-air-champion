@@ -45,7 +45,6 @@ export const tt: Record<string, string> = {
   // {what} is a room name, "cualquier habitación", "estas 2 noches" or
   // "2 noches libres" — "Reservar" takes every one without an article.
   "Book {what} →": "Reservar {what} →",
-  "Request {what} →": "Solicitar {what} →",
   "Choose {what}": "Elegir {what}",
   // In brackets, as Korean does: "para 10 oct – 12 oct" needs an article
   // Spanish cannot pick without knowing the span is one day or several.
@@ -129,7 +128,7 @@ export const tt: Record<string, string> = {
   "{stay}. Free for the whole stay: {rooms}. Which room would you like?": "{stay}. Disponibles para toda la estadía: {rooms}. ¿Cuál prefieres?",
   "Check in {in} · check out {out} · {nights}": "Llegada {in} · salida {out} · {nights}",
   "phone ending {digits}": "teléfono terminado en {digits}",
-  "Here's your request — check it, then I'll send it:": "Esta es tu solicitud — revísala y la envío:",
+  "Here's your booking — check it, then I'll book it:": "Esta es tu reserva — revísala y la hago:",
   "{guests} · under {name}, {phone}": "{guests} · a nombre de {name}, {phone}",
   "Includes {days}.": "Incluye {days}.",
   "{host} will text you the price for these nights.": "{host} te enviará el precio de estas noches por mensaje de texto.",
@@ -154,7 +153,7 @@ export const tt: Record<string, string> = {
   "Just me": "Solo yo",
   "What number should {host} text about it, {name}?": "¿A qué número te puede escribir {host}, {name}?",
   "Who should {host} text about it? Type your name and phone number — like “Mai, 408 555 0123”.": "¿A quién debe escribirle {host}? Pon tu nombre y tu teléfono — por ejemplo, “Mai, 408 555 0123”.",
-  "And the name to put the request under?": "¿Y a nombre de quién va la solicitud?",
+  "And the name to put the booking under?": "¿Y a nombre de quién va la reserva?",
   "Heads up — your stay includes {days}, a US holiday. Do you mean to stay that night?": "Un aviso — tu estadía incluye {days}, día festivo en EE. UU. ¿Quieres quedarte esa noche?",
   "Heads up — your stay includes {days}, a US holiday. Do you mean to stay those nights?": "Un aviso — tu estadía incluye {days}, días festivos en EE. UU. ¿Quieres quedarte esas noches?",
   // "la"/"las" are the night(s) — "noche" is feminine.
@@ -172,7 +171,7 @@ export const tt: Record<string, string> = {
   "{room} — {stay}.": "{room} — {stay}.",
   "{room} was taken for some of those nights while we talked — nothing was sent. Want to look at other rooms?": "Mientras hablábamos, reservaron {room} para algunas de esas noches — no se envió nada. ¿Quieres ver otras habitaciones?",
   "What's free then?": "¿Qué hay libre en esas fechas?",
-  "🧪 Test mode — nothing was sent to {host}. This is the request {host} would have received:": "🧪 Modo de prueba — no se envió nada a {host}. Esta es la solicitud que {host} habría recibido:",
+  "🧪 Test mode — nothing was sent to {host}. This is the booking {host} would have received:": "🧪 Modo de prueba — no se envió nada a {host}. Esta es la reserva que {host} habría recibido:",
   "Room: {room}": "Habitación: {room}",
   "Guests: {n}": "Huéspedes: {n}",
   "Name: {name} · {phone}": "Nombre: {name} · {phone}",
@@ -255,10 +254,10 @@ export const tt: Record<string, string> = {
   "{host} can tell you how to get here from the airport or the station.": "{host} te puede decir cómo llegar desde el aeropuerto o la estación.",
   "{host} knows the area best and will answer that — send a message.": "{host} conoce la zona mejor que nadie y te responderá — envíale un mensaje.",
   "{host} lives here and reads every message personally.": "{host} vive aquí y lee cada mensaje personalmente.",
-  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them in {room}, or any room that's free. You check the request before it's sent.": "Dime tus fechas — por ejemplo, “10-12 de octubre”, “este fin de semana” o “3 de noviembre, 2 noches” — y las reservo en {room} o en cualquier habitación libre. Revisas la solicitud antes de que se envíe.",
-  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them. You check the request before it's sent.": "Dime tus fechas — por ejemplo, “10-12 de octubre”, “este fin de semana” o “3 de noviembre, 2 noches” — y las reservo. Revisas la solicitud antes de que se envíe.",
+  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them in {room}, or any room that's free. You check the booking before it's sent.": "Dime tus fechas — por ejemplo, “10-12 de octubre”, “este fin de semana” o “3 de noviembre, 2 noches” — y las reservo en {room} o en cualquier habitación libre. Revisas la reserva antes de que se envíe.",
+  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them. You check the booking before it's sent.": "Dime tus fechas — por ejemplo, “10-12 de octubre”, “este fin de semana” o “3 de noviembre, 2 noches” — y las reservo. Revisas la reserva antes de que se envíe.",
   "Happy to book it for you. Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and how many of you there are.": "Con gusto te hago la reserva. Dime tus fechas — por ejemplo, “10-12 de octubre”, “este fin de semana” o “3 de noviembre, 2 noches” — y cuántas personas son.",
-  "You'll see the whole request before anything is sent.": "Verás la solicitud completa antes de que se envíe nada.",
+  "You'll see the whole booking before anything is sent.": "Verás la reserva completa antes de que se envíe nada.",
   "Hello! Ask me about dates, rooms, parking, check-in — anything about staying here.": "¡Hola! Pregúntame por fechas, habitaciones, estacionamiento, check-in — todo sobre tu estadía aquí.",
   // The motto stays in English, as the house wrote it, and is named as the
   // house's promise to the guest (CLAUDE.md, Tone).
@@ -321,7 +320,7 @@ export const tt: Record<string, string> = {
   // gender, and "hola de nuevo" needs none.
   "Welcome back, {name}.": "Hola de nuevo, {name}.",
   "Welcome back.": "Hola de nuevo.",
-  "Tell TT your dates and it sets up the request — in your usual room when it's free.": "Dile tus fechas a TT y prepara la solicitud — en tu habitación de siempre si está libre.",
+  "Tell TT your dates and it sets up the booking — in your usual room when it's free.": "Dile tus fechas a TT y prepara la reserva — en tu habitación de siempre si está libre.",
   "Dismiss": "Cerrar",
   "Book with TT": "Reservar con TT",
   "TT House's assistant · answers from this page": "Asistente de TT House · responde con lo que dice esta página",
@@ -338,10 +337,10 @@ export const tt: Record<string, string> = {
   ", the room you stayed in last time": ", la habitación donde te quedaste la última vez",
   " — the rooms you stay in, in that order": " — las habitaciones donde sueles quedarte, en ese orden",
   ", your usual room": ", tu habitación de siempre",
-  " — you check the request before it's sent.": " — revisas la solicitud antes de que se envíe.",
+  " — you check the booking before it's sent.": " — revisas la reserva antes de que se envíe.",
   "Hello {name}, TT is your assistant. I will do my best to assist you. What can I do for you today?": "Hola, {name}. TT es tu asistente. Haré todo lo posible por ayudarte. ¿Qué puedo hacer por ti hoy?",
   "Hello, TT is your assistant. I will do my best to assist you. What can I do for you today?": "Hola, TT es tu asistente. Haré todo lo posible por ayudarte. ¿Qué puedo hacer por ti hoy?",
-  "New to TT House? Ask me anything — the rooms, parking, check-in. When you're ready, say “book Oct 10-12” or “book this weekend for 2” and I'll book it for you. You see the whole request before anything is sent.": "¿Primera vez en TT House? Pregúntame lo que quieras — las habitaciones, el estacionamiento, el check-in. Cuando quieras, escribe “reservar 10-12 de octubre” o “reservar este fin de semana para 2 personas” y yo hago la reserva. Verás la solicitud completa antes de que se envíe nada.",
+  "New to TT House? Ask me anything — the rooms, parking, check-in. When you're ready, say “book Oct 10-12” or “book this weekend for 2” and I'll book it for you. You see the whole booking before anything is sent.": "¿Primera vez en TT House? Pregúntame lo que quieras — las habitaciones, el estacionamiento, el check-in. Cuando quieras, escribe “reservar 10-12 de octubre” o “reservar este fin de semana para 2 personas” y yo hago la reserva. Verás la reserva completa antes de que se envíe nada.",
   // The motto stays in English, as the house wrote it, and is named as the
   // house's promise to the guest (CLAUDE.md, Tone).
   "“Your comfort. Our mission.” — TT House's promise to you": "“Your comfort. Our mission.” — la promesa de TT House para ti",

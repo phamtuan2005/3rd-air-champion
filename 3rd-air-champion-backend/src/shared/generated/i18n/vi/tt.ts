@@ -40,7 +40,6 @@ export const tt: Record<string, string> = {
   // {what} is a room name, "bất kỳ phòng nào", "2 đêm này" or "2 đêm còn
   // trống" — "Đặt" takes every one with no article.
   "Book {what} →": "Đặt {what} →",
-  "Request {what} →": "Gửi yêu cầu {what} →",
   "Choose {what}": "Chọn {what}",
   // In brackets, as Spanish and Korean do: reads after a room name without a
   // preposition that would need to know whether the span is one day or several.
@@ -123,7 +122,7 @@ export const tt: Record<string, string> = {
   "{stay}. Free for the whole stay: {rooms}. Which room would you like?": "{stay}. Còn trống cả kỳ lưu trú: {rooms}. Bạn muốn phòng nào?",
   "Check in {in} · check out {out} · {nights}": "Nhận phòng {in} · trả phòng {out} · {nights}",
   "phone ending {digits}": "số điện thoại có đuôi {digits}",
-  "Here's your request — check it, then I'll send it:": "Đây là yêu cầu của bạn — bạn xem lại, rồi mình sẽ gửi:",
+  "Here's your booking — check it, then I'll book it:": "Đây là đặt phòng của bạn — bạn xem lại, rồi mình sẽ đặt:",
   "{guests} · under {name}, {phone}": "{guests} · đứng tên {name}, {phone}",
   "Includes {days}.": "Bao gồm {days}.",
   "{host} will text you the price for these nights.": "{host} sẽ nhắn tin báo giá những đêm này cho bạn.",
@@ -148,7 +147,7 @@ export const tt: Record<string, string> = {
   "Just me": "Chỉ một người",
   "What number should {host} text about it, {name}?": "{name} ơi, {host} nên nhắn tin cho bạn qua số nào?",
   "Who should {host} text about it? Type your name and phone number — like “Mai, 408 555 0123”.": "{host} nên nhắn tin cho ai? Bạn nhập tên và số điện thoại — ví dụ “Mai, 408 555 0123”.",
-  "And the name to put the request under?": "Yêu cầu này đứng tên ai vậy bạn?",
+  "And the name to put the booking under?": "Đặt phòng này đứng tên ai vậy bạn?",
   "Heads up — your stay includes {days}, a US holiday. Do you mean to stay that night?": "Lưu ý — kỳ lưu trú của bạn có {days}, ngày lễ ở Mỹ. Bạn có muốn ở đêm đó không?",
   "Heads up — your stay includes {days}, a US holiday. Do you mean to stay those nights?": "Lưu ý — kỳ lưu trú của bạn có {days}, ngày lễ ở Mỹ. Bạn có muốn ở những đêm đó không?",
   "Yes, keep it": "Có, giữ đêm đó",
@@ -165,7 +164,7 @@ export const tt: Record<string, string> = {
   "{room} — {stay}.": "{room} — {stay}.",
   "{room} was taken for some of those nights while we talked — nothing was sent. Want to look at other rooms?": "Trong lúc chúng ta trò chuyện, {room} đã có người đặt vài đêm trong số đó — chưa có gì được gửi đi. Bạn có muốn xem phòng khác không?",
   "What's free then?": "Những ngày đó còn phòng nào trống?",
-  "🧪 Test mode — nothing was sent to {host}. This is the request {host} would have received:": "🧪 Chế độ thử — chưa gửi gì cho {host}. Đây là yêu cầu {host} sẽ nhận được:",
+  "🧪 Test mode — nothing was sent to {host}. This is the booking {host} would have received:": "🧪 Chế độ thử — chưa gửi gì cho {host}. Đây là đặt phòng {host} sẽ nhận được:",
   "Room: {room}": "Phòng: {room}",
   "Guests: {n}": "Số khách: {n}",
   "Name: {name} · {phone}": "Tên: {name} · {phone}",
@@ -246,10 +245,10 @@ export const tt: Record<string, string> = {
   "{host} can tell you how to get here from the airport or the station.": "{host} có thể chỉ bạn đường đến đây từ sân bay hoặc nhà ga.",
   "{host} knows the area best and will answer that — send a message.": "{host} rành khu này nhất và sẽ trả lời bạn — bạn nhắn tin nhé.",
   "{host} lives here and reads every message personally.": "{host} sống ở đây và tự đọc từng tin nhắn.",
-  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them in {room}, or any room that's free. You check the request before it's sent.": "Cho mình biết ngày của bạn — ví dụ “10-12 tháng 10”, “cuối tuần này” hay “3 tháng 11, 2 đêm” — mình sẽ đặt phòng {room}, hoặc bất kỳ phòng nào còn trống. Bạn sẽ xem lại yêu cầu trước khi gửi.",
-  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them. You check the request before it's sent.": "Cho mình biết ngày của bạn — ví dụ “10-12 tháng 10”, “cuối tuần này” hay “3 tháng 11, 2 đêm” — mình sẽ đặt cho bạn. Bạn sẽ xem lại yêu cầu trước khi gửi.",
+  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them in {room}, or any room that's free. You check the booking before it's sent.": "Cho mình biết ngày của bạn — ví dụ “10-12 tháng 10”, “cuối tuần này” hay “3 tháng 11, 2 đêm” — mình sẽ đặt phòng {room}, hoặc bất kỳ phòng nào còn trống. Bạn sẽ xem lại đặt phòng trước khi gửi.",
+  "Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them. You check the booking before it's sent.": "Cho mình biết ngày của bạn — ví dụ “10-12 tháng 10”, “cuối tuần này” hay “3 tháng 11, 2 đêm” — mình sẽ đặt cho bạn. Bạn sẽ xem lại đặt phòng trước khi gửi.",
   "Happy to book it for you. Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and how many of you there are.": "Mình rất sẵn lòng đặt giúp bạn. Cho mình biết ngày — ví dụ “10-12 tháng 10”, “cuối tuần này” hay “3 tháng 11, 2 đêm” — và bạn đi mấy người.",
-  "You'll see the whole request before anything is sent.": "Bạn sẽ xem toàn bộ yêu cầu trước khi gửi đi.",
+  "You'll see the whole booking before anything is sent.": "Bạn sẽ xem toàn bộ đặt phòng trước khi gửi đi.",
   "Hello! Ask me about dates, rooms, parking, check-in — anything about staying here.": "Xin chào! Hỏi mình về ngày, phòng, chỗ đậu xe, nhận phòng — bất cứ điều gì về việc ở đây.",
   // The motto stays in English, as the house wrote it, and is named as the
   // house's promise to the guest (CLAUDE.md, Tone).
@@ -308,7 +307,7 @@ export const tt: Record<string, string> = {
   "Ask about the rooms, parking or your dates, and TT will walk you through booking.": "Hỏi về phòng, chỗ đậu xe hay ngày bạn muốn, TT sẽ hướng dẫn bạn đặt phòng từng bước.",
   "Welcome back, {name}.": "Chào mừng {name} quay lại.",
   "Welcome back.": "Chào mừng bạn quay lại.",
-  "Tell TT your dates and it sets up the request — in your usual room when it's free.": "Cho TT biết ngày của bạn, TT sẽ soạn sẵn yêu cầu — ở phòng quen của bạn nếu còn trống.",
+  "Tell TT your dates and it sets up the booking — in your usual room when it's free.": "Cho TT biết ngày của bạn, TT sẽ soạn sẵn đặt phòng — ở phòng quen của bạn nếu còn trống.",
   "Dismiss": "Đóng",
   "Book with TT": "Đặt phòng với TT",
   "TT House's assistant · answers from this page": "Trợ lý của TT House · trả lời dựa trên trang này",
@@ -326,10 +325,10 @@ export const tt: Record<string, string> = {
   ", the room you stayed in last time": ", phòng bạn ở lần trước",
   " — the rooms you stay in, in that order": " — những phòng bạn hay ở, theo thứ tự đó",
   ", your usual room": ", phòng quen của bạn",
-  " — you check the request before it's sent.": " — bạn sẽ xem lại yêu cầu trước khi gửi.",
+  " — you check the booking before it's sent.": " — bạn sẽ xem lại đặt phòng trước khi gửi.",
   "Hello {name}, TT is your assistant. I will do my best to assist you. What can I do for you today?": "Chào {name}, mình là TT, trợ lý của bạn. Mình sẽ cố gắng hết sức để giúp bạn. Hôm nay mình có thể giúp gì cho bạn?",
   "Hello, TT is your assistant. I will do my best to assist you. What can I do for you today?": "Xin chào, mình là TT, trợ lý của bạn. Mình sẽ cố gắng hết sức để giúp bạn. Hôm nay mình có thể giúp gì cho bạn?",
-  "New to TT House? Ask me anything — the rooms, parking, check-in. When you're ready, say “book Oct 10-12” or “book this weekend for 2” and I'll book it for you. You see the whole request before anything is sent.": "Lần đầu đến TT House? Hỏi mình bất cứ điều gì — phòng, chỗ đậu xe, nhận phòng. Khi sẵn sàng, bạn nhập “đặt 10-12 tháng 10” hoặc “đặt cuối tuần này cho 2 người” là mình đặt giúp bạn. Bạn sẽ xem toàn bộ yêu cầu trước khi gửi đi.",
+  "New to TT House? Ask me anything — the rooms, parking, check-in. When you're ready, say “book Oct 10-12” or “book this weekend for 2” and I'll book it for you. You see the whole booking before anything is sent.": "Lần đầu đến TT House? Hỏi mình bất cứ điều gì — phòng, chỗ đậu xe, nhận phòng. Khi sẵn sàng, bạn nhập “đặt 10-12 tháng 10” hoặc “đặt cuối tuần này cho 2 người” là mình đặt giúp bạn. Bạn sẽ xem toàn bộ đặt phòng trước khi gửi đi.",
   // The motto stays in English, as the house wrote it, and is named as the
   // house's promise to the guest (CLAUDE.md, Tone).
   "“Your comfort. Our mission.” — TT House's promise to you": "“Your comfort. Our mission.” — lời hứa của TT House dành cho bạn",

@@ -32,7 +32,7 @@ export const booking: Record<string, string> = {
   // ── Success screen ──
   "You're booked!": "Đã đặt phòng!",
   "Booking confirmed in about 4 minutes, by text. Can't wait to host you!": "Đặt phòng được xác nhận trong khoảng 4 phút, qua tin nhắn. Rất mong được đón bạn!",
-  "Request sent!": "Đã gửi yêu cầu!",
+  "Booking sent!": "Đã gửi đặt phòng!",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "Chúng tôi sẽ sớm liên hệ để xác nhận kỳ lưu trú của bạn. Rất mong được đón bạn!",
   "We'll let you know as soon as those dates open up!": "Chúng tôi sẽ báo bạn ngay khi những ngày đó còn trống!",
@@ -64,7 +64,7 @@ export const booking: Record<string, string> = {
   Remove: "Bỏ",
   "Calendar — tap to pick more dates": "Lịch — chạm để chọn thêm ngày",
   "Tap here to browse the calendar": "Chạm vào đây để xem lịch",
-  "Pick your dates and come back to complete your request": "Chọn ngày rồi quay lại để hoàn tất yêu cầu",
+  "Pick your dates and come back to complete your booking": "Chọn ngày rồi quay lại để hoàn tất đặt phòng",
   "Sold-out dates (wish list)": "Ngày đã kín (danh sách yêu thích)",
   "We'll notify you if these open up.": "Chúng tôi sẽ báo bạn nếu những ngày này còn trống.",
   "and / or": "và / hoặc",
@@ -106,12 +106,12 @@ export const booking: Record<string, string> = {
     "Ngày bị gạch hiện đã kín — chúng tôi sẽ theo dõi giúp bạn và báo ngay khi có phòng trống.",
   "The crossed-out dates are full tonight — we'll watch them for you and tell you the moment they open up.":
     "Những ngày bị gạch hiện đã kín — chúng tôi sẽ theo dõi giúp bạn và báo ngay khi có phòng trống.",
-  "All of these are already in your request.": "Tất cả các ngày này đã có trong yêu cầu của bạn.",
+  "All of these are already in your booking.": "Tất cả các ngày này đã có trong đặt phòng của bạn.",
   "We'll pass this on too: \"{text}\"": "Chúng tôi cũng sẽ chuyển lời này: “{text}”",
-  "Request {n} date, watch {m} more": "Gửi yêu cầu {n} ngày, theo dõi thêm {m} ngày",
-  "Request {n} dates, watch {m} more": "Gửi yêu cầu {n} ngày, theo dõi thêm {m} ngày",
-  "Add {n} date to my request": "Thêm {n} ngày vào yêu cầu",
-  "Add {n} dates to my request": "Thêm {n} ngày vào yêu cầu",
+  "Book {n} date, watch {m} more": "Đặt {n} ngày, theo dõi thêm {m} ngày",
+  "Book {n} dates, watch {m} more": "Đặt {n} ngày, theo dõi thêm {m} ngày",
+  "Add {n} date to my booking": "Thêm {n} ngày vào đặt phòng",
+  "Add {n} dates to my booking": "Thêm {n} ngày vào đặt phòng",
   "Watch {n} full date for me": "Theo dõi giúp {n} ngày đã kín",
   "Watch {n} full dates for me": "Theo dõi giúp {n} ngày đã kín",
   Done: "Xong",
@@ -121,7 +121,7 @@ export const booking: Record<string, string> = {
   "We'll text your price and confirmation here": "Chúng tôi sẽ nhắn giá và xác nhận đến số này",
   "Please enter your phone number": "Nhập số điện thoại của bạn",
   "looking up...": "đang tìm...",
-  "Send your request and we'll text you the price and your booking confirmation right away.": "Gửi yêu cầu, chúng tôi sẽ nhắn tin ngay cho bạn giá phòng và xác nhận đặt phòng.",
+  "Book now and we'll text you the price and your booking confirmation right away.": "Đặt ngay, chúng tôi sẽ nhắn tin ngay cho bạn giá phòng và xác nhận đặt phòng.",
   "Also on a chat app? (optional)": "Bạn có dùng ứng dụng nhắn tin không? (không bắt buộc)",
   "Your WeChat ID": "WeChat ID của bạn",
   "Your Messenger username": "Tên người dùng Messenger của bạn",
@@ -157,7 +157,7 @@ export const booking: Record<string, string> = {
   "Hide ▴": "Ẩn ▴",
   "Details ▾": "Chi tiết ▾",
   "Sending...": "Đang gửi...",
-  "Send My Request": "Gửi yêu cầu",
+  "Book Now": "Đặt ngay",
 
   // ── Cancellation policy ──
   "Free cancellation up to {days} days before check-in": "Hủy miễn phí trước ngày nhận phòng {days} ngày",

@@ -98,8 +98,8 @@ export const sheets: Record<string, string> = {
   // ── A wished-for night is free (WishFreeCard) ────────────────────────────
   "A night you wished for is free": "Una noche de tu lista de deseos está libre",
   "Nights you wished for are free": "Hay noches de tu lista de deseos libres",
-  "Rooms go to whoever asks first. Book it puts these nights into your request — you check it and send it.":
-    "La habitación es para quien la pide primero. “Reservar” pone estas noches en tu solicitud — tú la revisas y la envías.",
+  "Rooms go to whoever books first. Book it puts these nights into your booking — you check it and book.":
+    "La habitación es para quien reserva primero. “Reservar” pone estas noches en tu reserva — tú la revisas y reservas.",
   "Book it": "Reservar",
 
   // ── Chat with the host (HostChatSheet) ───────────────────────────────────
@@ -166,10 +166,10 @@ export const sheets: Record<string, string> = {
   " — {room} is already booked {taken} of the next {known} weeks on those nights":
     " — {room} ya está ocupada esas noches en {taken} de las próximas {known} semanas",
   "Untick any week you won't need.": "Desmarca las semanas que no necesites.",
-  "Request {n} stay": "Solicitar {n} estadía",
-  "Request {n} stays": "Solicitar {n} estadías",
-  "Request all {n} stay": "Solicitar {n} estadía",
-  "Request all {n} stays": "Solicitar las {n} estadías",
+  "Book {n} stay": "Reservar {n} estadía",
+  "Book {n} stays": "Reservar {n} estadías",
+  "Book all {n} stay": "Reservar {n} estadía",
+  "Book all {n} stays": "Reservar las {n} estadías",
   "All selected": "Todas seleccionadas",
   "None selected": "Ninguna seleccionada",
   "{k} of {n} nights selected": "{k} de {n} noches seleccionadas",
@@ -185,8 +185,8 @@ export const sheets: Record<string, string> = {
   "adds to your {days} stay": "completa tu estadía del {days}",
   " — in {room}, as {theirs} is taken that night": " — en {room}, porque {theirs} está ocupada esa noche",
   "your room": "tu habitación",
-  "You'll see the request before anything is sent — each stay goes to the host on its own.":
-    "Verás la solicitud antes de que se envíe nada — cada estadía le llega al anfitrión por separado.",
+  "You'll check the booking before anything is sent — each stay is booked on its own.":
+    "Revisarás la reserva antes de que se envíe nada — cada estadía se reserva por separado.",
   "Not now": "Ahora no",
   Resize: "Cambiar tamaño",
   "Stays TT lined up for you": "Estadías que TT preparó para ti",

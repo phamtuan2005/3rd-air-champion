@@ -92,7 +92,7 @@ router.get("/", (_req, res) => {
     openapi: `${publicApiUrl(origin)}/openapi.json`,
     rooms_page: roomsUrl(origin),
     mcp_connector: connectorUrl(origin),
-    booking: "A sent request for a room that is still free is booked straight away; the confirmation is texted to the guest's phone.",
+    booking: "A room that is still free is booked straight away when sent; the confirmation is texted to the guest's phone.",
   });
 });
 
@@ -191,7 +191,7 @@ export const openApi = (origin: string) => ({
       'TT House is a five-room short-stay house in Silicon Valley, California, where the host lives. Its promise to guests: "Your comfort. Our mission."',
       TRUST_IN_ONE_LINE,
       "",
-      "No sign-in. Read the rooms, check a stay's availability, price and cancellation deadline, and send the host a booking request for a guest.",
+      "No sign-in. Read the rooms, check a stay's availability, price and cancellation deadline, and book it for a guest.",
       "",
       "How to book for a guest:",
       "1. GET /availability with the check-in day and the check-out day (the morning the guest leaves; it is not a night).",
@@ -199,11 +199,11 @@ export const openApi = (origin: string) => ({
       "3. Show the guest the read_back exactly as given and ask them to confirm.",
       "4. Only after the guest says yes, POST /booking-requests/send with the confirmation_id, within 30 minutes.",
       "",
-      "A sent request for a room that is still free is booked straight away (booked: true in the answer). Booking confirmed in about 4 minutes, by text to the guest's phone. If it could not be booked, the host texts the guest instead.",
+      "A room that is still free is booked straight away when sent (booked: true in the answer). Booking confirmed in about 4 minutes, by text to the guest's phone. If it could not be booked, the host texts the guest instead.",
       "Prices are a nightly range; the host texts the exact price, which falls inside it. Never quote a figure this API did not give.",
       "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in GET /rooms (last_minute_deals) and in the price GET /availability and POST /booking-requests/prepare give for the nights it covers. Quote it as given. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
       "Cancellation deadlines are whole days in Pacific time (America/Los_Angeles): cancellation.full_refund_until_time is the exact moment.",
-      `Arrivals after midnight belong to the night before. Up to ${MAX_NIGHTS} nights per request.`,
+      `Arrivals after midnight belong to the night before. Up to ${MAX_NIGHTS} nights per booking.`,
       `The same actions are available as an MCP connector at ${connectorUrl(origin)}.`,
     ].join("\n"),
   },
@@ -309,7 +309,7 @@ export const openApi = (origin: string) => ({
           },
         },
         responses: {
-          200: json("The request read back, or (need_room_choice) the rooms to ask the guest about.", {
+          200: json("The booking read back, or (need_room_choice) the rooms to ask the guest about.", {
             type: "object",
             properties: {
               confirmation_id: { type: "string" },
@@ -328,7 +328,7 @@ export const openApi = (origin: string) => ({
     "/booking-requests/send": {
       post: {
         operationId: "sendBookingRequest",
-        summary: "Send a prepared request to the host. ONLY after the guest has seen the read_back and said yes.",
+        summary: "Book a prepared stay. ONLY after the guest has seen the read_back and said yes.",
         requestBody: {
           required: true,
           content: {

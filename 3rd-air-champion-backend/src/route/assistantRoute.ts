@@ -349,7 +349,7 @@ const INSTRUCTIONS = [
   "",
   // Requests are booked as they arrive since 2026-12-17 (util/autoBookRequest);
   // this said "a sent request is not a booking" until then.
-  "A sent request for a room that is still free is booked straight away. Booking confirmed in about 4 minutes, by text to the guest's phone. send_booking_request says which happened (booked); if it could not be booked, the host texts the guest instead.",
+  "A room that is still free is booked straight away when sent. Booking confirmed in about 4 minutes, by text to the guest's phone. send_booking_request says which happened (booked); if it could not be booked, the host texts the guest instead.",
   "Arrivals after midnight belong to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
   "Prices are a nightly range; the confirmation text gives the exact price. Never quote a figure the tools did not give.",
   // The host's $55 deal on Chill tonight was on TiBook and nowhere here
@@ -752,7 +752,7 @@ const buildServer = (ip: string) => {
   register(
     "prepare_booking_request",
     {
-      title: "Prepare a booking request",
+      title: "Prepare a booking",
       description:
         "Checks a stay and returns it read back in words, with a confirmation_id. Nothing is sent. Show the guest the read_back exactly as given; call send_booking_request only after they confirm it.",
       inputSchema: {
@@ -777,9 +777,9 @@ const buildServer = (ip: string) => {
   register(
     "send_booking_request",
     {
-      title: "Send the booking request",
+      title: "Book the stay",
       description:
-        "Sends a prepared request to the host. Call it ONLY after the guest has seen the read_back and said yes. A room still free is booked straight away (booked: true) and the confirmation is texted to the guest; otherwise the host texts the guest.",
+        "Books the prepared stay. Call it ONLY after the guest has seen the read_back and said yes. A room still free is booked straight away (booked: true) and the confirmation is texted to the guest; otherwise the host texts the guest.",
       inputSchema: {
         confirmation_id: z.string().max(64).describe("The confirmation_id prepare_booking_request returned."),
       },
@@ -827,7 +827,7 @@ router.get("/mcp", (req: Request, res: any) => {
     what: `An MCP server (Streamable HTTP) for AI assistants booking a stay at ${HOUSE_NAME}, a five-room house in Silicon Valley. No sign-in. ${TRUST_IN_ONE_LINE}`,
     how: "Add this address to your assistant as a custom MCP connector, then send JSON-RPC by POST.",
     tools: ["list_rooms", "check_availability", "house_info", "prepare_booking_request", "send_booking_request"],
-    booking: "A sent request for a room that is still free is booked straight away; the confirmation is texted to the guest's phone.",
+    booking: "A room that is still free is booked straight away when sent; the confirmation is texted to the guest's phone.",
   });
 });
 

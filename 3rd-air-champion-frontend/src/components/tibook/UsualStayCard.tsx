@@ -486,8 +486,8 @@ const UsualStayCard = ({
         >
           {t(
             allOn
-              ? chosen.length === 1 ? "Request all {n} stay" : "Request all {n} stays"
-              : chosen.length === 1 ? "Request {n} stay" : "Request {n} stays",
+              ? chosen.length === 1 ? "Book all {n} stay" : "Book all {n} stays"
+              : chosen.length === 1 ? "Book {n} stay" : "Book {n} stays",
             { n: chosen.length },
           )}
         </button>
@@ -634,7 +634,7 @@ const UsualStayCard = ({
           })}
         </div>
 
-        <p className={`mt-3 text-xs ${theme.surfaceMuted}`}>{t("You'll see the request before anything is sent — each stay goes to the host on its own.")}</p>
+        <p className={`mt-3 text-xs ${theme.surfaceMuted}`}>{t("You'll check the booking before anything is sent — each stay is booked on its own.")}</p>
         <button type="button" onClick={onClose} className={`mt-3 w-full rounded-xl py-2.5 text-base font-semibold ${theme.surfaceMuted}`}>
           {t("Not now")}
         </button>

@@ -484,7 +484,7 @@ export const renderGreatMallGuide = (input: GuidePageInput) => {
     placesList(NEAR_THE_HOUSE),
     anyTimed(NEAR_THE_HOUSE)
       ? `<p>${esc(`Drive times from the house, as ${house.hostFirstName} has measured them. Traffic at rush hour can add to them.`)}</p>`
-      : `<p>${esc(`${house.hostFirstName} can tell you how to get anywhere on this list from the house; ask when you send your request.`)}</p>`,
+      : `<p>${esc(`${house.hostFirstName} can tell you how to get anywhere on this list from the house; ask when you book.`)}</p>`,
     `<p>${esc(t(houseParking))}.</p>`,
     span
       ? `<p>${esc(`The rooms are ${priceRangeText(span)} a night. Tell ${house.hostFirstName} your dates and you'll find a price that works for you both.`)}</p>`

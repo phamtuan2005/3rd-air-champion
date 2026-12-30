@@ -29,8 +29,8 @@ export const shell: Record<string, string> = {
     "và tên của bạn trong bộ nhớ của trình duyệt này, ngay trên điện thoại hoặc máy tính của bạn. Lần sau mở TiBook, các kỳ lưu trú, danh sách yêu thích và giá của bạn đã có sẵn ở đây.",
   "It stays on this device — it isn't a tracking cookie and no one else can read it.":
     "Thông tin chỉ nằm trên thiết bị này — đây không phải cookie theo dõi và không ai khác đọc được.",
-  "Your booking request reaches the house either way — this is only about saving you the typing next visit.":
-    "Dù chọn thế nào, yêu cầu đặt phòng của bạn vẫn đến được với chúng tôi — việc này chỉ giúp bạn khỏi phải nhập lại vào lần sau.",
+  "Your booking reaches the house either way — this is only about saving you the typing next visit.":
+    "Dù chọn thế nào, đặt phòng của bạn vẫn đến được với chúng tôi — việc này chỉ giúp bạn khỏi phải nhập lại vào lần sau.",
   "Change your mind whenever you like: \"Not you?\" in Your Bookings clears your number and this choice from this device, and we'll ask again next time.":
     "Bạn có thể đổi ý bất cứ lúc nào: nút \"Không phải bạn?\" trong Đặt phòng của bạn sẽ xóa số điện thoại và lựa chọn này khỏi thiết bị, và lần sau chúng tôi sẽ hỏi lại.",
   "Yes, remember me": "Có, hãy nhớ tôi",
@@ -247,7 +247,7 @@ export const shell: Record<string, string> = {
   "Stays TT lined up for you": "Các kỳ lưu trú TT đã chuẩn bị cho bạn",
   "stay": "kỳ lưu trú",
   "stays": "kỳ lưu trú",
-  "Request a Booking": "Gửi yêu cầu đặt phòng",
+  "Book": "Đặt phòng",
   // Fallback for the guest's first name in a narrow chip, and the label on
   // the guest's own chat bubbles.
   "You": "Bạn",
@@ -264,7 +264,7 @@ export const shell: Record<string, string> = {
   "Show the rooms": "Xem các phòng",
   "Open the calendar": "Mở lịch",
   "No host selected": "Chưa chọn chủ nhà",
-  "Review Request": "Xem lại yêu cầu",
+  "Review Booking": "Xem lại đặt phòng",
   "Book another room": "Đặt thêm phòng khác",
   "Open Your Bookings with your phone number first, then try again.":
     "Hãy mở Đặt phòng của bạn bằng số điện thoại trước, rồi thử lại nhé.",

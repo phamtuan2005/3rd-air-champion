@@ -34,7 +34,7 @@ export const pages: Record<string, string> = {
   // Why a guest can trust the house (util/tibookTrust): on /book and every public page.
   "500 guest reviews · Superhost · Host lives in the house": "500 Gästebewertungen · Superhost · Der Gastgeber wohnt im Haus",
   "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Von der Stadt Milpitas für die Kurzzeitvermietung genehmigt, Genehmigung verlängert bis 31. Dezember 2027",
-  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "Direktbuchung in etwa 4 Minuten bestätigt: anfragen, bezahlen, Bestätigung per SMS. Keine Plattformgebühr.",
+  "Direct booking confirmed in about 4 minutes — book, pay, get the confirmation text. No platform fee.": "Direktbuchung in etwa 4 Minuten bestätigt: buchen, bezahlen, Bestätigung per SMS. Keine Plattformgebühr.",
   "Pratiksha Milind, Dec 28, 2026, 5 stars": "Pratiksha Milind, 28. Dezember 2026, 5 Sterne",
   "Why guests trust TT House": "Warum Gäste TT House vertrauen",
 };

@@ -18,7 +18,7 @@ export const booking: Record<string, string> = {
   // ── Success screen ──
   "You're booked!": "Du bist gebucht!",
   "Booking confirmed in about 4 minutes, by text. Can't wait to host you!": "Buchung in etwa 4 Minuten per SMS bestätigt. Wir freuen uns auf dich!",
-  "Request sent!": "Anfrage gesendet!",
+  "Booking sent!": "Buchung gesendet!",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "Wir melden uns gleich, um deinen Aufenthalt zu bestätigen. Wir freuen uns schon auf dich!",
   "We'll let you know as soon as those dates open up!": "Wir sagen dir Bescheid, sobald diese Tage frei werden!",
@@ -50,7 +50,7 @@ export const booking: Record<string, string> = {
   Remove: "Entfernen",
   "Calendar — tap to pick more dates": "Kalender – tippen, um weitere Tage zu wählen",
   "Tap here to browse the calendar": "Tippe hier, um im Kalender zu stöbern",
-  "Pick your dates and come back to complete your request": "Wähl deine Reisedaten und komm zurück, um deine Anfrage abzuschließen",
+  "Pick your dates and come back to complete your booking": "Wähl deine Reisedaten und komm zurück, um deine Buchung abzuschließen",
   "Sold-out dates (wish list)": "Ausgebuchte Tage (Wunschliste)",
   "We'll notify you if these open up.": "Wir sagen dir Bescheid, wenn diese frei werden.",
   "and / or": "und / oder",
@@ -90,12 +90,12 @@ export const booking: Record<string, string> = {
     "Der durchgestrichene Tag ist im Moment ausgebucht – wir behalten ihn für dich im Blick und sagen dir sofort Bescheid, wenn er frei wird.",
   "The crossed-out dates are full tonight — we'll watch them for you and tell you the moment they open up.":
     "Die durchgestrichenen Tage sind im Moment ausgebucht – wir behalten sie für dich im Blick und sagen dir sofort Bescheid, wenn sie frei werden.",
-  "All of these are already in your request.": "Die sind alle schon in deiner Anfrage.",
+  "All of these are already in your booking.": "Die sind alle schon in deiner Buchung.",
   "We'll pass this on too: \"{text}\"": "Das geben wir auch weiter: „{text}“",
-  "Request {n} date, watch {m} more": "{n} Tag anfragen, {m} weitere beobachten",
-  "Request {n} dates, watch {m} more": "{n} Tage anfragen, {m} weitere beobachten",
-  "Add {n} date to my request": "{n} Tag zu meiner Anfrage hinzufügen",
-  "Add {n} dates to my request": "{n} Tage zu meiner Anfrage hinzufügen",
+  "Book {n} date, watch {m} more": "{n} Tag buchen, {m} weitere beobachten",
+  "Book {n} dates, watch {m} more": "{n} Tage buchen, {m} weitere beobachten",
+  "Add {n} date to my booking": "{n} Tag zu meiner Buchung hinzufügen",
+  "Add {n} dates to my booking": "{n} Tage zu meiner Buchung hinzufügen",
   "Watch {n} full date for me": "{n} ausgebuchten Tag für mich beobachten",
   "Watch {n} full dates for me": "{n} ausgebuchte Tage für mich beobachten",
   Done: "Fertig",
@@ -105,7 +105,7 @@ export const booking: Record<string, string> = {
   "We'll text your price and confirmation here": "Hierhin schicken wir dir Preis und Bestätigung per SMS",
   "Please enter your phone number": "Gib bitte deine Telefonnummer ein",
   "looking up...": "wird gesucht …",
-  "Send your request and we'll text you the price and your booking confirmation right away.": "Schick deine Anfrage ab, und wir schicken dir den Preis und deine Buchungsbestätigung sofort per SMS.",
+  "Book now and we'll text you the price and your booking confirmation right away.": "Buch jetzt, und wir schicken dir den Preis und deine Buchungsbestätigung sofort per SMS.",
   "Also on a chat app? (optional)": "Auch in einer Chat-App? (optional)",
   "Your WeChat ID": "Deine WeChat-ID",
   "Your Messenger username": "Dein Messenger-Benutzername",
@@ -137,7 +137,7 @@ export const booking: Record<string, string> = {
   "Hide ▴": "Ausblenden ▴",
   "Details ▾": "Details ▾",
   "Sending...": "Wird gesendet …",
-  "Send My Request": "Anfrage senden",
+  "Book Now": "Jetzt buchen",
 
   // ── Cancellation policy ──
   "Free cancellation up to {days} days before check-in": "Kostenlose Stornierung bis {days} Tage vor dem Check-in",

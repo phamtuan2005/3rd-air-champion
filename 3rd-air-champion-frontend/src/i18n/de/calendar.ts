@@ -7,7 +7,7 @@ export const calendar: Record<string, string> = {
   "Show the calendar as": "Kalender anzeigen als",
   "Show the calendar as a month": "Kalender als Monat anzeigen",
   "Show the calendar as a list of days": "Kalender als Tagesliste anzeigen",
-  "Request a Booking": "Buchung anfragen",
+  "Book": "Buchen",
   "All rooms": "Alle Zimmer",
 
   // Weekday header. The first letter of each is the narrow header on a phone

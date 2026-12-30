@@ -571,7 +571,7 @@ export const summaryLines = (d: TTBookingDraft, room: TTRoom, ctx: AskTTContext)
   const host = ctx.hostFirstName;
   const holidays = holidaysIn(d.dates);
   return [
-    t("Here's your request — check it, then I'll send it:"),
+    t("Here's your booking — check it, then I'll book it:"),
     `${room.name} · ${stayLine(d.dates)}`,
     t("{guests} · under {name}, {phone}", { guests: plural(d.party ?? 1, "guest"), name: d.name.trim(), phone: phoneHint(d.phone) }),
     ...(holidays.length > 0

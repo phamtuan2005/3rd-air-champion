@@ -28,7 +28,7 @@ export const booking: Record<string, string> = {
   // ── Success screen ──
   "You're booked!": "预订成功！",
   "Booking confirmed in about 4 minutes, by text. Can't wait to host you!": "预订约4分钟即可确认，以短信通知。期待您的到来！",
-  "Request sent!": "申请已发送！",
+  "Booking sent!": "预订已发送！",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "我们会尽快与您联系，确认您的住宿。期待您的到来！",
   "We'll let you know as soon as those dates open up!": "这些日期一有空房，我们会马上通知您！",
@@ -60,7 +60,7 @@ export const booking: Record<string, string> = {
   Remove: "移除",
   "Calendar — tap to pick more dates": "日历：点按选择更多日期",
   "Tap here to browse the calendar": "点按这里浏览日历",
-  "Pick your dates and come back to complete your request": "选好日期后回到这里，完成您的申请",
+  "Pick your dates and come back to complete your booking": "选好日期后回到这里，完成您的预订",
   "Sold-out dates (wish list)": "满房日期（心愿单）",
   "We'll notify you if these open up.": "这些日期一有空房，我们会通知您。",
   "and / or": "和/或",
@@ -100,12 +100,12 @@ export const booking: Record<string, string> = {
     "划掉的日期目前已满，我们会替您留意，一有空房立刻通知您。",
   "The crossed-out dates are full tonight — we'll watch them for you and tell you the moment they open up.":
     "划掉的日期目前已满，我们会替您留意，一有空房立刻通知您。",
-  "All of these are already in your request.": "这些日期都已在您的申请中。",
+  "All of these are already in your booking.": "这些日期都已在您的预订中。",
   "We'll pass this on too: \"{text}\"": "我们也会转达这段话：“{text}”",
-  "Request {n} date, watch {m} more": "申请{n}天，再留意{m}天",
-  "Request {n} dates, watch {m} more": "申请{n}天，再留意{m}天",
-  "Add {n} date to my request": "把{n}天加入我的申请",
-  "Add {n} dates to my request": "把{n}天加入我的申请",
+  "Book {n} date, watch {m} more": "预订{n}天，再留意{m}天",
+  "Book {n} dates, watch {m} more": "预订{n}天，再留意{m}天",
+  "Add {n} date to my booking": "把{n}天加入我的预订",
+  "Add {n} dates to my booking": "把{n}天加入我的预订",
   "Watch {n} full date for me": "替我留意{n}个满房日期",
   "Watch {n} full dates for me": "替我留意{n}个满房日期",
   Done: "完成",
@@ -115,7 +115,7 @@ export const booking: Record<string, string> = {
   "We'll text your price and confirmation here": "我们会把价格和确认短信发到这个号码",
   "Please enter your phone number": "请输入您的电话号码",
   "looking up...": "查询中…",
-  "Send your request and we'll text you the price and your booking confirmation right away.": "提交申请后，我们会立即通过短信把价格和预订确认发给您。",
+  "Book now and we'll text you the price and your booking confirmation right away.": "立即预订后，我们会马上通过短信把价格和预订确认发给您。",
   "Also on a chat app? (optional)": "也在用聊天软件吗？（选填）",
   "Your WeChat ID": "您的微信号",
   "Your Messenger username": "您的 Messenger 用户名",
@@ -147,7 +147,7 @@ export const booking: Record<string, string> = {
   "Hide ▴": "隐藏 ▴",
   "Details ▾": "详情 ▾",
   "Sending...": "发送中…",
-  "Send My Request": "发送我的申请",
+  "Book Now": "立即预订",
 
   // ── Cancellation policy ──
   "Free cancellation up to {days} days before check-in": "入住前{days}天可免费取消",

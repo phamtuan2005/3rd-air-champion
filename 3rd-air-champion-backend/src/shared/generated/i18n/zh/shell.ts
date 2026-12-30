@@ -27,8 +27,8 @@ export const shell: Record<string, string> = {
     "和您的姓名保存在您自己手机或电脑的浏览器存储中。下次打开 TiBook 时，您的住宿、心愿单和价格都会直接显示。",
   "It stays on this device — it isn't a tracking cookie and no one else can read it.":
     "这些信息只保留在这台设备上，不是跟踪 Cookie，其他人也无法读取。",
-  "Your booking request reaches the house either way — this is only about saving you the typing next visit.":
-    "无论您如何选择，预订申请都会送达我们。这里只是为了让您下次不必重新输入。",
+  "Your booking reaches the house either way — this is only about saving you the typing next visit.":
+    "无论您如何选择，预订都会送达我们。这里只是为了让您下次不必重新输入。",
   "Change your mind whenever you like: \"Not you?\" in Your Bookings clears your number and this choice from this device, and we'll ask again next time.":
     "您可以随时改变主意：在“您的预订”中点按“不是您？”，即可清除这台设备上的号码和此项选择，下次我们会再次询问。",
   "Yes, remember me": "好的，记住我",
@@ -227,7 +227,7 @@ export const shell: Record<string, string> = {
   "Stays TT lined up for you": "TT 为您安排的住宿",
   "stay": "次住宿",
   "stays": "次住宿",
-  "Request a Booking": "申请预订",
+  "Book": "预订",
   "You": "您",
 
   // TiBook page
@@ -242,7 +242,7 @@ export const shell: Record<string, string> = {
   "Show the rooms": "显示房间",
   "Open the calendar": "打开日历",
   "No host selected": "未选择房东",
-  "Review Request": "查看申请",
+  "Review Booking": "查看预订",
   "Book another room": "再订一间房",
   "Open Your Bookings with your phone number first, then try again.":
     "请先用您的电话号码打开“您的预订”，然后再试一次。",

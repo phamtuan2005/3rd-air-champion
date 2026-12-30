@@ -25,8 +25,8 @@ export const shell: Record<string, string> = {
     "und deinen Namen im Speicher dieses Browsers – auf deinem eigenen Handy oder Computer. Wenn du TiBook das nächste Mal öffnest, sind deine Aufenthalte, deine Wunschliste und dein Preis schon da.",
   "It stays on this device — it isn't a tracking cookie and no one else can read it.":
     "Das bleibt auf diesem Gerät – es ist kein Tracking-Cookie, und niemand sonst kann es lesen.",
-  "Your booking request reaches the house either way — this is only about saving you the typing next visit.":
-    "Deine Buchungsanfrage kommt so oder so bei uns an – hier geht es nur darum, dir beim nächsten Mal das Tippen zu sparen.",
+  "Your booking reaches the house either way — this is only about saving you the typing next visit.":
+    "Deine Buchung kommt so oder so bei uns an – hier geht es nur darum, dir beim nächsten Mal das Tippen zu sparen.",
   "Change your mind whenever you like: \"Not you?\" in Your Bookings clears your number and this choice from this device, and we'll ask again next time.":
     "Du kannst es dir jederzeit anders überlegen: „Nicht du?“ unter „Deine Buchungen“ löscht deine Nummer und diese Entscheidung von diesem Gerät, und wir fragen beim nächsten Mal wieder.",
   "Yes, remember me": "Ja, merk dir meine Nummer",
@@ -225,7 +225,7 @@ export const shell: Record<string, string> = {
   "Stays TT lined up for you": "Aufenthalte, die TT für dich herausgesucht hat",
   "stay": "Aufenthalt",
   "stays": "Aufenthalte",
-  "Request a Booking": "Buchung anfragen",
+  "Book": "Buchen",
   "You": "Du",
 
   // TiBook page
@@ -240,7 +240,7 @@ export const shell: Record<string, string> = {
   "Show the rooms": "Zimmer anzeigen",
   "Open the calendar": "Kalender öffnen",
   "No host selected": "Kein Gastgeber ausgewählt",
-  "Review Request": "Anfrage prüfen",
+  "Review Booking": "Buchung prüfen",
   "Book another room": "Noch ein Zimmer buchen",
   "Open Your Bookings with your phone number first, then try again.":
     "Öffne zuerst „Deine Buchungen“ mit deiner Telefonnummer und versuch es dann noch einmal.",

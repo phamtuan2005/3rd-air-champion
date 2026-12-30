@@ -8,7 +8,7 @@ export const calendar: Record<string, string> = {
   "Show the calendar as": "Ver el calendario como",
   "Show the calendar as a month": "Ver el calendario por mes",
   "Show the calendar as a list of days": "Ver el calendario como lista de días",
-  "Request a Booking": "Solicitar una reserva",
+  "Book": "Reservar",
   "All rooms": "Todas las habitaciones",
 
   // Weekday header. The three-letter keys are the wider form. The narrow

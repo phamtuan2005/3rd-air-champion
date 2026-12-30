@@ -34,7 +34,7 @@ export const pages: Record<string, string> = {
   // Why a guest can trust the house (util/tibookTrust): on /book and every public page.
   "500 guest reviews · Superhost · Host lives in the house": "500条房客评价 · 超赞房东 · 房东就住在这里",
   "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "经 Milpitas 市批准经营短期住宿，许可证已续期至2027年12月31日",
-  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "直接预订约4分钟即可确认：申请、付款、收到确认短信。不收平台费。",
+  "Direct booking confirmed in about 4 minutes — book, pay, get the confirmation text. No platform fee.": "直接预订约4分钟即可确认：预订、付款、收到确认短信。不收平台费。",
   "Pratiksha Milind, Dec 28, 2026, 5 stars": "Pratiksha Milind，2026年12月28日，5星",
   "Why guests trust TT House": "房客为什么信任 TT House",
   "Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley": "硅谷 Milpitas 的私人房间住宿，带独立卫生间和智能马桶",

@@ -7,7 +7,7 @@ export const calendar: Record<string, string> = {
   "Show the calendar as": "日历显示方式",
   "Show the calendar as a month": "按月显示日历",
   "Show the calendar as a list of days": "按天列表显示日历",
-  "Request a Booking": "申请预订",
+  "Book": "预订",
   "All rooms": "所有房间",
 
   // Weekday header. Every full name begins 星期, so the narrow header on a phone

@@ -17,7 +17,7 @@ export const calendar: Record<string, string> = {
   "Show the calendar as": "캘린더 보기 방식",
   "Show the calendar as a month": "캘린더를 월별로 보기",
   "Show the calendar as a list of days": "캘린더를 날짜별 목록으로 보기",
-  "Request a Booking": "예약 요청하기",
+  "Book": "예약하기",
   "All rooms": "모든 객실",
 
   // Weekday header. The narrow header on a phone takes the FIRST character of
