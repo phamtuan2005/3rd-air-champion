@@ -37,6 +37,14 @@ describe("a guest's message in the AirBnB app", () => {
       });
   });
 
+  it("takes the count from the guest's words and nothing else", () => {
+    const title = "Jan 9 – 10, 2027 • Balcony + private bath • Smart toi…: David";
+    const stay = { kind: "message", guest: "David", startDate: "2027-01-09", nights: 1, roomName: "Queen" };
+    expect(read(app(title, "it will just be me. i used to live in Milpitas"))).toMatchObject({ ...stay, guests: 1 });
+    expect(read(app(title, "Reservation confirmed for 3 people Feb 1 – 9 • Gorgeous room"))).toMatchObject(stay);
+    expect(read(app(title, "What time is check-in?"))).toMatchObject({ ...stay, guests: 0 });
+  });
+
   it("does not take AirBnB's own heading for a guest's name", () => {
     expect(read(app("Reservation request • Dec 31 – Jan 1 • Gorgeous room", "Sam")).kind).toBe("request");
     expect(read(app("Reservation confirmed • Dec 31 – Jan 1 • Gorgeous room", "Sam")).kind).toBe("booked");

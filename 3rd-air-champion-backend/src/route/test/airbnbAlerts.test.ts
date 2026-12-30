@@ -236,7 +236,7 @@ describe("a guest's message", () => {
     expect(await nights(h)).toEqual([{ night: arrival, room: h.rooms.Cozy, alias: "Sam", guests: 1, feed: false }]);
     expect(alerts).toHaveLength(1);
     expect(alerts[0].title).toContain("Sam booked Cozy");
-    expect(alerts[0].body).toContain("does not say how many");
+    expect(alerts[0].body).toBe("Added with 1 guest. Change it if there are more.");
     expect((await list()).alerts[0]).toMatchObject({ canFree: true, canAdd: false, words: "Just staying for a day" });
     await check(h);
     await check(h, true);
@@ -261,6 +261,22 @@ describe("a guest's message", () => {
     await new Promise((r) => setTimeout(r, 5));
     await dayResolvers.Mutation.unbookAirBnB(null, { calendar: h.calendar, guest: h.airbnb, bookings: [{ room: h.rooms.Cozy, date: arrival }] });
     expect(await stamp()).not.toBe(taken);
+  });
+
+  // David, 2026-12-30: "it will just be me", and TiMag said it was not told.
+  it("takes how many are coming from plain words, and says whose they are", async () => {
+    const h = await house();
+    await send(h, MESSAGE().replace("Just staying for a day", "it will just be me. i used to live in Milpitas"));
+    expect(alerts[0].body).toBe("Added with 1 guest, as Sam wrote.");
+    expect((await list()).alerts[0]).toMatchObject({ guests: 1, canFree: true });
+  });
+
+  it("makes up the sofa bed when three are coming", async () => {
+    const h = await house();
+    await send(h, MESSAGE().replace("Just staying for a day", "There are 3 of us"));
+    expect(alerts[0].body).toBe("Added with 3 guests, as Sam wrote.");
+    const [day]: any[] = await Day.find({ calendar: h.calendar }).lean();
+    expect(day.bookings[0]).toMatchObject({ numberOfGuests: 3, sofaBed: true });
   });
 
   it("frees the night with one tap when they only asked, and does not fill it again", async () => {

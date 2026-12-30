@@ -1,5 +1,6 @@
 import { LISTING_ROOMS, roomOfListing } from "../shared/generated/util/airbnbReservation";
 import { guestsFromAlias, tidyAlias } from "../shared/generated/util/airbnbAlias";
+import { guestsInWords } from "./guestsInWords";
 
 // What an alert from AirBnB says (host, 2026-12-24: "Any AirBnB alert should
 // come to TiMag and TiMag should check what's going on"). Reading only; what
@@ -20,7 +21,9 @@ import { guestsFromAlias, tidyAlias } from "../shared/generated/util/airbnbAlias
 // The one rule that matters: a guest's own words are never read as AirBnB's.
 // A message's room and dates come from the title, which AirBnB writes. What the
 // guest typed ("is my reservation confirmed?") decides neither those nor what
-// kind of alert it is, so nobody can write a stay onto the calendar.
+// kind of alert it is, so nobody can write a stay onto the calendar. The one
+// thing read from it is how many are coming, when said plainly ("just me"),
+// because AirBnB's alert does not say (host, 2026-12-30; util/guestsInWords).
 
 export type AlertKind = "booked" | "request" | "cancelled" | "change" | "message" | "other";
 
@@ -33,7 +36,7 @@ export interface AirbnbAlert {
   /** The rest: for a message, the guest's own words. */
   body: string;
   guest: string;
-  /** How many AirBnB says are coming; 0 when it does not say. */
+  /** How many are coming, as AirBnB says or else the guest in plain words; 0 when neither does. */
   guests: number;
   startDate: string; // yyyy-MM-dd, "" when not said
   nights: number; // 0 when not said
@@ -213,6 +216,12 @@ const named = (name: string) => {
   return { guest: tidyAlias(name), guests: said?.exact ? said.count : 0 };
 };
 
+/** A guest's message: who wrote it, and how many are coming. AirBnB's own number goes first. */
+const written = (name: string, body: string) => {
+  const n = named(name);
+  return { ...n, guests: n.guests || guestsInWords(body) };
+};
+
 const readApp = (raw: string, today: string): AirbnbAlert => {
   const p = partsOf(raw);
   const words = p.big.length > p.text.length ? p.big : p.text;
@@ -236,13 +245,14 @@ const readApp = (raw: string, today: string): AirbnbAlert => {
     const who = ahead || inTitle || (lead?.[1] ?? p.lines.match(LEAD)?.[1] ?? "");
     const listed = readListing(head.replace(RANGE, ""));
     const first = head.split(/\s*[•·]\s*/)[1] ?? "";
+    const body = (lead ? words.slice(lead[0].length) : words).trim();
     return {
       ...EMPTY,
       from: "app",
       kind: "message",
       title,
-      body: (lead ? words.slice(lead[0].length) : words).trim(),
-      ...named(who),
+      body,
+      ...written(who, body),
       ...readDates(head, today),
       ...(listed.roomName ? listed : { listing: squash(first).replace(REST, ""), roomName: "" }),
     };
@@ -266,7 +276,7 @@ const readApp = (raw: string, today: string): AirbnbAlert => {
   // A bare name over some words is a guest writing, on a phone that shows the
   // conversation without its dates.
   if (new RegExp(`^${NAME}$`, "u").test(title) && !NOT_A_NAME.test(title) && title.split(" ").length <= 3)
-    return { ...EMPTY, from: "app", kind: "message", title, body: words.trim(), ...named(title) };
+    return { ...EMPTY, from: "app", kind: "message", title, body: words.trim(), ...written(title, words) };
   return { ...EMPTY, from: "app", kind: "other", title: title || squash(words).slice(0, 120), body: title ? words.trim() : "" };
 };
 
