@@ -12,6 +12,7 @@ import { AirbnbAlert } from "./airbnbAlertText";
 import { codeOf, endOf, goneStays, keepStay, putBack } from "./cancelledStays";
 import { addNights, houseToday, keyOf, localDate } from "./houseNights";
 import { whenFree } from "./houseLock";
+import { guestsInWords } from "./guestsInWords";
 import { pushToHost } from "./pushAlert";
 
 // What TiMag does with an alert from AirBnB (host, 2026-12-24): check what is
@@ -337,8 +338,13 @@ interface Ctx {
   roomName: (id: any) => string;
 }
 
-const howMany = (guests: number) =>
-  guests > 0 ? "Added to the calendar." : "Added to the calendar with 1 guest, because the alert does not say how many.";
+/** What went in, short: this is read on a lock screen, at every booking (host, 2026-12-30). */
+const howMany = (a: any) => {
+  if (!(a.guests > 0)) return "Added with 1 guest. Change it if there are more.";
+  // Whose number it is, since the host may know better than a line in a message.
+  const theirs = a.kind === "message" && guestsInWords(a.body ?? "") === a.guests;
+  return `Added with ${a.guests} guest${a.guests === 1 ? "" : "s"}${theirs ? `, as ${a.guest || "the guest"} wrote` : ""}.`;
+};
 
 const clashWords = (who: string, room: string, taken: string) =>
   taken === "blocked"
@@ -437,7 +443,7 @@ const arrived = async (host: any, a: any, ctx: Ctx): Promise<Found> => {
     return { state: "open", headline: `${who} wrote about ${when}, ${room}`, detail: "The stay is not on the calendar. If it is booked on AirBnB, add it.", canAdd: true, tell: true };
 
   await enterStay(host, { room: String(a.room), startDate: a.startDate, nights: a.nights, guest: a.guest, guests: a.guests, code: a.code });
-  return { state: "checking", entered: true, headline, detail: howMany(a.guests), tell: true };
+  return { state: "checking", entered: true, headline, detail: howMany(a), tell: true };
 };
 
 /** Who has the alert's room on its nights, "" when it is free or the alert does not say. */
