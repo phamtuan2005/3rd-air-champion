@@ -1,6 +1,7 @@
 import axios from "axios";
 import request from "supertest";
 import Calendar from "../../model/calendarSchema";
+import Charge from "../../model/chargeSchema";
 import CancelledStay from "../../model/cancelledStaySchema";
 import Day from "../../model/daySchema";
 import Guest from "../../model/guestSchema";
@@ -120,7 +121,8 @@ describe("the sync and a cancelled stay", () => {
     await h.sync();
     expect(await h.stays()).toEqual([other]);
     const alert = await cancel(h.id);
-    expect(alert).toMatchObject({ state: "open", askFee: true });
+    expect(alert).toMatchObject({ state: "done", hasFee: true });
+    expect((await Charge.findById(alert._id).lean())?.amount).toBe(147.02);
     expect((await CancelledStay.findById(alert.stay).lean())?.payout).toBe(147.02);
   });
 

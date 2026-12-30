@@ -127,3 +127,18 @@ describe("the dates", () => {
     expect(readDates("may be late", TODAY)).toEqual({ startDate: "", nights: 0 });
   });
 });
+
+// The first capital in the line is not always a guest (2026-12-30): the text
+// that Sam cancelled named nobody, and could not be told to be the app's alert
+// over again.
+it("finds the guest behind AirBnB's own opening words", () => {
+  const a = readAirbnbAlert("Airbnb: Reservation canceled. Sam cancelled Jan 4 – 6 at Balcony + private bath.", "2026-12-30");
+  expect(a).toMatchObject({ kind: "cancelled", guest: "Sam", startDate: "2027-01-04", nights: 2, roomName: "Queen" });
+});
+
+// As TiMag showed it on the day (the title is a guess, only the text was seen).
+it("reads AirBnB's cancellation of Kain's stay", () => {
+  const text = "They were scheduled for Dec 30 – 31, 2026 at Quiet queen • Backyard view • Stay with a PhD. We’ve updated your calendar so you can accept new reservations.";
+  const a = readAirbnbAlert(`Airbnb app\n@@title Kain canceled\n@@text ${text}\n@@big \n@@lines \n@@sub `, "2026-12-30", true);
+  expect(a).toMatchObject({ from: "app", kind: "cancelled", guest: "Kain", startDate: "2026-12-30", nights: 1, roomName: "Chill" });
+});

@@ -5,15 +5,16 @@ import {
   AirbnbAlertRow,
   AlertStay,
   addAlertStay,
-  addCancellationFee,
   alertCards,
   dismissAlert,
+  feeInWords,
   feeTyped,
   freeAlertNight,
   missingFromStay,
   putStayBack,
   removeCancelledStay,
   setAlertGuests,
+  setCancellationFee,
 } from "../../../util/airbnbAlertOperations";
 import SwipeToDelete from "../../shared/SwipeToDelete";
 import { DANGER_BUTTON } from "../../shared/dangerButton";
@@ -24,8 +25,10 @@ import { DANGER_BUTTON } from "../../shared/dangerButton";
 // On top, the ones the host may act on: stays TiMag has just put on the calendar
 // from an alert (one tap frees the night when the guest was only asking), those
 // it could not put in by itself, and a cancellation, whose stay TiMag has taken
-// off already and which asks what AirBnB paid for it (host, 2026-12-30). Under them, in one line each, the alerts
-// that needed nothing, so the host can see that they did arrive.
+// off and whose payout it has counted as the fee, for the host to change (host,
+// 2026-12-30: "Just add the fee and note in the AirBnB tab"). Under them, in one
+// line each, the alerts that needed nothing, so the host can see that they did
+// arrive.
 
 interface Props {
   data: AirbnbAlertList;
@@ -127,12 +130,9 @@ const AlertCard = ({
     guest: alert.guest,
     guests: Math.max(1, alert.guests),
   });
-  // Starts at the stay's own payout when TiMag has it: a guest who cancels late
-  // often pays it all. The host still says so, since AirBnB may have paid less.
-  // null until they type, so a payout that comes with a later look shows too.
+  // The fee being typed, null while the note only says it.
   const [fee, setFee] = useState<string | null>(null);
-  const feeText = fee ?? (alert.payout ? alert.payout.toFixed(2) : "");
-  const feeAmount = feeTyped(feeText);
+  const feeAmount = fee === null ? null : feeTyped(fee);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const writing = useRef(false);
@@ -159,7 +159,7 @@ const AlertCard = ({
   const label = "text-xs font-semibold uppercase tracking-wide text-gray-400";
 
   return (
-    <div className={`rounded-xl border bg-white px-3 py-3 shadow-sm ${alert.canFree ? "border-emerald-200" : "border-rose-200"}`}>
+    <div className={`rounded-xl border bg-white px-3 py-3 shadow-sm ${alert.canFree ? "border-emerald-200" : alert.state === "done" ? "border-gray-200" : "border-rose-200"}`}>
       <p className="text-base font-bold text-gray-900">{alert.headline}</p>
       {alert.words && <p className="mt-0.5 whitespace-pre-line break-words text-sm text-gray-600">“{alert.words}”</p>}
       <p className="mt-1 text-sm text-gray-800">{alert.detail}</p>
@@ -241,7 +241,8 @@ const AlertCard = ({
         </div>
       )}
 
-      {alert.askFee && (
+      {alert.hasFee && <p className="mt-1 text-sm font-semibold text-gray-800">{feeInWords(alert)}</p>}
+      {fee !== null && (
         <label className="mt-2 block">
           <span className={label}>What AirBnB pays you for the cancellation</span>
           <span className="relative block">
@@ -249,18 +250,14 @@ const AlertCard = ({
             <input
               type="text"
               inputMode="decimal"
-              value={feeText}
+              value={fee}
               placeholder="0.00"
               disabled={busy}
               onChange={(e) => setFee(e.target.value)}
               className={`${input} pl-6`}
             />
           </span>
-          {!!alert.payout && (
-            <span className="text-xs text-gray-500">
-              ${alert.payout.toFixed(2)} was the payout for the stay. Change it if AirBnB pays less.
-            </span>
-          )}
+          <span className="text-xs text-gray-500">Type 0 if AirBnB pays nothing.</span>
         </label>
       )}
 
@@ -319,14 +316,29 @@ const AlertCard = ({
             {busy ? "Saving…" : "It is cancelled, take it off"}
           </button>
         )}
-        {alert.askFee && (
+        {alert.hasFee && fee === null && (
           <button
             type="button"
-            disabled={busy || !feeAmount}
-            onClick={() => run(() => addCancellationFee(alert.id, feeAmount, token), true)}
+            disabled={busy}
+            onClick={() => setFee(alert.fee ? alert.fee.toFixed(2) : "")}
+            className="w-full rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 disabled:opacity-60"
+          >
+            {alert.fee ? "Change the fee" : "Add a fee"}
+          </button>
+        )}
+        {fee !== null && (
+          <button
+            type="button"
+            disabled={busy || feeAmount === null}
+            onClick={() =>
+              run(async () => {
+                await setCancellationFee(alert.id, feeAmount ?? 0, token);
+                setFee(null);
+              }, true)
+            }
             className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white disabled:opacity-60"
           >
-            {busy ? "Saving…" : feeAmount ? `Add $${feeAmount.toFixed(2)} to profit` : "Add to profit"}
+            {busy ? "Saving…" : "Save the fee"}
           </button>
         )}
         {alert.canPutBack && (
@@ -349,10 +361,10 @@ const AlertCard = ({
             ? "Not a booking"
             : alert.canFree
               ? "It is right, hide this"
-              : alert.askFee
-                ? "No fee, or it is added already"
-                : alert.canRemove
-                  ? "Leave the stay on"
+              : alert.canRemove
+                ? "Leave the stay on"
+                : alert.state === "done"
+                  ? "Hide this"
                   : "Done"}
         </button>
       </div>

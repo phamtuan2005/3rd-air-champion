@@ -35,9 +35,8 @@ const cancelledStaySchema = new mongoose.Schema(
     warned: { type: Boolean, default: false },
     // The host put the stay back.
     restored: { type: Boolean, default: false },
-    // The cancellation alert it belongs to, and the fee written down for it.
+    // The cancellation alert it belongs to.
     alert: { type: mongoose.Schema.ObjectId, ref: "AirbnbText", default: null },
-    charge: { type: mongoose.Schema.ObjectId, ref: "Charge", default: null },
   },
   { timestamps: true },
 );
