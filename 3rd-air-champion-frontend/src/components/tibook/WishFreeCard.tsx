@@ -68,7 +68,7 @@ const WishFreeCard = ({
           </div>
           {/* What will happen, so the guest knows why to tap now rather than later. */}
           <p className={`mt-3 text-xs leading-relaxed ${theme.surfaceText3}`}>
-            {t("Rooms go to whoever asks first. Book it puts these nights into your request — you check it and send it.")}
+            {t("Rooms go to whoever books first. Book it puts these nights into your booking — you check it and book.")}
           </p>
         </div>
 

@@ -94,7 +94,7 @@ const RememberMeDisclaimer = ({ phone, onAllow, onDeny }: RememberMeDisclaimerPr
             <li className="flex gap-2">
               <span className={theme.textPrimary}>•</span>
               <span>
-                {t("Your booking request reaches the house either way — this is only about saving you the typing next visit.")}
+                {t("Your booking reaches the house either way — this is only about saving you the typing next visit.")}
               </span>
             </li>
             {/* This says exactly what the button does, because it did not once:

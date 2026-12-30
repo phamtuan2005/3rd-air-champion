@@ -781,7 +781,7 @@ const pick = (ctx: AskTTContext, what: string, dates: string[], roomId: string |
     return { kind: "book", label: t("Book {what} →", { what }), dates, roomId, party: asked.party, ...(alt ? { alt } : {}) };
   }
   return ctx.guest
-    ? { kind: "pick", label: t("Request {what} →", { what }), dates, roomId, review: true }
+    ? { kind: "pick", label: t("Book {what} →", { what }), dates, roomId, review: true }
     : { kind: "pick", label: t("Choose {what}", { what }), dates, roomId };
 };
 
@@ -1514,8 +1514,8 @@ const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnsw
         return {
           lines: [
             usual
-              ? t("Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them in {room}, or any room that's free. You check the request before it's sent.", { room: usual.name })
-              : t("Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them. You check the request before it's sent."),
+              ? t("Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them in {room}, or any room that's free. You check the booking before it's sent.", { room: usual.name })
+              : t("Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and I'll book them. You check the booking before it's sent."),
           ],
           actions: [
             ...(ctx.guest.wishList.length > 0 ? [{ kind: "ask" as const, label: t("My wish list"), query: "my wish list" }] : []),
@@ -1526,7 +1526,7 @@ const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnsw
       return {
         lines: [
           t("Happy to book it for you. Tell me your dates — like “Oct 10-12”, “this weekend” or “Nov 3 for 2 nights” — and how many of you there are."),
-          t("You'll see the whole request before anything is sent."),
+          t("You'll see the whole booking before anything is sent."),
         ],
         actions: [{ kind: "ask", label: t("This weekend"), query: "book this weekend" }, { kind: "request", label: t("Use the booking form") }],
       };

@@ -797,7 +797,7 @@ const BookingRequestModal = ({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <p className={`text-center font-semibold ${theme.surfaceText} text-lg`}>{allBooked ? t("You're booked!") : t("Request sent!")}</p>
+            <p className={`text-center font-semibold ${theme.surfaceText} text-lg`}>{allBooked ? t("You're booked!") : t("Booking sent!")}</p>
             {/* A first TiBook request from a guest who stayed through AirBnB:
                 the moment to say we remember them. */}
             {!foundGuestName && (
@@ -1000,7 +1000,7 @@ const BookingRequestModal = ({
                       {t("Tap here to browse the calendar")}
                     </p>
                     <p className={`text-xs ${theme.surfaceMuted2} mt-1`}>
-                      {t("Pick your dates and come back to complete your request")}
+                      {t("Pick your dates and come back to complete your booking")}
                     </p>
                   </button>
                 )}
@@ -1155,7 +1155,7 @@ const BookingRequestModal = ({
                   // util/autoBookTexts in the backend. Host, 2026-12-19: tell
                   // guests that sending with their phone gets them both at once.
                   guestPricing === null && (
-                    <p className={`text-xs ${theme.surfaceMuted2} mt-0.5`}>{t("Send your request and we'll text you the price and your booking confirmation right away.")}</p>
+                    <p className={`text-xs ${theme.surfaceMuted2} mt-0.5`}>{t("Book now and we'll text you the price and your booking confirmation right away.")}</p>
                   )
                 )}
               </div>
@@ -1571,7 +1571,7 @@ const BookingRequestModal = ({
                 disabled={isSubmitting || (!isWishListOnly && cartDates.size === 0 && displayRooms.length === 0)}
                 className={`w-full ${theme.btn} ${theme.btnHover} ${theme.btnActive} text-white py-3 rounded-xl font-semibold disabled:opacity-50 transition-colors`}
               >
-                {isSubmitting ? t("Sending...") : t("Send My Request")}
+                {isSubmitting ? t("Sending...") : t("Book Now")}
               </button>
             </div>
           </form>
@@ -1736,7 +1736,7 @@ const BookingRequestModal = ({
                   )}
                   {typedFree.length === 0 && typedNew.length === 0 && typedMine.length === 0 && (
                     <p className={`mt-1.5 text-xs font-medium ${theme.surfaceMuted}`}>
-                      {t("All of these are already in your request.")}
+                      {t("All of these are already in your booking.")}
                     </p>
                   )}
                   {typed.leftover && (
@@ -1759,9 +1759,9 @@ const BookingRequestModal = ({
                   className={`w-full rounded-xl ${theme.btn} ${theme.btnHover} py-3 text-sm font-semibold text-white`}
                 >
                   {typedFree.length > 0 && typedFullNew.length > 0
-                    ? t(typedFree.length > 1 ? "Request {n} dates, watch {m} more" : "Request {n} date, watch {m} more", { n: typedFree.length, m: typedFullNew.length })
+                    ? t(typedFree.length > 1 ? "Book {n} dates, watch {m} more" : "Book {n} date, watch {m} more", { n: typedFree.length, m: typedFullNew.length })
                     : typedFree.length > 0
-                      ? t(typedFree.length > 1 ? "Add {n} dates to my request" : "Add {n} date to my request", { n: typedFree.length })
+                      ? t(typedFree.length > 1 ? "Add {n} dates to my booking" : "Add {n} date to my booking", { n: typedFree.length })
                       : t(typedFullNew.length > 1 ? "Watch {n} full dates for me" : "Watch {n} full date for me", { n: typedFullNew.length })}
                 </button>
               ) : (

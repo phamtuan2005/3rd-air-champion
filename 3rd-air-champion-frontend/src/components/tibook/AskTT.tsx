@@ -206,7 +206,7 @@ export const AskTTButton = ({
                   <span className="font-bold">
                     {guestFirstName ? t("Welcome back, {name}.", { name: guestFirstName }) : t("Welcome back.")}
                   </span>{" "}
-                  {t("Tell TT your dates and it sets up the request — in your usual room when it's free.")}
+                  {t("Tell TT your dates and it sets up the booking — in your usual room when it's free.")}
                 </>
               )}
             </p>
@@ -417,7 +417,7 @@ const AskTTSheet = ({ ctx, hostId, guestName, guestPhone, onBook, testMode, room
           actions: [cancel],
         };
       case "name":
-        return { step: s, lines: [t("And the name to put the request under?")], actions: [cancel] };
+        return { step: s, lines: [t("And the name to put the booking under?")], actions: [cancel] };
       case "holiday": {
         const hols = holidaysIn(b.dates);
         const trimmed = withoutEdgeHolidays(b.dates);
@@ -523,7 +523,7 @@ const AskTTSheet = ({ ctx, hostId, guestName, guestPhone, onBook, testMode, room
       if (outcome === "dryRun") {
         finish(guestSaid, {
           lines: [
-            t("🧪 Test mode — nothing was sent to {host}. This is the request {host} would have received:", { host }),
+            t("🧪 Test mode — nothing was sent to {host}. This is the booking {host} would have received:", { host }),
             t("Room: {room}", { room: room.name }),
             stayLine(b.dates),
             t("Guests: {n}", { n: request.numberOfGuests }),
@@ -881,7 +881,7 @@ const AskTTSheet = ({ ctx, hostId, guestName, guestPhone, onBook, testMode, room
                             : t(", your usual room")}
                       </>
                     ) : null}
-                    {t(" — you check the request before it's sent.")}
+                    {t(" — you check the booking before it's sent.")}
                   </p>
                   {ctx.guest.wishList.length > 0 && (
                     <p className={`mt-1 text-[12px] ${theme.surfaceMuted}`}>
@@ -903,7 +903,7 @@ const AskTTSheet = ({ ctx, hostId, guestName, guestPhone, onBook, testMode, room
                   </p>
                   <p className={`mt-1 text-[12px] ${theme.surfaceMuted}`}>
                     {t(
-                      "New to TT House? Ask me anything — the rooms, parking, check-in. When you're ready, say “book Oct 10-12” or “book this weekend for 2” and I'll book it for you. You see the whole request before anything is sent.",
+                      "New to TT House? Ask me anything — the rooms, parking, check-in. When you're ready, say “book Oct 10-12” or “book this weekend for 2” and I'll book it for you. You see the whole booking before anything is sent.",
                     )}
                   </p>
                 </>

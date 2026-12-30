@@ -15,8 +15,8 @@ export const shell: Record<string, string> = {
     "번호와 이름을 고객님 휴대폰이나 컴퓨터의 브라우저 저장소에 보관해요. 다음에 TiBook을 열면 숙박, 위시리스트, 요금이 바로 표시돼요.",
   "It stays on this device — it isn't a tracking cookie and no one else can read it.":
     "이 정보는 이 기기에만 남아요. 추적 쿠키가 아니며 다른 사람은 읽을 수 없어요.",
-  "Your booking request reaches the house either way — this is only about saving you the typing next visit.":
-    "어느 쪽을 선택하셔도 예약 요청은 그대로 전달돼요. 다음 방문 때 입력을 줄여 드리기 위한 것뿐이에요.",
+  "Your booking reaches the house either way — this is only about saving you the typing next visit.":
+    "어느 쪽을 선택하셔도 예약은 그대로 전달돼요. 다음 방문 때 입력을 줄여 드리기 위한 것뿐이에요.",
   "Change your mind whenever you like: \"Not you?\" in Your Bookings clears your number and this choice from this device, and we'll ask again next time.":
     "언제든지 바꾸실 수 있어요. “내 예약”에서 “본인이 아니신가요?”를 누르면 이 기기에서 번호와 이 선택이 지워지고, 다음에 다시 여쭤볼게요.",
   "Yes, remember me": "네, 기억해 주세요",
@@ -215,7 +215,7 @@ export const shell: Record<string, string> = {
   "Stays TT lined up for you": "TT가 준비해 둔 숙박",
   "stay": "숙박",
   "stays": "숙박",
-  "Request a Booking": "예약 요청하기",
+  "Book": "예약하기",
   "You": "나",
 
   // TiBook page
@@ -230,7 +230,7 @@ export const shell: Record<string, string> = {
   "Show the rooms": "객실 보기",
   "Open the calendar": "캘린더 열기",
   "No host selected": "선택된 호스트가 없어요",
-  "Review Request": "요청 확인하기",
+  "Review Booking": "예약 확인하기",
   "Book another room": "다른 객실 예약하기",
   "Open Your Bookings with your phone number first, then try again.":
     "먼저 전화번호로 “내 예약”을 연 다음 다시 시도해 주세요.",

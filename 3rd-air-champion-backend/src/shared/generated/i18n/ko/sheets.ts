@@ -93,8 +93,8 @@ export const sheets: Record<string, string> = {
   // ── A wished-for night is free (WishFreeCard) ────────────────────────────
   "A night you wished for is free": "위시리스트에 담은 밤에 빈 객실이 생겼어요",
   "Nights you wished for are free": "위시리스트에 담은 밤들에 빈 객실이 생겼어요",
-  "Rooms go to whoever asks first. Book it puts these nights into your request — you check it and send it.":
-    "객실은 먼저 요청하신 분께 돌아가요. ‘예약하기’를 누르면 이 날짜들이 요청에 담기고, 확인한 뒤 보내시면 돼요.",
+  "Rooms go to whoever books first. Book it puts these nights into your booking — you check it and book.":
+    "객실은 먼저 예약하신 분께 돌아가요. ‘예약하기’를 누르면 이 날짜들이 예약에 담기고, 확인한 뒤 예약하시면 돼요.",
   "Book it": "예약하기",
 
   // ── Chat with the host (HostChatSheet) ───────────────────────────────────
@@ -157,10 +157,10 @@ export const sheets: Record<string, string> = {
   " — {room} is already booked {taken} of the next {known} weeks on those nights":
     " — 앞으로 {known}주 중 {taken}주는 그 요일에 {room} 객실이 이미 예약되어 있어요",
   "Untick any week you won't need.": "필요 없는 주는 체크를 해제하세요.",
-  "Request {n} stay": "숙박 {n}회 요청",
-  "Request {n} stays": "숙박 {n}회 요청",
-  "Request all {n} stay": "숙박 {n}회 요청",
-  "Request all {n} stays": "숙박 {n}회 모두 요청",
+  "Book {n} stay": "숙박 {n}회 예약",
+  "Book {n} stays": "숙박 {n}회 예약",
+  "Book all {n} stay": "숙박 {n}회 예약",
+  "Book all {n} stays": "숙박 {n}회 모두 예약",
   "All selected": "모두 선택됨",
   "None selected": "선택 안 함",
   "{k} of {n} nights selected": "{n}박 중 {k}박 선택됨",
@@ -174,8 +174,8 @@ export const sheets: Record<string, string> = {
   "adds to your {days} stay": "{days} 숙박에 이어서",
   " — in {room}, as {theirs} is taken that night": " — 그날 밤은 {theirs} 객실이 예약되어 있어 {room} 객실로",
   "your room": "평소 객실",
-  "You'll see the request before anything is sent — each stay goes to the host on its own.":
-    "보내기 전에 요청 내용을 먼저 보여 드려요. 숙박마다 따로 호스트에게 전달돼요.",
+  "You'll check the booking before anything is sent — each stay is booked on its own.":
+    "보내기 전에 예약 내용을 먼저 확인해요. 숙박마다 따로 예약돼요.",
   "Not now": "나중에",
   Resize: "크기 조정",
   "Stays TT lined up for you": "TT가 준비한 숙박",

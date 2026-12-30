@@ -83,8 +83,8 @@ export const sheets: Record<string, string> = {
   // ── A wished-for night is free (WishFreeCard) ────────────────────────────
   "A night you wished for is free": "您心愿单上的一晚有空房了",
   "Nights you wished for are free": "您心愿单上的几晚有空房了",
-  "Rooms go to whoever asks first. Book it puts these nights into your request — you check it and send it.":
-    "房间先到先得。点按“立即预订”会把这些日期放入您的申请，由您确认后发送。",
+  "Rooms go to whoever books first. Book it puts these nights into your booking — you check it and book.":
+    "房间先到先得。点按“立即预订”会把这些日期放入您的预订，由您确认后预订。",
   "Book it": "立即预订",
 
   // ── Chat with the host (HostChatSheet) ───────────────────────────────────
@@ -146,10 +146,10 @@ export const sheets: Record<string, string> = {
   " — {room} is already booked {taken} of the next {known} weeks on those nights":
     "，接下来{known}周中，{room} 在这几晚已有{taken}周被订",
   "Untick any week you won't need.": "取消勾选您不需要的那几周。",
-  "Request {n} stay": "申请{n}次住宿",
-  "Request {n} stays": "申请{n}次住宿",
-  "Request all {n} stay": "申请这{n}次住宿",
-  "Request all {n} stays": "申请全部{n}次住宿",
+  "Book {n} stay": "预订{n}次住宿",
+  "Book {n} stays": "预订{n}次住宿",
+  "Book all {n} stay": "预订这{n}次住宿",
+  "Book all {n} stays": "预订全部{n}次住宿",
   "All selected": "已全选",
   "None selected": "未选择",
   "{k} of {n} nights selected": "已选{k}晚，共{n}晚",
@@ -163,8 +163,8 @@ export const sheets: Record<string, string> = {
   "adds to your {days} stay": "接上您{days}的住宿",
   " — in {room}, as {theirs} is taken that night": "，住 {room}，因为 {theirs} 那晚已被订",
   "your room": "您的房间",
-  "You'll see the request before anything is sent — each stay goes to the host on its own.":
-    "发送前您会先看到申请内容，每次住宿会单独发给房东。",
+  "You'll check the booking before anything is sent — each stay is booked on its own.":
+    "发送前您会先确认预订内容，每次住宿会单独预订。",
   "Not now": "暂时不用",
   Resize: "调整大小",
   "Stays TT lined up for you": "TT 为您安排的住宿",

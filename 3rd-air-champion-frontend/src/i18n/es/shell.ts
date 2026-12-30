@@ -19,8 +19,8 @@ export const shell: Record<string, string> = {
     "y tu nombre en el almacenamiento de este navegador, en tu propio teléfono o computadora. La próxima vez que abras TiBook, tus estadías, tu lista de deseos y tu tarifa ya estarán aquí.",
   "It stays on this device — it isn't a tracking cookie and no one else can read it.":
     "Se queda en este dispositivo: no es una cookie de rastreo y nadie más puede leerlo.",
-  "Your booking request reaches the house either way — this is only about saving you the typing next visit.":
-    "Tu solicitud de reserva llega a la casa de cualquier forma; esto solo te ahorra escribir en tu próxima visita.",
+  "Your booking reaches the house either way — this is only about saving you the typing next visit.":
+    "Tu reserva llega a la casa de cualquier forma; esto solo te ahorra escribir en tu próxima visita.",
   "Change your mind whenever you like: \"Not you?\" in Your Bookings clears your number and this choice from this device, and we'll ask again next time.":
     "Puedes cambiar de opinión cuando quieras: \"¿No eres tú?\" en Tus reservas borra tu número y esta elección de este dispositivo, y te volveremos a preguntar la próxima vez.",
   "Yes, remember me": "Sí, recuérdame",
@@ -232,7 +232,7 @@ export const shell: Record<string, string> = {
   "Stays TT lined up for you": "Estadías que TT preparó para ti",
   "stay": "estadía",
   "stays": "estadías",
-  "Request a Booking": "Solicitar una reserva",
+  "Book": "Reservar",
   // Fallback for the guest's first name in a narrow chip, and the label on
   // the guest's own chat bubbles.
   "You": "Tú",
@@ -249,7 +249,7 @@ export const shell: Record<string, string> = {
   "Show the rooms": "Ver las habitaciones",
   "Open the calendar": "Abrir el calendario",
   "No host selected": "No hay anfitrión seleccionado",
-  "Review Request": "Revisar solicitud",
+  "Review Booking": "Revisar reserva",
   "Book another room": "Reservar otra habitación",
   "Open Your Bookings with your phone number first, then try again.":
     "Primero abre Tus reservas con tu número de teléfono y luego vuelve a intentarlo.",

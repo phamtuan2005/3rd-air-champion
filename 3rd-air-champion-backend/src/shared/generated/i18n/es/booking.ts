@@ -31,7 +31,7 @@ export const booking: Record<string, string> = {
   // ── Success screen ──
   "You're booked!": "¡Reserva hecha!",
   "Booking confirmed in about 4 minutes, by text. Can't wait to host you!": "Reserva confirmada en unos 4 minutos, por mensaje de texto. ¡Te esperamos con ganas!",
-  "Request sent!": "¡Solicitud enviada!",
+  "Booking sent!": "¡Reserva enviada!",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "Te contactaremos pronto para confirmar tu estadía. ¡Tenemos muchas ganas de recibirte!",
   "We'll let you know as soon as those dates open up!": "¡Te avisaremos en cuanto esas fechas queden libres!",
@@ -65,7 +65,7 @@ export const booking: Record<string, string> = {
   Remove: "Quitar",
   "Calendar — tap to pick more dates": "Calendario: toca para elegir más fechas",
   "Tap here to browse the calendar": "Toca aquí para ver el calendario",
-  "Pick your dates and come back to complete your request": "Elige tus fechas y vuelve para completar tu solicitud",
+  "Pick your dates and come back to complete your booking": "Elige tus fechas y vuelve para completar tu reserva",
   "Sold-out dates (wish list)": "Fechas completas (lista de deseos)",
   "We'll notify you if these open up.": "Te avisaremos si quedan libres.",
   "and / or": "y / o",
@@ -107,12 +107,12 @@ export const booking: Record<string, string> = {
     "La fecha tachada está completa por ahora: la vigilaremos por ti y te avisaremos en cuanto quede libre.",
   "The crossed-out dates are full tonight — we'll watch them for you and tell you the moment they open up.":
     "Las fechas tachadas están completas por ahora: las vigilaremos por ti y te avisaremos en cuanto queden libres.",
-  "All of these are already in your request.": "Todas ya están en tu solicitud.",
+  "All of these are already in your booking.": "Todas ya están en tu reserva.",
   "We'll pass this on too: \"{text}\"": "También enviaremos esto: “{text}”",
-  "Request {n} date, watch {m} more": "Solicitar {n} fecha y vigilar {m} más",
-  "Request {n} dates, watch {m} more": "Solicitar {n} fechas y vigilar {m} más",
-  "Add {n} date to my request": "Agregar {n} fecha a mi solicitud",
-  "Add {n} dates to my request": "Agregar {n} fechas a mi solicitud",
+  "Book {n} date, watch {m} more": "Reservar {n} fecha y vigilar {m} más",
+  "Book {n} dates, watch {m} more": "Reservar {n} fechas y vigilar {m} más",
+  "Add {n} date to my booking": "Agregar {n} fecha a mi reserva",
+  "Add {n} dates to my booking": "Agregar {n} fechas a mi reserva",
   "Watch {n} full date for me": "Vigilar {n} fecha completa por mí",
   "Watch {n} full dates for me": "Vigilar {n} fechas completas por mí",
   Done: "Listo",
@@ -122,7 +122,7 @@ export const booking: Record<string, string> = {
   "We'll text your price and confirmation here": "Aquí te enviaremos el precio y la confirmación por SMS",
   "Please enter your phone number": "Escribe tu número de teléfono",
   "looking up...": "buscando...",
-  "Send your request and we'll text you the price and your booking confirmation right away.": "Envía tu solicitud y te mandaremos por SMS el precio y la confirmación de tu reserva al momento.",
+  "Book now and we'll text you the price and your booking confirmation right away.": "Reserva ahora y te mandaremos por SMS el precio y la confirmación de tu reserva al momento.",
   "Also on a chat app? (optional)": "¿También en una app de chat? (opcional)",
   "Your WeChat ID": "Tu ID de WeChat",
   "Your Messenger username": "Tu usuario de Messenger",
@@ -157,7 +157,7 @@ export const booking: Record<string, string> = {
   "Hide ▴": "Ocultar ▴",
   "Details ▾": "Detalles ▾",
   "Sending...": "Enviando...",
-  "Send My Request": "Enviar mi solicitud",
+  "Book Now": "Reservar ahora",
 
   // ── Cancellation policy ──
   "Free cancellation up to {days} days before check-in": "Cancelación gratuita hasta {days} días antes de la llegada",

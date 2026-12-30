@@ -1076,7 +1076,7 @@ const HeroShell = ({
              the bar's middle line instead (host, 2026-10-07). */
           className={`flex h-[3.25rem] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold text-white ${theme.btn} ${theme.btnHover} ${theme.btnMotion} ${theme.glow} shadow-lg`}
         >
-          <span className="min-w-0 truncate">{hasSelection ? actionLabel : t("Request a Booking")}</span>
+          <span className="min-w-0 truncate">{hasSelection ? actionLabel : t("Book")}</span>
           <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.6} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
           </svg>

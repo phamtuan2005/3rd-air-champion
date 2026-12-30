@@ -74,7 +74,7 @@ const CalendarNavigator = ({
         className={`w-full ${theme.btn} ${theme.btnHover} ${theme.btnActive} ${theme.glow} ${theme.btnMotion} text-white py-2.5 rounded-xl text-lg font-semibold transition-colors mt-0.5`}
         onClick={onBookingRequest}
       >
-        {t("Request a Booking")}
+        {t("Book")}
       </button>
     </div>
   );

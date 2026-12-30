@@ -857,7 +857,7 @@ const TiBookInner = () => {
   };
 
   // Start a fresh selection over the whole range for the chosen room (or "any"),
-  // then the guest reviews and hits "Request a Booking".
+  // then the guest reviews and hits "Book".
   const startRangeSelection = (checkIn: Date, nights: number, roomId: string | null) => {
     expandCal();
     if (roomId) setSelectedRoomIds(new Set([roomId]));
@@ -1810,7 +1810,7 @@ const TiBookInner = () => {
             className={`shrink-0 whitespace-nowrap bg-white ${theme.reviewText} text-sm font-semibold px-4 py-1.5 rounded-full ${theme.tileActive}`}
             onClick={() => openBookingModal(null)}
           >
-            {t("Review Request")} →
+            {t("Review Booking")} →
           </button>
         </div>
       )}
@@ -2123,7 +2123,7 @@ const TiBookInner = () => {
           amount of scrolling.
           It stands down while a sheet or modal owns the screen. Those are
           full-screen flows with their own controls, and a draggable button
-          floating over "Review Request" is something to fight rather than
+          floating over "Review Booking" is something to fight rather than
           something to use — the chat sheet carries its own call and text links
           for a guest who needs the host mid-flow. */}
       {/* The floating "Ask Anh-Tuan" bubble used to sit here too. Chat and

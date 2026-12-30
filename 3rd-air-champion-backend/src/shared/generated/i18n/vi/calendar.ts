@@ -19,7 +19,7 @@ export const calendar: Record<string, string> = {
   "Show the calendar as": "Xem lịch theo",
   "Show the calendar as a month": "Xem lịch theo tháng",
   "Show the calendar as a list of days": "Xem lịch dạng danh sách ngày",
-  "Request a Booking": "Gửi yêu cầu đặt phòng",
+  "Book": "Đặt phòng",
   "All rooms": "Tất cả các phòng",
 
   // Weekday header. The short keys are the forms on Vietnamese calendars

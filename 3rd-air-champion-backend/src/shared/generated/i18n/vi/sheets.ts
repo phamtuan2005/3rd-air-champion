@@ -95,8 +95,8 @@ export const sheets: Record<string, string> = {
   // ── A wished-for night is free (WishFreeCard) ────────────────────────────
   "A night you wished for is free": "Một đêm bạn mong muốn đã có phòng trống",
   "Nights you wished for are free": "Những đêm bạn mong muốn đã có phòng trống",
-  "Rooms go to whoever asks first. Book it puts these nights into your request — you check it and send it.":
-    "Ai hỏi trước sẽ được phòng trước. Nút “Đặt ngay” sẽ đưa các đêm này vào yêu cầu của bạn — bạn chỉ cần xem lại và gửi.",
+  "Rooms go to whoever books first. Book it puts these nights into your booking — you check it and book.":
+    "Ai đặt trước sẽ được phòng trước. Nút “Đặt ngay” sẽ đưa các đêm này vào đặt phòng của bạn — bạn chỉ cần xem lại và đặt.",
   "Book it": "Đặt ngay",
 
   // ── Chat with the host (HostChatSheet) ───────────────────────────────────
@@ -163,10 +163,10 @@ export const sheets: Record<string, string> = {
   " — {room} is already booked {taken} of the next {known} weeks on those nights":
     " — {room} đã có người đặt vào những đêm đó trong {taken}/{known} tuần tới",
   "Untick any week you won't need.": "Bỏ chọn tuần nào bạn không cần.",
-  "Request {n} stay": "Gửi yêu cầu {n} kỳ lưu trú",
-  "Request {n} stays": "Gửi yêu cầu {n} kỳ lưu trú",
-  "Request all {n} stay": "Gửi yêu cầu {n} kỳ lưu trú",
-  "Request all {n} stays": "Gửi yêu cầu cả {n} kỳ lưu trú",
+  "Book {n} stay": "Đặt {n} kỳ lưu trú",
+  "Book {n} stays": "Đặt {n} kỳ lưu trú",
+  "Book all {n} stay": "Đặt {n} kỳ lưu trú",
+  "Book all {n} stays": "Đặt cả {n} kỳ lưu trú",
   "All selected": "Đã chọn tất cả",
   "None selected": "Chưa chọn gì",
   "{k} of {n} nights selected": "Đã chọn {k}/{n} đêm",
@@ -180,8 +180,8 @@ export const sheets: Record<string, string> = {
   "adds to your {days} stay": "nối thêm vào kỳ lưu trú {days} của bạn",
   " — in {room}, as {theirs} is taken that night": " — ở {room}, vì {theirs} đã có người đặt đêm đó",
   "your room": "phòng của bạn",
-  "You'll see the request before anything is sent — each stay goes to the host on its own.":
-    "Bạn sẽ xem lại yêu cầu trước khi gửi — mỗi kỳ lưu trú được gửi riêng cho chủ nhà.",
+  "You'll check the booking before anything is sent — each stay is booked on its own.":
+    "Bạn sẽ xem lại đặt phòng trước khi gửi — mỗi kỳ lưu trú được đặt riêng.",
   "Not now": "Để sau",
   Resize: "Đổi kích thước",
   "Stays TT lined up for you": "Kỳ lưu trú TT sắp sẵn cho bạn",

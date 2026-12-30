@@ -44,7 +44,7 @@ export const pages: Record<string, string> = {
   // Why a guest can trust the house (util/tibookTrust): on /book and every public page.
   "500 guest reviews · Superhost · Host lives in the house": "500 đánh giá của khách · Chủ nhà siêu cấp · Chủ nhà sống ngay trong nhà",
   "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027": "Được thành phố Milpitas cấp phép cho thuê ngắn hạn, giấy phép đã gia hạn đến hết ngày 31 tháng 12 năm 2027",
-  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.": "Đặt trực tiếp được xác nhận trong khoảng 4 phút: gửi yêu cầu, thanh toán, nhận tin nhắn xác nhận. Không có phí nền tảng.",
+  "Direct booking confirmed in about 4 minutes — book, pay, get the confirmation text. No platform fee.": "Đặt trực tiếp được xác nhận trong khoảng 4 phút: đặt phòng, thanh toán, nhận tin nhắn xác nhận. Không có phí nền tảng.",
   "Pratiksha Milind, Dec 28, 2026, 5 stars": "Pratiksha Milind, 28 tháng 12, 2026, 5 sao",
   "Why guests trust TT House": "Vì sao khách tin tưởng TT House",
   // The private-bathroom guide is served in English and Chinese for now (GUIDE_PAGES);

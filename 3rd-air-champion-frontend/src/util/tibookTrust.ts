@@ -18,11 +18,16 @@
 //
 // No React and no TiBook language context in here: the backend copies this file
 // (scripts/sync-cleaning-rule.js).
+//
+// "Book", never "request" (Anh-Tuan, 2026-12-29: "It is a tool used to book").
+// A free room is booked the moment the guest sends (util/autoBookRequest), so
+// TiBook's buttons and lines say book; "request" is left only where the host
+// still decides: a change or cancellation of a stay, and wish-list dates.
 
 export const TRUST_LINES = [
   "500 guest reviews · Superhost · Host lives in the house",
   "Permitted by the City of Milpitas for short-term rental, permit renewed through Dec 31, 2027",
-  "Direct booking confirmed in about 4 minutes — request, pay, confirmation text. No platform fee.",
+  "Direct booking confirmed in about 4 minutes — book, pay, get the confirmation text. No platform fee.",
 ] as const;
 
 // A real guest's words, so they are never translated or tidied; only the line

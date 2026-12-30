@@ -28,7 +28,7 @@ export const booking: Record<string, string> = {
   // ── Success screen ──
   "You're booked!": "예약 완료!",
   "Booking confirmed in about 4 minutes, by text. Can't wait to host you!": "예약은 약 4분이면 문자로 확정돼요. 곧 만나요!",
-  "Request sent!": "요청을 보냈어요!",
+  "Booking sent!": "예약을 보냈어요!",
   "We'll be in touch shortly to confirm your stay. Can't wait to host you!":
     "숙박을 확정하기 위해 곧 연락드릴게요. 곧 뵙기를 기다릴게요!",
   "We'll let you know as soon as those dates open up!": "해당 날짜에 빈 객실이 생기면 바로 알려 드릴게요!",
@@ -60,7 +60,7 @@ export const booking: Record<string, string> = {
   Remove: "삭제",
   "Calendar — tap to pick more dates": "캘린더 — 탭해서 날짜를 더 고르세요",
   "Tap here to browse the calendar": "여기를 탭해서 캘린더를 보세요",
-  "Pick your dates and come back to complete your request": "날짜를 고른 다음 돌아와서 요청을 마무리하세요",
+  "Pick your dates and come back to complete your booking": "날짜를 고른 다음 돌아와서 예약을 마무리하세요",
   "Sold-out dates (wish list)": "만실인 날짜 (위시리스트)",
   "We'll notify you if these open up.": "빈 객실이 생기면 알려 드릴게요.",
   "and / or": "그리고/또는",
@@ -100,12 +100,12 @@ export const booking: Record<string, string> = {
     "줄이 그어진 날짜는 지금 만실이에요. 대신 지켜보다가 빈 객실이 생기는 즉시 알려 드릴게요.",
   "The crossed-out dates are full tonight — we'll watch them for you and tell you the moment they open up.":
     "줄이 그어진 날짜는 지금 만실이에요. 대신 지켜보다가 빈 객실이 생기는 즉시 알려 드릴게요.",
-  "All of these are already in your request.": "모두 이미 요청에 들어 있어요.",
+  "All of these are already in your booking.": "모두 이미 예약에 들어 있어요.",
   "We'll pass this on too: \"{text}\"": "이 내용도 함께 전달할게요: “{text}”",
-  "Request {n} date, watch {m} more": "{n}일 요청하고 {m}일 더 지켜보기",
-  "Request {n} dates, watch {m} more": "{n}일 요청하고 {m}일 더 지켜보기",
-  "Add {n} date to my request": "요청에 {n}일 추가",
-  "Add {n} dates to my request": "요청에 {n}일 추가",
+  "Book {n} date, watch {m} more": "{n}일 예약하고 {m}일 더 지켜보기",
+  "Book {n} dates, watch {m} more": "{n}일 예약하고 {m}일 더 지켜보기",
+  "Add {n} date to my booking": "예약에 {n}일 추가",
+  "Add {n} dates to my booking": "예약에 {n}일 추가",
   "Watch {n} full date for me": "만실인 날짜 {n}일 지켜봐 주세요",
   "Watch {n} full dates for me": "만실인 날짜 {n}일 지켜봐 주세요",
   Done: "완료",
@@ -115,7 +115,7 @@ export const booking: Record<string, string> = {
   "We'll text your price and confirmation here": "요금과 예약 확인을 이 번호로 문자로 보내드려요",
   "Please enter your phone number": "전화번호를 입력해 주세요",
   "looking up...": "찾는 중...",
-  "Send your request and we'll text you the price and your booking confirmation right away.": "요청을 보내시면 요금과 예약 확인을 바로 문자로 보내드려요.",
+  "Book now and we'll text you the price and your booking confirmation right away.": "지금 예약하시면 요금과 예약 확인을 바로 문자로 보내드려요.",
   "Also on a chat app? (optional)": "채팅 앱도 쓰시나요? (선택)",
   "Your WeChat ID": "WeChat ID",
   "Your Messenger username": "Messenger 사용자 이름",
@@ -147,7 +147,7 @@ export const booking: Record<string, string> = {
   "Hide ▴": "숨기기 ▴",
   "Details ▾": "자세히 ▾",
   "Sending...": "보내는 중...",
-  "Send My Request": "요청 보내기",
+  "Book Now": "지금 예약하기",
 
   // ── Cancellation policy ──
   "Free cancellation up to {days} days before check-in": "체크인 {days}일 전까지 무료 취소",
