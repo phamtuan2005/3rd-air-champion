@@ -43,8 +43,10 @@ const airbnbTextSchema = new mongoose.Schema(
     stay: { type: mongoose.Schema.ObjectId, ref: "CancelledStay", default: null },
     // The stay is still on the calendar, and only the host can say it is theirs.
     canRemove: { type: Boolean, default: false },
-    // Waits for what AirBnB paid for the cancellation.
-    askFee: { type: Boolean, default: false },
+    // The cancellation's fee is kept from this alert, and the host can change it
+    // on its note. The guest charge has this alert's own id, so there is never
+    // a second one.
+    hasFee: { type: Boolean, default: false },
     // The host said there is nothing to do: the same guest writing again about
     // the same dates does not bring it back.
     dismissed: { type: Boolean, default: false },

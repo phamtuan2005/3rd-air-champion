@@ -500,18 +500,26 @@ describe("an alert that a guest cancelled", () => {
   const card = async () => (await list()).alerts.find((a: any) => a.kind === "cancelled");
   const act = (id: string, what: string, body: object = {}) => request(app).post(`/airbnb-alert-host/${id}/${what}`).send(body);
 
-  it("takes the stay off at once and asks what AirBnB paid", async () => {
+  it("takes the stay off at once and counts its payout as the fee, with no tap", async () => {
     const h = await house();
     await stayOn(h, arrival, 2);
     await send(h, CANCELLED());
     expect(await nights(h)).toEqual([]);
     expect(last().title).toContain("Sam cancelled");
     expect(last().body).toContain("took the stay off Queen, so the room is open again");
-    expect(await card()).toMatchObject({ state: "open", askFee: true, payout: 147.02, canPutBack: true, canRemove: false });
+    expect(last().body).toContain("$147.02 was added to your profit, the stay's payout.");
+    expect(await card()).toMatchObject({ state: "done", hasFee: true, fee: 147.02, payout: 147.02, canPutBack: true, canRemove: false });
+    // Looked at again, and the same alert once more: one charge, one buzz.
     await check(h);
     await check(h, true);
+    await send(h, CANCELLED());
     expect(alerts).toHaveLength(1);
-    expect(await card()).toMatchObject({ askFee: true });
+    const charges: any[] = await Charge.find({ host: h.id }).lean();
+    expect(charges).toHaveLength(1);
+    expect(charges[0]).toMatchObject({
+      alias: "Sam", label: "Cancellation", amount: 147.02, date: houseToday(), paid: true, roomName: "Queen", stayStart: arrival, stayNights: 2,
+    });
+    expect(String(charges[0].guest)).toBe(h.airbnb);
   });
 
   it("also a stay that starts today, which the sync never takes off", async () => {
@@ -531,31 +539,47 @@ describe("an alert that a guest cancelled", () => {
     expect(await nights(h)).toEqual([]);
   });
 
-  it("counts the fee once, in the month they cancelled", async () => {
+  it("lets the host change the fee, take it out and put it in again", async () => {
     const h = await house();
     await stayOn(h, arrival, 2);
     await send(h, CANCELLED());
     const { id } = await card();
-    for (const amount of ["", 0, -5, "abc", 1e9]) expect((await act(id, "fee", { amount })).status).toBe(400);
-    expect((await act(id, "fee", { amount: 73.51 })).status).toBe(200);
-    expect((await act(id, "fee", { amount: 73.51 })).status).toBe(409);
-    const charges: any[] = await Charge.find({ host: h.id }).lean();
-    expect(charges).toHaveLength(1);
-    expect(charges[0]).toMatchObject({
-      alias: "Sam", label: "Cancellation", amount: 73.51, date: houseToday(), paid: true, roomName: "Queen", stayStart: arrival, stayNights: 2,
-    });
-    expect(String(charges[0].guest)).toBe(h.airbnb);
-    expect(await card()).toMatchObject({ state: "done", askFee: false, detail: "$73.51 added to your profit." });
+    for (const amount of ["", null, "73.51", -5, 1e9]) expect((await act(id, "fee", { amount })).status).toBe(400);
+    expect((await card()).fee).toBe(147.02);
+    for (const amount of [73.51, 0, 60]) {
+      expect((await act(id, "fee", { amount })).status).toBe(200);
+      expect((await card()).fee).toBe(amount);
+      expect(await Charge.countDocuments({ host: h.id })).toBe(amount ? 1 : 0);
+    }
   });
 
-  it("adds nothing when the host says there is no fee", async () => {
+  it("makes no fee up when the stay's payout was never typed in", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2, { airbnbPrice: 0 });
+    await send(h, CANCELLED());
+    expect(await nights(h)).toEqual([]);
+    expect(last().body).toContain("No fee was added, because TiMag has no payout");
+    expect(await card()).toMatchObject({ hasFee: true, fee: 0, payout: 0 });
+    expect(await Charge.countDocuments({ host: h.id })).toBe(0);
+  });
+
+  it("adds none beside a fee the host has already typed in", async () => {
+    const h = await house();
+    await stayOn(h, arrival, 2);
+    await Charge.create({ host: h.id, guest: h.airbnb, alias: "Sam", label: "Cancellation", amount: 80, date: houseToday(), paid: true });
+    await send(h, CANCELLED());
+    expect(last().body).toContain("Your own charge of $80.00 counts already.");
+    expect(await Charge.countDocuments({ host: h.id })).toBe(1);
+  });
+
+  it("keeps the fee when the host hides the note", async () => {
     const h = await house();
     await stayOn(h, arrival, 2);
     await send(h, CANCELLED());
     expect((await act((await card()).id, "dismiss")).status).toBe(200);
     await check(h, true);
     expect((await list()).alerts).toEqual([]);
-    expect(await Charge.countDocuments({ host: h.id })).toBe(0);
+    expect(await Charge.countDocuments({ host: h.id })).toBe(1);
     expect(await nights(h)).toEqual([]);
   });
 
@@ -567,6 +591,8 @@ describe("an alert that a guest cancelled", () => {
     expect((await act((await card()).id, "restore")).status).toBe(200);
     const after: any[] = await Day.find({ calendar: h.calendar }).sort({ date: 1 }).lean();
     expect(after.map((d) => d.bookings)).toEqual(before.map((d) => d.bookings));
+    // The fee was for a cancellation that did not happen.
+    expect(await Charge.countDocuments({ host: h.id })).toBe(0);
     await check(h, true);
     expect(await nights(h)).toHaveLength(2);
   });
@@ -589,20 +615,21 @@ describe("an alert that a guest cancelled", () => {
     await check(h, true);
     expect(await nights(h)).toHaveLength(2);
     const a = await card();
-    expect(a).toMatchObject({ state: "open", canRemove: true, askFee: false });
+    expect(a).toMatchObject({ state: "open", canRemove: true, hasFee: false });
     expect((await act(a.id, "remove")).status).toBe(200);
     expect(await nights(h)).toEqual([]);
-    expect(await card()).toMatchObject({ canRemove: false, askFee: true, payout: 147.02 });
+    expect(await card()).toMatchObject({ state: "done", canRemove: false, fee: 147.02 });
     expect((await act(a.id, "remove")).status).toBe(409);
   });
 
-  it("asks once when the text and the app both say it", async () => {
+  it("counts one fee when the text and the app both say it", async () => {
     const h = await house();
     await stayOn(h, arrival, 2);
     await send(h, CANCELLED());
     await send(h, `Airbnb: Reservation canceled. Sam cancelled ${span(2)} at Balcony + private bath.`);
     await check(h, true);
-    expect((await list()).alerts.filter((a: any) => a.state === "open")).toHaveLength(1);
+    expect((await list()).alerts.filter((a: any) => a.hasFee)).toHaveLength(1);
+    expect(await Charge.countDocuments({ host: h.id })).toBe(1);
     expect(alerts).toHaveLength(1);
   });
 
@@ -669,7 +696,7 @@ describe("an alert that a guest cancelled", () => {
     const day: any = await Day.findOne({ calendar: h.calendar }).lean();
     await dayResolvers.Mutation.unbookGuest(null, { _id: String(day.bookings[0]._id) } as any);
     await send(h, CANCELLED());
-    expect(await card()).toMatchObject({ state: "open", askFee: true, payout: 147.02 });
+    expect(await card()).toMatchObject({ state: "done", hasFee: true, fee: 147.02 });
     // And the sync, which would have brought it back, leaves it out from now on.
     expect(await CancelledStay.countDocuments({ calendar: h.calendar, code: "HMSAMS1111", stopped: true })).toBe(1);
   });
@@ -686,17 +713,17 @@ describe("an alert that a guest cancelled", () => {
     await check(h);
     await check(h);
     expect(alerts).toHaveLength(2);
-    expect(await card()).toMatchObject({ state: "open", canPutBack: true, askFee: false });
+    expect(await card()).toMatchObject({ state: "open", canPutBack: true, fee: 50 });
     expect((await act((await card()).id, "restore")).status).toBe(200);
     expect(await nights(h)).toHaveLength(2);
     // The fee was for a cancellation that did not happen.
     expect(await Charge.countDocuments({ host: h.id })).toBe(0);
   });
 
-  it("asks for the fee of a stay TiMag never had", async () => {
+  it("lets the host add the fee of a stay TiMag never had", async () => {
     const h = await house();
     await send(h, CANCELLED());
-    expect(await card()).toMatchObject({ state: "open", askFee: true, payout: 0, canPutBack: false });
+    expect(await card()).toMatchObject({ state: "done", hasFee: true, fee: 0, canPutBack: false });
     expect((await act((await card()).id, "fee", { amount: 20 })).status).toBe(200);
     expect(await Charge.countDocuments({ host: h.id, amount: 20, alias: "Sam" })).toBe(1);
   });

@@ -5,7 +5,8 @@ import Room from "../model/roomSchema";
 import AirbnbText from "../model/airbnbTextSchema";
 import { requireManager } from "../middleware/requireManager";
 import CancelledStay from "../model/cancelledStaySchema";
-import { AlertError, addFromAlert, freeFromAlert, putStayBack, recordCancellationFee, removeCancelled, setAlertGuests } from "../util/airbnbAlerts";
+import Charge from "../model/chargeSchema";
+import { AlertError, addFromAlert, freeFromAlert, putStayBack, removeCancelled, setAlertGuests, setCancellationFee } from "../util/airbnbAlerts";
 import { endOf } from "../util/cancelledStays";
 import { houseToday } from "../util/houseNights";
 
@@ -18,6 +19,9 @@ router.use(requireManager as any);
 // What needs nothing stays readable for two days, so the host can see that an
 // alert did arrive and what came of it.
 const RECENT_MS = 2 * 24 * 60 * 60 * 1000;
+// A cancellation's note longer: AirBnB pays days later, and only then does the
+// host know whether the fee is right. After that it is in Guest charges.
+const FEE_NOTE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const safe =
   (fn: (req: Request, res: any, host: any) => Promise<unknown>) =>
@@ -42,6 +46,7 @@ router.get("/", safe(async (_req, res, host) => {
       $or: [
         { state: { $in: ["open", "checking"] }, dismissed: { $ne: true } },
         { state: "done", headline: { $ne: "" }, dismissed: { $ne: true }, createdAt: { $gte: new Date(Date.now() - RECENT_MS) } },
+        { state: "done", hasFee: true, dismissed: { $ne: true }, createdAt: { $gte: new Date(Date.now() - FEE_NOTE_MS) } },
       ],
     }).sort({ createdAt: -1 }).limit(60).lean(),
     Room.find({ host: host._id, active: true }).select("_id name").sort({ name: 1 }).lean(),
@@ -51,10 +56,16 @@ router.get("/", safe(async (_req, res, host) => {
       .select("payout startDate nights stopped restored")
       .lean()) as any[]).map((s) => [String(s._id), s]),
   );
+  // As it is now: it can be changed or deleted in Guest charges too.
+  const fees = new Map(
+    ((await Charge.find({ host: host._id, _id: { $in: (rows as any[]).filter((a) => a.hasFee).map((a) => a._id) } }).select("amount").lean()) as any[]).map(
+      (c) => [String(c._id), c.amount as number],
+    ),
+  );
   const today = houseToday();
   const canPutBack = (a: any) => {
     const s = a.stay && kept.get(String(a.stay));
-    return a.state === "open" && !!s && s.stopped && !s.restored && endOf(s) > today;
+    return (a.state === "open" || a.state === "done") && !!s && s.stopped && !s.restored && endOf(s) > today;
   };
   res.status(200).json({
     alerts: (rows as any[]).map((a) => ({
@@ -74,12 +85,13 @@ router.get("/", safe(async (_req, res, host) => {
       canAdd: (a.state === "open" || a.state === "checking") && a.canAdd,
       // TiMag put it on the calendar, and AirBnB's calendar has not said so yet.
       canFree: !!a.entered && (a.state === "checking" || a.state === "open"),
-      // A cancellation: still on the calendar, off it but not for good, and
-      // waiting for what AirBnB paid. `payout` is what the stay itself was
-      // going to pay, 0 when TiMag never had it.
+      // A cancellation: still on the calendar, or off it and what it counts for
+      // in the profit. `payout` is what the stay itself was going to pay, 0
+      // when TiMag never had it.
       canRemove: a.state === "open" && !!a.canRemove,
       canPutBack: canPutBack(a),
-      askFee: a.state === "open" && !!a.askFee,
+      hasFee: !!a.hasFee,
+      fee: fees.get(String(a._id)) ?? 0,
       payout: (a.stay && kept.get(String(a.stay))?.payout) || 0,
       receivedAt: a.createdAt,
     })),
@@ -123,11 +135,14 @@ router.post("/:id/remove", safe(async (req, res, host) => {
   res.status(200).json({ ok: true });
 }));
 
-// What AirBnB paid for a cancellation. Cents and all: they are the real figure.
+// What AirBnB paid for a cancellation, 0 for nothing. Cents and all: they are
+// the real figure.
 router.post("/:id/fee", safe(async (req, res, host) => {
-  const amount = Math.round(Number(req.body?.amount) * 100) / 100;
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 20_000) return res.status(400).json({ error: "Type what AirBnB paid you." });
-  await recordCancellationFee(host, req.params.id, amount);
+  // A number and nothing else: "" would read as 0, and 0 takes the fee out.
+  const said = req.body?.amount;
+  const amount = typeof said === "number" ? Math.round(said * 100) / 100 : NaN;
+  if (!Number.isFinite(amount) || amount < 0 || amount > 20_000) return res.status(400).json({ error: "Type what AirBnB paid you." });
+  await setCancellationFee(host, req.params.id, amount);
   res.status(200).json({ ok: true });
 }));
 
@@ -150,7 +165,7 @@ router.post("/:id/dismiss", safe(async (req, res, host) => {
   if (hidden) return res.status(200).json({ ok: true });
   const a = await AirbnbText.findOneAndUpdate(
     { _id: req.params.id, host: host._id, state: { $in: ["open", "checking", "done"] } },
-    { $set: { state: "done", dismissed: true, canAdd: false, canRemove: false, askFee: false } },
+    { $set: { state: "done", dismissed: true, canAdd: false, canRemove: false } },
   );
   if (!a) throw new AlertError("This one was already handled.");
   res.status(200).json({ ok: true });

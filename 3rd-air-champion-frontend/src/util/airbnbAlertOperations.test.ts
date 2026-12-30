@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AirbnbAlertRow, alertCards, alertsToHandle, feeTyped, missingFromStay } from "./airbnbAlertOperations";
+import { AirbnbAlertRow, alertCards, alertsToHandle, feeInWords, feeTyped, missingFromStay } from "./airbnbAlertOperations";
 
 const stay = { room: "r1", startDate: "2026-12-24", nights: 1, guest: "Sam", guests: 1 };
 
@@ -39,7 +39,21 @@ describe("what AirBnB paid for a cancellation", () => {
     expect(feeTyped("68.")).toBe(68);
   });
 
-  it("is nothing to add until it is an amount", () => {
-    for (const text of ["", "0", "0.00", "abc", "-5", "7.351", "5 or 6"]) expect(feeTyped(text)).toBe(0);
+  it("can be nothing, and is not saved until it is an amount", () => {
+    expect(feeTyped("0")).toBe(0);
+    for (const text of ["", "abc", "-5", "7.351", "5 or 6"]) expect(feeTyped(text)).toBeNull();
+  });
+
+  it("says where the figure is from", () => {
+    expect(feeInWords({ fee: 147.02, payout: 147.02 })).toContain("$147.02 was added to your profit. It is the stay's payout");
+    expect(feeInWords({ fee: 73.5, payout: 147.02 })).toBe("$73.50 counts in your profit for this.");
+    expect(feeInWords({ fee: 0, payout: 147.02 })).toBe("No fee counts in your profit for this.");
+    expect(feeInWords({ fee: 0, payout: 0 })).toContain("TiMag has no payout");
+  });
+
+  it("is a note to read, not work waiting", () => {
+    const note = { id: "n", state: "done", hasFee: true } as AirbnbAlertRow;
+    expect(alertCards({ alerts: [note], rooms: [] })).toEqual([note]);
+    expect(alertsToHandle({ alerts: [note], rooms: [] })).toEqual([]);
   });
 });

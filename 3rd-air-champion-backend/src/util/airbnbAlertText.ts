@@ -129,10 +129,11 @@ const WHO = [
 // Words that open AirBnB's own sentences with a capital and are nobody's name.
 const NOT_A_NAME = /^(airbnb|reservation|booking|reminder|upcoming|trip|stay|check|new|your|you|a|the|guest|request|pending|confirmed|host|hosting|instant|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|king|queen|cute|chill|cozy|quiet|gorgeous|balcony|private|opens)\b/i;
 const readGuest = (line: string) => {
-  for (const re of WHO) {
-    const m = line.match(re);
-    if (m && !NOT_A_NAME.test(m[1])) return squash(m[1]).replace(/[.-]+$/, "");
-  }
+  // Every match, not only the first: "Reservation canceled. Sam cancelled …"
+  // opens with a word that is no name and hid the one that is.
+  for (const re of WHO)
+    for (const m of line.matchAll(new RegExp(re.source, "gu")))
+      if (!NOT_A_NAME.test(m[1])) return squash(m[1]).replace(/[.-]+$/, "");
   return "";
 };
 
