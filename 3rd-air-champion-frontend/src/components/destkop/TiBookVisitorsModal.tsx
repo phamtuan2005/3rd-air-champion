@@ -7,6 +7,7 @@ import {
   SpanStats,
   TiBookVisitorStats,
 } from "../../util/tibookVisitOperations";
+import { MonthName, chartMonthNames } from "../../util/chartMonthNames";
 import TiBookStatsAccess from "./TiBookStatsAccess";
 
 interface TiBookVisitorsModalProps {
@@ -289,9 +290,14 @@ const Columns = ({ series, unit }: { series: SeriesPoint[]; unit: "day" | "month
   const label = (p: SeriesPoint) =>
     unit === "day" ? dayLabel(p.start) : monthLabel(p.start, spansYears);
 
-  // First, middle and last only: thirty date labels under thirty thin bars
-  // collide into an unreadable strip.
-  const labelled = new Set([0, Math.floor((series.length - 1) / 2), series.length - 1]);
+  // Days get first, middle and last only: thirty date labels under thirty thin
+  // bars collide into an unreadable strip. Months are few and their names are
+  // short, so they get every name that fits (chartMonthNames says when).
+  const last = series.length - 1;
+  const names: MonthName[] =
+    unit === "month"
+      ? chartMonthNames(series.map((p) => p.start))
+      : [...new Set([0, Math.floor(last / 2), last])].map((index) => ({ index, year: null }));
 
   const shown = active !== null ? series[active] : null;
 
@@ -419,21 +425,25 @@ const Columns = ({ series, unit }: { series: SeriesPoint[]; unit: "day" | "month
             </div>
           </div>
 
-          <div className="relative ml-9 mt-1 h-4 text-[11px] text-gray-400">
-            {series.map((p, i) =>
-              labelled.has(i) ? (
-                <span
-                  key={p.start}
-                  className="absolute whitespace-nowrap"
-                  style={{
-                    left: `${((i + 0.5) / series.length) * 100}%`,
-                    transform: `translateX(${i === 0 ? "-25%" : i === series.length - 1 ? "-75%" : "-50%"})`,
-                  }}
-                >
-                  {label(p)}
-                </span>
-              ) : null,
-            )}
+          <div
+            className={`relative ml-9 mt-1 text-[11px] leading-tight text-gray-400 ${spansYears ? "h-8" : "h-4"}`}
+          >
+            {names.map(({ index, year }) => (
+              <span
+                key={series[index].start}
+                className="absolute whitespace-nowrap text-center"
+                style={{
+                  left: `${((index + 0.5) / series.length) * 100}%`,
+                  // A month name sits under its own bar. A date is wider than
+                  // the space beside the first and last thin bar, so those two
+                  // lean inwards instead of running off the chart.
+                  transform: `translateX(${unit === "day" && index === 0 ? "-25%" : unit === "day" && index === last ? "-75%" : "-50%"})`,
+                }}
+              >
+                {unit === "day" ? label(series[index]) : monthLabel(series[index].start, false)}
+                {year && <span className="block">{year}</span>}
+              </span>
+            ))}
           </div>
         </div>
       )}
