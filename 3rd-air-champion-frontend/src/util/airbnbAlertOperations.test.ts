@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AirbnbAlertRow, alertCards, alertsToHandle, missingFromStay } from "./airbnbAlertOperations";
+import { AirbnbAlertRow, alertCards, alertsToHandle, feeTyped, missingFromStay } from "./airbnbAlertOperations";
 
 const stay = { room: "r1", startDate: "2026-12-24", nights: 1, guest: "Sam", guests: 1 };
 
@@ -28,5 +28,18 @@ describe("adding a stay from an AirBnB alert", () => {
     const list = { alerts: [entered], rooms: [] };
     expect(alertCards(list)).toEqual([entered]);
     expect(alertsToHandle(list)).toEqual([]);
+  });
+});
+
+describe("what AirBnB paid for a cancellation", () => {
+  it("keeps the cents, and reads an amount copied off AirBnB's page", () => {
+    expect(feeTyped("73.51")).toBe(73.51);
+    expect(feeTyped("$1,204.50")).toBe(1204.5);
+    expect(feeTyped(" 68 ")).toBe(68);
+    expect(feeTyped("68.")).toBe(68);
+  });
+
+  it("is nothing to add until it is an amount", () => {
+    for (const text of ["", "0", "0.00", "abc", "-5", "7.351", "5 or 6"]) expect(feeTyped(text)).toBe(0);
   });
 });

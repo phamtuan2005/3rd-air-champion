@@ -3,7 +3,8 @@ import ical from "ical";
 import { addDays, differenceInCalendarDays, isBefore, startOfToday } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { sendGraphQLRequest } from "../route/util/sendToGraphQL";
-import { sameReservation } from "../util/reservationCode";
+import { reservationCode, sameReservation } from "../util/reservationCode";
+import { isStopped, keepDropped, stoppedCodes } from "../util/cancelledStays";
 
 const fetchDayQuery = `
   query AirBnBDays($calendar: String!, $guest: String!) {
@@ -151,7 +152,7 @@ export const runAirbnbSync = async (params: {
     events: ical.parseICS(events),
   }));
 
-  const finalResult = parsedICS.map(({ room, events }) => {
+  const feedResult = parsedICS.map(({ room, events }) => {
     const reserved: any[] = [];
     const blocked: any[] = [];
 
@@ -176,6 +177,15 @@ export const runAirbnbSync = async (params: {
 
     return { room, reserved, blocked };
   });
+
+  // Everything AirBnB's calendar lists, less what its alerts said is cancelled
+  // (util/cancelledStays). `feedResult` stays whole: it is what tells an empty
+  // feed from a room whose only stay was cancelled.
+  const stopped = await stoppedCodes(calendar, feedResult);
+  const finalResult = feedResult.map((r) => ({
+    ...r,
+    reserved: r.reserved.filter((e) => !isStopped(stopped, e.description)),
+  }));
 
   const variables = { calendar, guest };
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -247,7 +257,7 @@ export const runAirbnbSync = async (params: {
   // wipe the room's entire forward calendar, so refuse to treat silence as
   // "everything is cancelled" while the room still holds bookings.
   const roomsWithNoFeed = new Set(
-    finalResult.filter((r) => r.reserved.length === 0).map((r) => r.room),
+    feedResult.filter((r) => r.reserved.length === 0).map((r) => r.room),
   );
   if (roomsWithNoFeed.size) {
     console.warn(
@@ -302,7 +312,7 @@ export const runAirbnbSync = async (params: {
     }
   }
 
-  const toUnbook = Array.from(fetchedDatesMap)
+  const leaving = Array.from(fetchedDatesMap)
     .filter(([key, value]) => {
       const [date] = (key as string).split("_");
       if (isBefore(toZonedTime(date, timeZone), startOfToday())) return false;
@@ -335,10 +345,17 @@ export const runAirbnbSync = async (params: {
 
       return false;
     })
-    .map(([, value]) => {
-      const { room, date } = value as any;
-      return { room, date };
-    });
+    .map(([, value]) => value as any);
+  const toUnbook = leaving.map(({ room, date }) => ({ room, date }));
+
+  // A reservation gone from AirBnB's calendar altogether, not one that only
+  // changed its dates: a cancellation. Kept, because its payout goes with the
+  // nights, and AirBnB's alert, when it comes, asks what was paid for it.
+  const inFeed = new Set(feedResult.flatMap((r) => r.reserved.map((e) => reservationCode(e.description))));
+  await keepDropped(
+    calendar,
+    leaving.filter((stay) => !inFeed.has(reservationCode(stay.description))),
+  ).catch((err: any) => console.error(`[AirbnbSync] could not keep cancelled stays: ${err.message}`));
 
   const unbookResult: any = await sendGraphQLRequest(unbookQuery, { calendar, guest, bookings: toUnbook });
   if (unbookResult.errors) throw new Error(unbookResult.errors[0].message);
@@ -348,9 +365,14 @@ export const runAirbnbSync = async (params: {
   // so a guest who extended from inside the house (Kyle, King, Oct 2026)
   // never got the extra night: the feed had it, and this line threw it away
   // each half hour. bookAirBnB adds the new nights and leaves the past ones.
+  //
+  // Asked again here: an alert that waited too long for this sync to finish may
+  // have taken a stay off since the feeds were read (util/houseLock).
+  const stoppedNow = await stoppedCodes(calendar);
   const bookingResults = await Promise.all(
     finalResult.flatMap((roomData) =>
       roomData.reserved
+        .filter((booking) => !isStopped(stoppedNow, booking.description))
         .filter(
           (booking) =>
             !isBefore(

@@ -4,7 +4,10 @@ import Host from "../model/hostSchema";
 import Room from "../model/roomSchema";
 import AirbnbText from "../model/airbnbTextSchema";
 import { requireManager } from "../middleware/requireManager";
-import { AlertError, addFromAlert, freeFromAlert, setAlertGuests } from "../util/airbnbAlerts";
+import CancelledStay from "../model/cancelledStaySchema";
+import { AlertError, addFromAlert, freeFromAlert, putStayBack, recordCancellationFee, removeCancelled, setAlertGuests } from "../util/airbnbAlerts";
+import { endOf } from "../util/cancelledStays";
+import { houseToday } from "../util/houseNights";
 
 // TiMag's list of AirBnB alerts (To Do → AirBnB). Behind the JWT gate and
 // requireManager: TiBook signs in too, and these are guests' own messages.
@@ -43,6 +46,16 @@ router.get("/", safe(async (_req, res, host) => {
     }).sort({ createdAt: -1 }).limit(60).lean(),
     Room.find({ host: host._id, active: true }).select("_id name").sort({ name: 1 }).lean(),
   ]);
+  const kept = new Map(
+    ((await CancelledStay.find({ _id: { $in: (rows as any[]).map((a) => a.stay).filter(Boolean) } })
+      .select("payout startDate nights stopped restored")
+      .lean()) as any[]).map((s) => [String(s._id), s]),
+  );
+  const today = houseToday();
+  const canPutBack = (a: any) => {
+    const s = a.stay && kept.get(String(a.stay));
+    return a.state === "open" && !!s && s.stopped && !s.restored && endOf(s) > today;
+  };
   res.status(200).json({
     alerts: (rows as any[]).map((a) => ({
       id: String(a._id),
@@ -61,6 +74,13 @@ router.get("/", safe(async (_req, res, host) => {
       canAdd: (a.state === "open" || a.state === "checking") && a.canAdd,
       // TiMag put it on the calendar, and AirBnB's calendar has not said so yet.
       canFree: !!a.entered && (a.state === "checking" || a.state === "open"),
+      // A cancellation: still on the calendar, off it but not for good, and
+      // waiting for what AirBnB paid. `payout` is what the stay itself was
+      // going to pay, 0 when TiMag never had it.
+      canRemove: a.state === "open" && !!a.canRemove,
+      canPutBack: canPutBack(a),
+      askFee: a.state === "open" && !!a.askFee,
+      payout: (a.stay && kept.get(String(a.stay))?.payout) || 0,
       receivedAt: a.createdAt,
     })),
     rooms: (rooms as any[]).map((r) => ({ id: String(r._id), name: r.name })),
@@ -97,6 +117,26 @@ router.post("/:id/guests", safe(async (req, res, host) => {
   res.status(200).json({ ok: true });
 }));
 
+// A cancellation TiMag was not certain about: the host says it is this stay.
+router.post("/:id/remove", safe(async (req, res, host) => {
+  await removeCancelled(host, req.params.id);
+  res.status(200).json({ ok: true });
+}));
+
+// What AirBnB paid for a cancellation. Cents and all: they are the real figure.
+router.post("/:id/fee", safe(async (req, res, host) => {
+  const amount = Math.round(Number(req.body?.amount) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 20_000) return res.status(400).json({ error: "Type what AirBnB paid you." });
+  await recordCancellationFee(host, req.params.id, amount);
+  res.status(200).json({ ok: true });
+}));
+
+// They are coming after all.
+router.post("/:id/restore", safe(async (req, res, host) => {
+  await putStayBack(host, req.params.id);
+  res.status(200).json({ ok: true });
+}));
+
 // Also a line under "Checked lately", swiped away (host, 2026-12-24: "swipe
 // left to show delete button"). And one still being checked, whose card is up
 // from the start: the check writes only to an alert that is still waiting.
@@ -110,7 +150,7 @@ router.post("/:id/dismiss", safe(async (req, res, host) => {
   if (hidden) return res.status(200).json({ ok: true });
   const a = await AirbnbText.findOneAndUpdate(
     { _id: req.params.id, host: host._id, state: { $in: ["open", "checking", "done"] } },
-    { $set: { state: "done", dismissed: true, canAdd: false } },
+    { $set: { state: "done", dismissed: true, canAdd: false, canRemove: false, askFee: false } },
   );
   if (!a) throw new AlertError("This one was already handled.");
   res.status(200).json({ ok: true });

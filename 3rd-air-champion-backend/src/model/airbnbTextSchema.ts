@@ -38,6 +38,13 @@ const airbnbTextSchema = new mongoose.Schema(
     // TiMag put the stay on the calendar for this alert, and the host can still
     // free the night.
     entered: { type: Boolean, default: false },
+    // A cancellation. The stay it took off, or found gone (cancelledStaySchema):
+    // set once, and from then on this alert touches no other stay.
+    stay: { type: mongoose.Schema.ObjectId, ref: "CancelledStay", default: null },
+    // The stay is still on the calendar, and only the host can say it is theirs.
+    canRemove: { type: Boolean, default: false },
+    // Waits for what AirBnB paid for the cancellation.
+    askFee: { type: Boolean, default: false },
     // The host said there is nothing to do: the same guest writing again about
     // the same dates does not bring it back.
     dismissed: { type: Boolean, default: false },

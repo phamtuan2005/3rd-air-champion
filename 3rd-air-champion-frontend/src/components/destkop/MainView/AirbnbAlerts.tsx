@@ -5,10 +5,14 @@ import {
   AirbnbAlertRow,
   AlertStay,
   addAlertStay,
+  addCancellationFee,
   alertCards,
   dismissAlert,
+  feeTyped,
   freeAlertNight,
   missingFromStay,
+  putStayBack,
+  removeCancelledStay,
   setAlertGuests,
 } from "../../../util/airbnbAlertOperations";
 import SwipeToDelete from "../../shared/SwipeToDelete";
@@ -18,8 +22,9 @@ import { DANGER_BUTTON } from "../../shared/dangerButton";
 // to TiMag and TiMag should check what's going on").
 //
 // On top, the ones the host may act on: stays TiMag has just put on the calendar
-// from an alert (one tap frees the night when the guest was only asking), and
-// those it could not put in by itself. Under them, in one line each, the alerts
+// from an alert (one tap frees the night when the guest was only asking), those
+// it could not put in by itself, and a cancellation, whose stay TiMag has taken
+// off already and which asks what AirBnB paid for it (host, 2026-12-30). Under them, in one line each, the alerts
 // that needed nothing, so the host can see that they did arrive.
 
 interface Props {
@@ -122,6 +127,12 @@ const AlertCard = ({
     guest: alert.guest,
     guests: Math.max(1, alert.guests),
   });
+  // Starts at the stay's own payout when TiMag has it: a guest who cancels late
+  // often pays it all. The host still says so, since AirBnB may have paid less.
+  // null until they type, so a payout that comes with a later look shows too.
+  const [fee, setFee] = useState<string | null>(null);
+  const feeText = fee ?? (alert.payout ? alert.payout.toFixed(2) : "");
+  const feeAmount = feeTyped(feeText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const writing = useRef(false);
@@ -230,6 +241,29 @@ const AlertCard = ({
         </div>
       )}
 
+      {alert.askFee && (
+        <label className="mt-2 block">
+          <span className={label}>What AirBnB pays you for the cancellation</span>
+          <span className="relative block">
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-base text-gray-400">$</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={feeText}
+              placeholder="0.00"
+              disabled={busy}
+              onChange={(e) => setFee(e.target.value)}
+              className={`${input} pl-6`}
+            />
+          </span>
+          {!!alert.payout && (
+            <span className="text-xs text-gray-500">
+              ${alert.payout.toFixed(2)} was the payout for the stay. Change it if AirBnB pays less.
+            </span>
+          )}
+        </label>
+      )}
+
       {error && <p className="mt-1 text-sm font-semibold text-red-600">{error}</p>}
 
       {alert.canFree && (
@@ -275,13 +309,51 @@ const AlertCard = ({
             {busy ? "Saving…" : adding ? "Add to the calendar" : "It is booked, add it"}
           </button>
         )}
+        {alert.canRemove && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => removeCancelledStay(alert.id, token), true)}
+            className="w-full rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+          >
+            {busy ? "Saving…" : "It is cancelled, take it off"}
+          </button>
+        )}
+        {alert.askFee && (
+          <button
+            type="button"
+            disabled={busy || !feeAmount}
+            onClick={() => run(() => addCancellationFee(alert.id, feeAmount, token), true)}
+            className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+          >
+            {busy ? "Saving…" : feeAmount ? `Add $${feeAmount.toFixed(2)} to profit` : "Add to profit"}
+          </button>
+        )}
+        {alert.canPutBack && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => putStayBack(alert.id, token), true)}
+            className="w-full rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 disabled:opacity-60"
+          >
+            They are still coming, put the stay back
+          </button>
+        )}
         <button
           type="button"
           disabled={busy}
           onClick={() => run(() => dismissAlert(alert.id, token), false)}
           className="w-full py-1 text-sm font-semibold text-gray-500 disabled:opacity-60"
         >
-          {alert.canAdd ? "Not a booking" : alert.canFree ? "It is right, hide this" : "Done"}
+          {alert.canAdd
+            ? "Not a booking"
+            : alert.canFree
+              ? "It is right, hide this"
+              : alert.askFee
+                ? "No fee, or it is added already"
+                : alert.canRemove
+                  ? "Leave the stay on"
+                  : "Done"}
         </button>
       </div>
     </div>

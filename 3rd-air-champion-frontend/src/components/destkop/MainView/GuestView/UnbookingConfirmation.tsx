@@ -204,8 +204,8 @@ const UnbookingConfirmation = ({
         {feedCode && (
           <p className="mt-3 text-sm text-gray-600">
             Use this when AirBnB no longer has the reservation, such as a failed ID check. Only this
-            reservation leaves TiMag, and nothing changes on AirBnB. If AirBnB still lists it, the
-            next sync brings it back.
+            reservation leaves TiMag, and nothing changes on AirBnB. If AirBnB still lists it and
+            has sent no cancellation alert, the next sync brings it back.
           </p>
         )}
 
