@@ -45,11 +45,13 @@ interface ToDoListProps {
   onOpenRequests?: () => void;
   /** Changes whenever a request arrives or is answered: read the open ones again. */
   requestsKey?: string;
+  /** The deals as they stand, for the calendar's open nights; no second fetch. */
+  onDealsChange?: (deals: Map<string, Deal>) => void;
 }
 
 type TabKey = "reminders" | "cleaning" | "requests" | "payments" | "airbnb";
 
-const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid, onOpenRequests, requestsKey }: ToDoListProps) => {
+const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, houseRules = "", hostId, token, senderName, onPaid, onOpenRequests, requestsKey, onDealsChange }: ToDoListProps) => {
   // Reminders / Cleaning = today's actionable tasks.
   const [activeTab, setActiveTab] = useState<TabKey>("reminders");
   const [isPhoneOpen, setIsPhoneOpen] = useState(false);
@@ -72,6 +74,10 @@ const ToDoList = ({ monthMap, rooms = [], doorCode, airbnbName, airbnbAddress, h
       window.removeEventListener("focus", load);
     };
   }, [hostId, token]);
+  // The calendar writes a deal's price in its open night too.
+  useEffect(() => {
+    onDealsChange?.(deals);
+  }, [deals, onDealsChange]);
 
 
 
