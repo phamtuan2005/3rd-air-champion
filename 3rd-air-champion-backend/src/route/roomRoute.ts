@@ -133,6 +133,8 @@ router.post("/get/host", async (req: Request, res: any) => {
             checkInInstructions
             airbnbPrice
             airbnbPriceAt
+            airbnbPeakPrice
+            peakPrice
           }
         }`;
 
@@ -183,7 +185,7 @@ router.put("/update", async (req: Request, res: any) => {
   if (!("user" in req))
     return res.status(401).json({ error: "Invalid or expired token" });
 
-  const { id, name, price, roomCode, color, active, photos, airbnbUrl, checkInInstructions, airbnbPrice } = req.body;
+  const { id, name, price, roomCode, color, active, photos, airbnbUrl, checkInInstructions, airbnbPrice, airbnbPeakPrice } = req.body;
 
   const variables: {
     id: string;
@@ -196,6 +198,7 @@ router.put("/update", async (req: Request, res: any) => {
     airbnbUrl?: string;
     checkInInstructions?: string;
     airbnbPrice?: number | null;
+    airbnbPeakPrice?: number | null;
   } = { id };
   if (name !== undefined) variables.name = name;
   if (price !== undefined) variables.price = price;
@@ -207,10 +210,12 @@ router.put("/update", async (req: Request, res: any) => {
   if (checkInInstructions !== undefined) variables.checkInInstructions = checkInInstructions;
   // null clears it; a number sets the room's rate from it (resolvers/room.ts).
   if (airbnbPrice !== undefined) variables.airbnbPrice = airbnbPrice;
+  // The high end of a pasted range, for Mon–Thu nights.
+  if (airbnbPeakPrice !== undefined) variables.airbnbPeakPrice = airbnbPeakPrice;
 
   const query = `
-          mutation UpdateRoom($id: String!, $name: String, $price: Float, $roomCode: String, $color: String, $active: Boolean, $photos: [String], $airbnbUrl: String, $checkInInstructions: String, $airbnbPrice: Float) {
-                updateRoom(_id: $id, name: $name, price: $price, roomCode: $roomCode, color: $color, active: $active, photos: $photos, airbnbUrl: $airbnbUrl, checkInInstructions: $checkInInstructions, airbnbPrice: $airbnbPrice) {
+          mutation UpdateRoom($id: String!, $name: String, $price: Float, $roomCode: String, $color: String, $active: Boolean, $photos: [String], $airbnbUrl: String, $checkInInstructions: String, $airbnbPrice: Float, $airbnbPeakPrice: Float) {
+                updateRoom(_id: $id, name: $name, price: $price, roomCode: $roomCode, color: $color, active: $active, photos: $photos, airbnbUrl: $airbnbUrl, checkInInstructions: $checkInInstructions, airbnbPrice: $airbnbPrice, airbnbPeakPrice: $airbnbPeakPrice) {
                     id
                     name
                     price
@@ -222,6 +227,8 @@ router.put("/update", async (req: Request, res: any) => {
                     checkInInstructions
                     airbnbPrice
                     airbnbPriceAt
+                    airbnbPeakPrice
+                    peakPrice
                 }
             }`;
 

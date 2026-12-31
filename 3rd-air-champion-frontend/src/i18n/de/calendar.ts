@@ -41,6 +41,8 @@ export const calendar: Record<string, string> = {
   "no charge": "kostenlos",
   "family, no charge": "Familie, kostenlos",
   "a night, your price": "pro Nacht, dein Preis",
+  "from {price}": "ab {price}",
+  "a night": "pro Nacht",
   "Sold out": "Ausgebucht",
   "Sold out · on your wish list": "Ausgebucht · auf deiner Wunschliste",
   // U+2011 in the English key, as on screen.

@@ -48,6 +48,8 @@ export interface DealTag {
   /** M/d, for a night after tomorrow. */
   date: string;
   price: number;
+  /** The night, yyyy-MM-dd: what it is a deal against depends on the weekday (util/airbnbPrice). */
+  night: string;
 }
 
 // The tag on a TiBook room card: the room's soonest deal. Only a deal that is
@@ -69,6 +71,7 @@ export const dealTagFor = (
     when: soonest.night === todayKey ? "tonight" : soonest.night === tomorrow ? "tomorrow" : "later",
     date: format(parseISO(soonest.night), "M/d"),
     price: soonest.price,
+    night: soonest.night,
   };
 };
 
@@ -111,12 +114,15 @@ export const stayPriceWithDeals = (
   roomId: string,
   startKey: string,
   nights: number,
-  rate: number | null,
+  rateFor: number | null | ((night: string) => number | null),
 ): { total: number; dealNights: number } | null => {
   let total = 0;
   let dealNights = 0;
   for (let i = 0; i < nights; i++) {
     const night = format(addDays(parseISO(startKey.slice(0, 10)), i), "yyyy-MM-dd");
+    // A rate by the night: a room's Mon–Thu rate differs from its Fri–Sun one
+    // (util/airbnbPrice nightlyRate), so a deal is weighed against THAT night.
+    const rate = typeof rateFor === "function" ? rateFor(night) : rateFor;
     const deal = deals.find((d) => d.room === roomId && d.night === night);
     if (deal && (rate == null || deal.price < rate)) {
       total += deal.price;

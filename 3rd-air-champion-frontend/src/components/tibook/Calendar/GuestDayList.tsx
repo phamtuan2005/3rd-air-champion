@@ -3,7 +3,7 @@ import type { MutableRefObject } from "react";
 import { addDays, isSameDay, parseISO, startOfToday } from "date-fns";
 import { useTiBookTheme, useRoomChip } from "../../../contexts/TiBookThemeContext";
 import { t, useTiBookLang } from "../../../contexts/TiBookLanguageContext";
-import { canWishListNight, nightKey, nightStatus } from "../../../util/nightStatus";
+import { canWishListNight, cheapestNightPrice, nightKey, nightStatus } from "../../../util/nightStatus";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { roomType } from "../../../util/types/roomType";
 import { dayType } from "../../../util/types/dayType";
@@ -12,6 +12,9 @@ import { MONTHS_FORWARD, appliedMonthTrigger, HOLD_HATCH, HOLD_HATCH_TILE } from
 import { dayListMonths } from "../../../util/dayListMonths";
 import { holidayLabelForGuest, usHolidayOn } from "../../../util/usHolidays";
 import MonthHolidayLine from "./MonthHolidayLine";
+
+/** "$84", cents only when there are some. */
+const moneyText = (n: number) => "$" + (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /*
  * The calendar as a list: one row per night, the grid's months top to
@@ -128,6 +131,7 @@ interface NightData {
   holdCheckouts: Map<string, Checkout>;
   canWishList: boolean;
   myRates?: Map<string, number>;
+  loyaltyPerNight?: number;
 }
 
 /*
@@ -179,12 +183,14 @@ const ROW_PAD_Y = 20;
  * sets the row height from that. Every row still has ONE height, so the
  * list's arithmetic holds; see the measuring row in GuestDayList.
  */
-const FreeRooms = ({ count, rooms, myRates, text, picked }: {
+const FreeRooms = ({ count, rooms, myRates, text, picked, from }: {
   count: number;
   rooms: roomType[];
   myRates?: Map<string, number>;
   text: number;
   picked: boolean;
+  /** The night's cheapest price (cheapestNightPrice), said once beside the count. */
+  from?: number | null;
 }) => {
   const { theme } = useTiBookTheme();
   const roomChip = useRoomChip();
@@ -193,6 +199,7 @@ const FreeRooms = ({ count, rooms, myRates, text, picked }: {
     <span className="flex flex-wrap items-center gap-1" style={{ fontSize: text }}>
       <span className={`mr-0.5 shrink-0 font-semibold ${picked ? "text-white" : theme.surfaceText2}`}>
         {t("{count} free", { count })}
+        {from != null && from > 0 && <span className="font-bold">{" · "}{t("from {price}", { price: moneyText(from) })}</span>}
       </span>
       {rooms.map((r) => {
         // The price sits UNDER the name, inside the chip. Beside it, a chip
@@ -292,6 +299,9 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
     const key = nightKey(date);
     const { status, roomsLeft, freeRooms } = nightStatus(date, data.scopedRooms, data.monthMap, data.reservedMap);
     const isOpen = status === "available" || status === "partial";
+    // One price for the night, as the grid prints it (host, 2026-12-31: "Not
+    // on each room"): the cheapest free room, this guest's own rate where set.
+    const nightPrice = isOpen ? cheapestNightPrice(freeRooms, key, data.myRates, data.loyaltyPerNight) : null;
     const inCart = data.cartDates.has(key);
     const isWishlisted = data.wishListDates?.has(key) ?? false;
     const isNewWishList = data.newWishListDates?.has(key) ?? false;
@@ -333,7 +343,7 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
     if (isOpen) {
       detail = data.nameRooms ? (
         // Every free room, wrapped onto as many lines as it takes. See FreeRooms.
-        <FreeRooms count={roomsLeft} rooms={freeRooms} myRates={data.myRates} text={size.text} picked={inCart} />
+        <FreeRooms count={roomsLeft} rooms={freeRooms} myRates={data.myRates} text={size.text} picked={inCart} from={nightPrice} />
       ) : (
         // One room in scope is one line of words, which may still slide on a
         // narrow phone: the same hidden-scrollbar strip the room filter uses.
@@ -343,7 +353,13 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
               {/* One room in scope: room for the words the chips have to leave out. */}
               {(() => {
                 const rate = data.myRates?.get(freeRooms[0]?.id ?? "");
-                if (rate == null) return null;
+                if (rate == null)
+                  return nightPrice != null && nightPrice > 0 ? (
+                    <span className="font-normal">
+                      {" · "}
+                      <span className="font-bold">{moneyText(nightPrice)}</span> {t("a night")}
+                    </span>
+                  ) : null;
                 return (
                   <span className="font-normal">
                     {" · "}
@@ -653,6 +669,7 @@ const GuestDayList = ({
   reservedStays,
   reservedMap,
   myRates,
+  loyaltyPerNight,
   scrollToTodayTrigger = 0,
   onTodayInViewChange,
   scrollToMonthTrigger,
@@ -714,8 +731,8 @@ const GuestDayList = ({
     monthMap, reservedMap, cartDates, wishListDates, newWishListDates,
     stayNights: stays.nights, holdNights: holds.nights,
     stayCheckouts: stays.checkouts, holdCheckouts: holds.checkouts,
-    canWishList, myRates,
-  }), [scopedRooms, monthMap, reservedMap, cartDates, wishListDates, newWishListDates, stays, holds, canWishList, myRates]);
+    canWishList, myRates, loyaltyPerNight,
+  }), [scopedRooms, monthMap, reservedMap, cartDates, wishListDates, newWishListDates, stays, holds, canWishList, myRates, loyaltyPerNight]);
 
   // Measure the fullest chip strip, and again whenever it changes shape: the
   // list's width, the rooms in scope, or the guest's rates arriving.

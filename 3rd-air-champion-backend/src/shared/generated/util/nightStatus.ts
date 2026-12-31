@@ -11,6 +11,8 @@
 import { isBefore, startOfToday } from "date-fns";
 import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
+import { nightlyRate } from "./airbnbPrice";
+import { usualNightly } from "./loyaltyDiscount";
 
 // What the guest calendar says about one night: free, partly taken, sold out,
 // blocked, gone, or not known yet.
@@ -104,3 +106,28 @@ export const openNightsIn = (
 // calls the night full, so the grid and the list cannot answer differently.
 export const canWishListNight = (status: TileStatus, ownNight: boolean): boolean =>
   !ownNight && (status === "full" || status === "blocked");
+
+/**
+ * What the cheapest free room costs this guest on the night of `night`
+ * (yyyy-MM-dd), for the calendar to show under the date; null when no free
+ * room has a price. One figure for the night, not one per room (host,
+ * 2026-12-31). A room the guest has their own rate for is that rate, loyalty
+ * taken off (usualNightly); any other room its rate that night, Mon–Thu at its
+ * busy-night rate (util/airbnbPrice). A $0 family rate counts, and is the least.
+ */
+export const cheapestNightPrice = (
+  freeRooms: roomType[],
+  night: string,
+  myRates?: Map<string, number>,
+  loyaltyPerNight?: number,
+): number | null => {
+  const prices = freeRooms
+    .map((r) => {
+      const mine = myRates?.get(r.id);
+      if (mine != null) return usualNightly(mine, loyaltyPerNight);
+      const rate = nightlyRate(r, night);
+      return rate > 0 ? rate : null;
+    })
+    .filter((p): p is number => p != null);
+  return prices.length ? Math.min(...prices) : null;
+};

@@ -53,9 +53,15 @@ export const updateRoom = async (
  * sets the room's rate from it and answers with the room as saved, which is
  * the rate to show (util/airbnbPrice).
  */
-export const saveAirbnbPrice = async (roomId: string, airbnbPrice: number | null, token: string): Promise<roomType> =>
+export const saveAirbnbPrice = async (
+  roomId: string,
+  airbnbPrice: number | null,
+  token: string,
+  // The high end of a pasted range, the Mon–Thu price; null for one price.
+  airbnbPeakPrice: number | null = null,
+): Promise<roomType> =>
   axios
-    .put(`${BACKEND_ENDPOINT}/room/update`, { id: roomId, airbnbPrice }, { headers: { Authorization: `Bearer ${token}` } })
+    .put(`${BACKEND_ENDPOINT}/room/update`, { id: roomId, airbnbPrice, airbnbPeakPrice }, { headers: { Authorization: `Bearer ${token}` } })
     .then((result) => result.data)
     .catch((err) => {
       if (err.response && err.response.data && err.response.data.errors) {

@@ -41,22 +41,22 @@ describe("the tag on a TiBook room card", () => {
   ];
 
   it("shows the room's soonest deal", () => {
-    expect(dealTagFor(deals, "king", TODAY)).toEqual({ when: "tonight", date: "12/11", price: 59 });
-    expect(dealTagFor(deals, "queen", TODAY)).toEqual({ when: "tomorrow", date: "12/12", price: 50 });
+    expect(dealTagFor(deals, "king", TODAY)).toEqual({ when: "tonight", date: "12/11", price: 59, night: "2026-12-11" });
+    expect(dealTagFor(deals, "queen", TODAY)).toEqual({ when: "tomorrow", date: "12/12", price: 50, night: "2026-12-12" });
     expect(dealTagFor(deals, "cozy", TODAY)).toBeNull();
   });
 
   it("names a later night by its date", () => {
-    expect(dealTagFor([{ room: "king", night: "2026-12-13", price: 55 }], "king", TODAY)).toEqual({ when: "later", date: "12/13", price: 55 });
+    expect(dealTagFor([{ room: "king", night: "2026-12-13", price: 55 }], "king", TODAY)).toEqual({ when: "later", date: "12/13", price: 55, night: "2026-12-13" });
   });
 
   it("leaves out a night already gone, on a page left open overnight", () => {
-    expect(dealTagFor(deals, "king", "2026-12-12")).toEqual({ when: "tomorrow", date: "12/13", price: 55 });
+    expect(dealTagFor(deals, "king", "2026-12-12")).toEqual({ when: "tomorrow", date: "12/13", price: 55, night: "2026-12-13" });
   });
 
   it("is not shown to a guest whose own rate is already as low", () => {
     expect(dealTagFor(deals, "king", TODAY, 55)).toBeNull();
-    expect(dealTagFor(deals, "king", TODAY, 60)).toEqual({ when: "tonight", date: "12/11", price: 59 });
+    expect(dealTagFor(deals, "king", TODAY, 60)).toEqual({ when: "tonight", date: "12/11", price: 59, night: "2026-12-11" });
   });
 });
 

@@ -1748,6 +1748,7 @@ const TiBookInner = () => {
                 reservedStays={reservedStays}
                 reservedMap={reservedMap}
                 myRates={myRates}
+                loyaltyPerNight={myLoyaltyPerNight}
                 scrollToTodayTrigger={scrollToTodayTrigger}
                 onTodayInViewChange={setTodayInList}
                 scrollToMonthTrigger={scrollToMonthTrigger ?? undefined}

@@ -20,6 +20,11 @@ const roomSchema = new mongoose.Schema(
     // (shared/generated/util/airbnbPrice, graphql/resolvers/room.ts).
     airbnbPrice: { type: Number, default: null },
     airbnbPriceAt: { type: Date, default: null },
+    // A pasted range: AirBnB's high end, and this room's rate on Mon–Thu
+    // nights from it; `airbnbPrice`/`price` are then the low end, Fri–Sun.
+    // null when every night costs the same (util/airbnbPrice, nightlyRate).
+    airbnbPeakPrice: { type: Number, default: null },
+    peakPrice: { type: Number, default: null },
   },
   { timestamps: true }
 );

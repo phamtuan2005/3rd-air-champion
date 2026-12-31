@@ -71,7 +71,7 @@ export type TTRoom = Pick<roomType, "id" | "name" | "airbnbUrl"> & { priceRange?
 
 // Copies ONLY the safe fields. A type alone would still let the whole room
 // object — door code included — ride along at runtime.
-export const toTTRoom = (r: roomType): TTRoom => ({ id: r.id, name: r.name, airbnbUrl: r.airbnbUrl, priceRange: priceRangeOf(r.price) });
+export const toTTRoom = (r: roomType): TTRoom => ({ id: r.id, name: r.name, airbnbUrl: r.airbnbUrl, priceRange: priceRangeOf(r) });
 
 export type TTAction =
   // Put these nights in the guest's selection, in this room or (null) any room.

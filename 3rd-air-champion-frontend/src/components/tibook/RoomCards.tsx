@@ -9,6 +9,7 @@ import { discountedNightly } from "../../util/loyaltyDiscount";
 import { priceRangeOf, priceRangeText } from "../../util/priceRange";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 
+import { nightlyRate } from "../../util/airbnbPrice";
 import { Deal, dealPercentOff, dealTagFor, houseTodayKey } from "../../util/lastMinuteDeal";
 
 const BACKEND = import.meta.env.VITE_BACKEND_ENDPOINT || "";
@@ -71,12 +72,12 @@ const RoomCard = ({
   const { theme } = useTiBookTheme();
   const { t } = useTiBookLang();
   const loyalRate = discountedNightly(myRate, loyaltyPerNight);
-  const range = priceRangeOf(room.price);
+  const range = priceRangeOf(room);
   // Measured against what this guest would pay anyway, so a deal is only
   // called one where it is lower.
   const deal = dealTagFor(deals, room.id, houseTodayKey(), loyalRate ?? myRate ?? null);
   // From the same price as the line above, or the room's own for a stranger.
-  const percentOff = deal && dealPercentOff(deal.price, loyalRate ?? myRate ?? room.price);
+  const percentOff = deal && dealPercentOff(deal.price, loyalRate ?? myRate ?? nightlyRate(room, deal.night));
   const roomChip = useRoomChip();
   // Same list the gallery pages through, so the count badge below cannot
   // promise more pictures than the gallery actually has.

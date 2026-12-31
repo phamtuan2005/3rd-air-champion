@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canWishListNight, nightStatus, openNightsIn } from "./nightStatus";
+import { canWishListNight, cheapestNightPrice, nightStatus, openNightsIn } from "./nightStatus";
 import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
 import { bookingType } from "./types/bookingType";
@@ -123,5 +123,28 @@ describe("how many nights of the month are open", () => {
   it("counts a held room as taken", () => {
     const held = new Map([25, 26, 27, 28, 29].map((d) => [sep(d), new Set(["k"])] as [string, Set<string>]));
     expect(openNightsIn(today, [king], new Map(), held, today)).toBe(1);
+  });
+});
+
+// One price under each night on TiBook's calendar: the cheapest free room
+// (host, 2026-12-31: "we would show the price on our calendar", "Not on each room").
+describe("the price under a night on the calendar", () => {
+  const room = (id: string, price: number, peakPrice: number | null = null) =>
+    ({ id, name: id, price, peakPrice, roomCode: id, active: true }) as roomType;
+  const rooms = [room("king", 90, 100), room("cozy", 60, 70)];
+
+  it("is the cheapest free room's rate that night, its busy rate Mon-Thu", () => {
+    expect(cheapestNightPrice(rooms, "2027-01-05")).toBe(70); // a Tuesday
+    expect(cheapestNightPrice(rooms, "2027-01-09")).toBe(60); // a Saturday
+  });
+
+  it("is the guest's own rate, less loyalty, where they have one", () => {
+    expect(cheapestNightPrice(rooms, "2027-01-05", new Map([["king", 65]]), 5)).toBe(60);
+    expect(cheapestNightPrice(rooms, "2027-01-05", new Map([["cozy", 0]]))).toBe(0); // family
+  });
+
+  it("is nothing when no free room has a price", () => {
+    expect(cheapestNightPrice([], "2027-01-05")).toBeNull();
+    expect(cheapestNightPrice([room("x", 0)], "2027-01-05")).toBeNull();
   });
 });
