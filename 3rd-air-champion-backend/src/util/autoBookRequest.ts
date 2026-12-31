@@ -115,19 +115,22 @@ const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBoo
   // they pay the room's rate night by night, as TiBook showed them.
   const ownRate = !!guest?.pricing?.some((p: any) => String(p.room) === roomId);
   if (!guest) {
-    // Their rates start at each room's default (host, 2026-12-17: "The rate
-    // for the NEW guest can be set based on the default room rate"), written
-    // on, as the host writes rates when adding a guest, so the welcome text
-    // can tell them, and so a later change to a room's price is a decision
-    // about them rather than something that silently moves under them.
-    const rooms: any[] = await Room.find({ host: host._id, active: true }).select("_id price").lean();
+    // No rate of their own. From 2026-12-17 a new guest was written on at each
+    // room's default rate (host: "The rate for the NEW guest can be set based
+    // on the default room rate"), so a later change to a room's price did not
+    // move under them. Since 2026-12-31 the room's price follows AirBnB by
+    // weekday (util/airbnbPrice: Mon-Thu peak, Fri-Sun low), and that frozen
+    // rate was the Fri-Sun one: from their second stay on they would never pay
+    // a Mon-Thu night. The host chose (2026-12-31) that new guests follow the
+    // room's prices until he gives them a rate himself. The welcome text then
+    // lists no rates; the confirmation gives the price of what was booked.
     try {
       guest = await new Guest({
         name: cleanGuestName(String(request.guestName ?? "")),
         phone: request.guestPhone,
         host: redirectHost(String(host._id)),
         numberOfGuests: Math.max(1, Number(request.numberOfGuests) || 1),
-        pricing: rooms.filter((r) => typeof r.price === "number").map((r) => ({ room: r._id, price: r.price })),
+        pricing: [],
       }).save();
     } catch (error: any) {
       return { booked: false, reason: `guest not added: ${error?.message ?? error}` };

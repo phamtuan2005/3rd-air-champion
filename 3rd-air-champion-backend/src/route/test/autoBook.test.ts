@@ -70,14 +70,15 @@ beforeEach(() => {
 });
 
 describe("a new guest asks for a free room", () => {
-  it("is added at the rooms' default rates, booked HELD, and texted the welcome, then the confirmation", async () => {
+  it("is added with no rate of their own, booked HELD, and texted the welcome, then the confirmation", async () => {
     const h = await house();
     const saved: any = await ask(h, { room: h.king, name: "Lan (Anna) Pham" });
     expect(saved.status).toBe("confirmed");
 
     const guest: any = await Guest.findOne({ host: h.host }).lean();
     expect(guest.name).toBe("Lan Anna Pham"); // brackets the guest list refuses, not the booking
-    expect(guest.pricing.map((p: any) => p.price).sort()).toEqual([70, 80]);
+    // They follow the room's weekday prices until the host sets a rate (2026-12-31).
+    expect(guest.pricing).toEqual([]);
 
     // By the day, not the exact instant: bookDays stores the night at midnight
     // in the server's own zone (UTC on the server, Pacific on a laptop).
@@ -92,7 +93,8 @@ describe("a new guest asks for a free room", () => {
     expect(welcome.body).toMatchObject({ due: true, phone: "+14085550177" });
     expect(welcome.body.message).toContain("Thank you for booking your first stay with us");
     expect(welcome.body.message).not.toContain("returning guest");
-    expect(welcome.body.message).toContain("* King: $80");
+    // No rate of their own to list; the confirmation gives the price booked.
+    expect(welcome.body.message).not.toContain("Your nightly");
 
     const confirmation = await next(h.key);
     expect(confirmation.body.due).toBe(true);
