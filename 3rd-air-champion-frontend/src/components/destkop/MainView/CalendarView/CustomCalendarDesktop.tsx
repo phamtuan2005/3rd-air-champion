@@ -10,6 +10,8 @@ import EarlyCheckinTag from "../../../shared/EarlyCheckinTag";
 import { getRoomColor } from "../../../../util/getRoomColor";
 import { CleanerType } from "../../../../util/cleanerOperations";
 import { holidayLabel, usHolidayOn, usHolidaysInMonth } from "../../../../util/usHolidays";
+import { emptyNightPrice } from "../../../../util/calendarNightPrice";
+import { houseTodayKey, type Deal } from "../../../../util/lastMinuteDeal";
 
 interface CustomCalendarProps {
   currentMonth: Date;
@@ -52,6 +54,9 @@ interface CustomCalendarProps {
   // pages on a phone, so being in the right month is not being on the day.
   // `seq` so asking for the same day twice still moves.
   jumpDate?: { key: string; seq: number } | null;
+  // Last-minute prices, keyed room|night, as the To Do holds them. An open
+  // night shows its deal price instead of the room's (util/calendarNightPrice).
+  deals?: Map<string, Deal>;
 }
 
 const CustomCalendar = ({
@@ -84,6 +89,7 @@ const CustomCalendar = ({
   onRevealedFilterKeyChange,
   onAnchorDateChange,
   jumpDate = null,
+  deals,
 }: CustomCalendarProps) => {
   const [useMonthMap, setUseMonthMap] = useState<Map<string, dayType>>(monthMap);
   // The filtered guest's stay to bring on screen (yyyy-MM-dd), or null when no
@@ -337,6 +343,16 @@ const CustomCalendar = ({
     );
   };
 
+  // An open night carries what TiBook charges for it (host, 2026-12-31: "fill
+  // the empty room with price as well"), from the house's today so a night is
+  // for sale until the house's own midnight. The key is the tile's own day,
+  // as the Clean-mode lookup above reads it.
+  const todayKey = houseTodayKey();
+  const renderOpenNight = (room: roomType, date: Date) => {
+    const price = emptyNightPrice(room, format(date, "yyyy-MM-dd"), todayKey, deals);
+    return price == null ? null : `$${price}`;
+  };
+
   const resolveBarLabel = (booking: bookingType) => {
     // Clean mode: same bars, same geometry — the label becomes the cleaner who
     // prepared this room for this guest, looked up on the stay's START date.
@@ -390,6 +406,7 @@ const CustomCalendar = ({
       resolveBarLabel={resolveBarLabel}
       resolveBarIcon={resolveBarIcon}
       renderEmptyCell={renderEmptyCell}
+      renderOpenNight={renderOpenNight}
       gapsMode={gapsMode}
       // Muting rather than hiding: a held night means nothing without the stays
       // around it. Hiding the paid bookings would leave holds floating in what

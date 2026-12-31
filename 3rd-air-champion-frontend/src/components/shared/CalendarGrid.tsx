@@ -43,6 +43,10 @@ interface CalendarGridProps {
   // Content for a room/day with no booking at all. Clean mode marks cleanings
   // that happened into an empty room; returning null keeps the cell as it was.
   renderEmptyCell?: (room: roomType, date: Date) => React.ReactNode;
+  // Words inside an open room-night's dashed box. TiMag writes the night's
+  // TiBook price there (util/calendarNightPrice); the box, its geometry and
+  // its tap are unchanged. TiBook's calendar passes nothing.
+  renderOpenNight?: (room: roomType, date: Date) => React.ReactNode;
   gapsMode?: boolean;
   // Reports whether today's tile is on the currently visible page (a month can span
   // several pages, so "current month" no longer implies "today is on screen").
@@ -171,6 +175,7 @@ const CalendarGrid = ({
   resolveBarLabel,
   resolveBarIcon,
   renderEmptyCell,
+  renderOpenNight,
   gapsMode = false,
   onTodayInViewChange,
   onVisibleDaysChange,
@@ -827,6 +832,21 @@ const CalendarGrid = ({
     // derived from the lane height so the calendar scales as one piece.
     const textSize = labelRemFor(laneHeight);
     const R = barRadiusFor(laneHeight);
+    // The words inside an open night's box, at the guest names' size (never
+    // smaller than the calendar's own text). pointer-events-none: a tap still
+    // lands on the box exactly as it did before there were words in it.
+    const openNightWords = (room: roomType) => {
+      const words = renderOpenNight?.(room, date);
+      if (words == null || words === false) return null;
+      return (
+        <span
+          className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden whitespace-nowrap font-semibold text-amber-800/70"
+          style={{ fontSize: `${textSize}rem` }}
+        >
+          {words}
+        </span>
+      );
+    };
     const day = monthMap.get(localDateKey(date));
     const prevDay = monthMap.get(localDateKey(addDays(date, -1)));
 
@@ -1097,7 +1117,9 @@ const CalendarGrid = ({
                       // line at each boundary comes from THIS night's left border
                       // and is never doubled.
                     }}
-                  />
+                  >
+                    {openNightWords(room)}
+                  </div>
                 )}
                 {isFutureOrToday && prevDayNoPm && !prevRoomBlocked && getDay(date) === 0 && (
                   <div
@@ -1293,7 +1315,9 @@ const CalendarGrid = ({
                     borderTopRightRadius: R,
                     borderBottomRightRadius: R,
                   }}
-                />
+                >
+                  {openNightWords(room)}
+                </div>
               ) : null}
               {/* Checkout-morning cap of a blocked range that ended last night */}
               {!amBooking && prevRoomBlocked && (

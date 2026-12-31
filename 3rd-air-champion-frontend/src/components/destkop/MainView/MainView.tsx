@@ -1,6 +1,7 @@
 import { PayWays } from "../../../util/payWays";
 import { fetchHostStayChanges } from "../../../util/stayChangeOperations";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { Deal } from "../../../util/lastMinuteDeal";
 import CalendarNavigator from "./CalendarView/CalendarNavigatorDesktop";
 import CustomCalendar from "./CalendarView/CustomCalendarDesktop";
 import { dayType } from "../../../util/types/dayType";
@@ -247,6 +248,9 @@ const MainView = ({
   //   any number       → a height the host dragged it to
   const [contactH, setContactH] = useState<number | "auto">(CONTACT_HANDLE_H);
   const [contactDragging, setContactDragging] = useState(false);
+  // Last-minute prices as the To Do reads them, so an open night on the
+  // calendar shows the deal price TiBook shows, without a second fetch.
+  const [deals, setDeals] = useState<Map<string, Deal>>(new Map());
   const contactSheetRef = useRef<HTMLDivElement | null>(null);
   // The sheet element itself, as state: it mounts only once the contact
   // details load, and measuring has to start the moment it exists.
@@ -1616,6 +1620,7 @@ const MainView = ({
               setHoldDates={setHoldDates}
               scrollToTodayTrigger={scrollToTodayTrigger}
               jumpDate={jumpDate}
+              deals={deals}
               anchorDate={calendarAnchorDate}
               onAnchorDateChange={setCalendarAnchorDate}
               revealedFilterKey={revealedFilterKey}
@@ -1911,6 +1916,7 @@ const MainView = ({
             senderName={senderName}
             onPaid={refreshAfterToDo}
             requestsKey={requestsKey}
+            onDealsChange={setDeals}
             onOpenRequests={() => {
               setIsTodoModalOpen(false);
               setIsRequestManagerOpen(true);
@@ -2066,6 +2072,7 @@ const MainView = ({
           senderName={senderName}
           onPaid={refreshAfterToDo}
           requestsKey={requestsKey}
+          onDealsChange={setDeals}
           onOpenRequests={() => {
             setIsTodoModalOpen(false);
             setIsRequestManagerOpen(true);
