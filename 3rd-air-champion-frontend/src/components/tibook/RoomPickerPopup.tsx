@@ -13,12 +13,15 @@ interface RoomPickerPopupProps {
   onClose: () => void;
   title?: string; // override "Pick your room" (e.g. "Book another room")
   subtitle?: string; // override the date line (e.g. a range)
+  // What a room costs this guest that night (util/nightStatus roomNightPrice),
+  // shown beside it; null hides it.
+  priceOf?: (room: roomType) => number | null;
 }
 
 // Shown the moment a guest taps an open date: it discloses exactly which room(s)
 // are free that night and lets them pick right away — especially valuable when
 // only one is left.
-const RoomPickerPopup = ({ date, rooms, onPick, onAny, onClose, title, subtitle }: RoomPickerPopupProps) => {
+const RoomPickerPopup = ({ date, rooms, onPick, onAny, onClose, title, subtitle, priceOf }: RoomPickerPopupProps) => {
   const { theme } = useTiBookTheme();
   const roomChip = useRoomChip();
   const { t, fmtDate } = useTiBookLang();
@@ -74,7 +77,18 @@ const RoomPickerPopup = ({ date, rooms, onPick, onAny, onClose, title, subtitle 
               className={`flex items-center justify-between gap-2 rounded-xl border ${theme.line} px-2.5 py-2 ${theme.chromeHover}`}
             >
               <RoomBadge room={r} rooms={rooms} override={roomChip(r)} className="text-sm" />
-              <span className={`shrink-0 text-xs font-bold ${theme.textPrimary}`}>{t("Select ›")}</span>
+              <span className="flex shrink-0 items-center gap-2">
+                {(() => {
+                  const price = priceOf?.(r);
+                  if (price == null) return null;
+                  return (
+                    <span className={`text-sm font-extrabold ${theme.surfaceText}`}>
+                      {price > 0 ? t("${rate}/night", { rate: price }) : t("Family — no charge")}
+                    </span>
+                  );
+                })()}
+                <span className={`text-xs font-bold ${theme.textPrimary}`}>{t("Select ›")}</span>
+              </span>
             </button>
           ))}
           {/* Flexible guest — no preference; the host picks any free room. Only

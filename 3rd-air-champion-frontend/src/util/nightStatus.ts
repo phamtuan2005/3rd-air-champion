@@ -112,12 +112,25 @@ export const cheapestNightPrice = (
   loyaltyPerNight?: number,
 ): number | null => {
   const prices = freeRooms
-    .map((r) => {
-      const mine = myRates?.get(r.id);
-      if (mine != null) return usualNightly(mine, loyaltyPerNight);
-      const rate = nightlyRate(r, night);
-      return rate > 0 ? rate : null;
-    })
+    .map((r) => roomNightPrice(r, night, myRates, loyaltyPerNight))
     .filter((p): p is number => p != null);
   return prices.length ? Math.min(...prices) : null;
+};
+
+/**
+ * What one room costs this guest on the night of `night`, by the same rule as
+ * cheapestNightPrice; null when the room has no price. The room picker shows
+ * it beside each room, so the guest sees the price the moment they choose
+ * (host, 2026-12-31: "the price should display right here when the user click").
+ */
+export const roomNightPrice = (
+  room: roomType,
+  night: string,
+  myRates?: Map<string, number>,
+  loyaltyPerNight?: number,
+): number | null => {
+  const mine = myRates?.get(room.id);
+  if (mine != null) return usualNightly(mine, loyaltyPerNight);
+  const rate = nightlyRate(room, night);
+  return rate > 0 ? rate : null;
 };
