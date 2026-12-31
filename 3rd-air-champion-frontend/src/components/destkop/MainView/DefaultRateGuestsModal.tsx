@@ -3,6 +3,9 @@ import { addDays, format, parseISO, startOfToday } from "date-fns";
 import CleanerAvatar from "../../shared/CleanerAvatar";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { updateGuestPricing } from "../../../util/guestOperations";
+import { saveAirbnbPrice } from "../../../util/roomOperations";
+import { airbnbPriceProblem, daysAgoWords, tibookPriceFrom } from "../../../util/airbnbPrice";
+import { houseTodayKey } from "../../../util/lastMinuteDeal";
 import { dayType } from "../../../util/types/dayType";
 import { guestType } from "../../../util/types/guestType";
 import { roomType } from "../../../util/types/roomType";
@@ -14,6 +17,8 @@ interface DefaultRateGuestsModalProps {
   guestBookingCount: { GuestId: string; DistinctStartDateCount: number; FirstStayDate: string }[];
   token: string;
   onSaved: (guestId: string, roomId: string, price: number) => void;
+  /** A room as the server saved it, after its AirBnB price changed. */
+  onRoomSaved: (room: roomType) => void;
   onClose: () => void;
 }
 
@@ -24,12 +29,18 @@ const RETURNING_AT = 2;
 // without reaching so far back that a since-changed price still counts.
 const DEFAULT_LOOKBACK = 30;
 
+type Tab = "price" | "behind" | "airbnb";
+
 const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 
 /**
  * What every room and guest is actually being paid, against what it should be.
  *
- * Two questions, two tabs, one subject — the nightly rate:
+ * Three tabs, one subject — the nightly rate:
+ *
+ *  · "AirBnB price" — the price AirBnB shows for each room, typed about once a
+ *    day. TiBook charges 15% less, the fee AirBnB keeps (util/airbnbPrice), and
+ *    the server writes that into the room's rate, so every screen follows it.
  *
  *  · "Behind" — guests whose own rate now sits BELOW the room's current rate. A
  *    rate agreed with a guest is stored once and stays put while the room's
@@ -46,12 +57,16 @@ const DefaultRateGuestsModal = ({
   guestBookingCount,
   token,
   onSaved,
+  onRoomSaved,
   onClose,
 }: DefaultRateGuestsModalProps) => {
   // AirBnB first, and the tab you land on: it is the reference the other tab is
   // judged against — what the market actually pays — so it reads before the list
   // of guests who have fallen behind it.
-  const [tab, setTab] = useState<"behind" | "airbnb">("airbnb");
+  //
+  // Since 2026-12-31 the AirBnB price comes before both: it is the one the host
+  // fills in every day, and it sets the rate the other two are measured by.
+  const [tab, setTab] = useState<Tab>("price");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -156,6 +171,42 @@ const DefaultRateGuestsModal = ({
     return { perRoom, allNights, overall: allNights ? allSum / allNights : null };
   }, [monthMap, activeRooms, lookbackDays]);
 
+  // ── Tab 0: the price AirBnB shows, typed by the host ──────────────────────
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [savingPrices, setSavingPrices] = useState(false);
+  const [priceError, setPriceError] = useState("");
+  const today = houseTodayKey();
+  const changed = activeRooms.filter((r) => (priceDrafts[r.id] ?? "").trim() !== "");
+
+  const savePrices = async (only?: roomType) => {
+    const list = only ? [only] : changed;
+    // All checked before any is sent, so one typo does not leave half saved.
+    for (const room of list) {
+      const problem = airbnbPriceProblem(parseFloat(priceDrafts[room.id] ?? ""));
+      if (problem) {
+        setPriceError(`${room.name}: ${problem}`);
+        return;
+      }
+    }
+    setPriceError("");
+    setSavingPrices(true);
+    try {
+      for (const room of list) {
+        const saved = await saveAirbnbPrice(room.id, parseFloat(priceDrafts[room.id]), token);
+        onRoomSaved({ ...room, ...saved });
+        setPriceDrafts((d) => {
+          const next = { ...d };
+          delete next[room.id];
+          return next;
+        });
+      }
+    } catch (err) {
+      setPriceError(typeof err === "string" ? err : "Could not save the AirBnB price.");
+    } finally {
+      setSavingPrices(false);
+    }
+  };
+
   const save = (guestId: string, room: roomType, fallback: number) => {
     const key = `${guestId}|${room.id}`;
     const raw = drafts[key];
@@ -181,7 +232,7 @@ const DefaultRateGuestsModal = ({
       .finally(() => setSaving(null));
   };
 
-  const tabCls = (key: "behind" | "airbnb") =>
+  const tabCls = (key: Tab) =>
     `flex min-w-fit flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold transition-colors ${
       tab === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"
     }`;
@@ -199,9 +250,11 @@ const DefaultRateGuestsModal = ({
           <div className="min-w-0">
             <h2 className="text-base font-bold text-gray-800">Rates</h2>
             <p className="mt-0.5 text-xs text-gray-400">
-              {tab === "behind"
-                ? "Returning guests paying less than the room now charges"
-                : `What AirBnB actually paid per night, last ${lookbackDays} days`}
+              {tab === "price"
+                ? "Type what AirBnB shows tonight. TiBook charges 15% less."
+                : tab === "behind"
+                  ? "Returning guests paying less than the room now charges"
+                  : `What AirBnB actually paid per night, last ${lookbackDays} days`}
             </p>
           </div>
           <button
@@ -217,6 +270,9 @@ const DefaultRateGuestsModal = ({
         {/* Sized to their words rather than to a half each — the same rule the
             Clean modal's tabs learned when the type scale grew them. */}
         <div className="mx-4 mb-2 mt-2 flex shrink-0 gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1">
+          <button type="button" onClick={() => setTab("price")} className={tabCls("price")}>
+            AirBnB price
+          </button>
           <button type="button" onClick={() => setTab("airbnb")} className={tabCls("airbnb")}>
             AirBnB average
           </button>
@@ -238,8 +294,70 @@ const DefaultRateGuestsModal = ({
           <p className="shrink-0 px-4 pb-1 text-sm font-semibold text-red-500">{error}</p>
         )}
 
+        {priceError && tab === "price" && (
+          <p className="shrink-0 px-4 pb-1 text-sm font-semibold text-red-500">{priceError}</p>
+        )}
+
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
-          {tab === "behind" ? (
+          {tab === "price" ? (
+            <div className="flex flex-col gap-3">
+              {activeRooms.map((room) => {
+                const draft = priceDrafts[room.id] ?? "";
+                const typed = parseFloat(draft);
+                const showing = draft.trim() !== "" && !airbnbPriceProblem(typed);
+                const updated = room.airbnbPriceAt ? daysAgoWords(houseTodayKey(new Date(room.airbnbPriceAt)), today) : "";
+                return (
+                  <div key={room.id} className="rounded-xl border border-gray-200 bg-white p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`${getRoomColor(room.name, room.color)} shrink-0 rounded-md px-2 py-0.5 text-xs font-bold text-black`}
+                      >
+                        {room.name}
+                      </span>
+                      <span className={`text-xs ${updated && updated !== "today" ? "font-semibold text-amber-600" : "text-gray-400"}`}>
+                        {updated ? `AirBnB price updated ${updated}` : "No AirBnB price yet"}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
+                      <div className="relative w-28 shrink-0">
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={1}
+                          aria-label={`${room.name} AirBnB price`}
+                          placeholder={room.airbnbPrice ? String(room.airbnbPrice) : "AirBnB"}
+                          value={draft}
+                          onChange={(e) => setPriceDrafts((d) => ({ ...d, [room.id]: e.target.value }))}
+                          onKeyDown={(e) => e.key === "Enter" && draft.trim() !== "" && savePrices(room)}
+                          className="w-full rounded-lg border border-gray-200 py-1.5 pl-5 pr-2 text-sm focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-300"
+                        />
+                      </div>
+                      <span className="text-sm text-gray-500">
+                        TiBook price:{" "}
+                        <span className="text-base font-bold text-emerald-600">
+                          {money(showing ? tibookPriceFrom(typed) : room.price)}
+                        </span>
+                        {(showing || room.airbnbPrice) && <span className="text-xs text-gray-400"> (15% less)</span>}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => savePrices()}
+                disabled={savingPrices || changed.length === 0}
+                className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-40"
+              >
+                {savingPrices
+                  ? "Saving…"
+                  : changed.length === 0
+                    ? "Type a price to save"
+                    : `Save ${changed.length} price${changed.length === 1 ? "" : "s"}`}
+              </button>
+            </div>
+          ) : tab === "behind" ? (
             rows.length === 0 ? (
               <p className="py-8 text-center text-sm text-gray-400">
                 No returning guest is behind the current room rates.
@@ -431,7 +549,9 @@ const DefaultRateGuestsModal = ({
         </div>
 
         <p className="shrink-0 border-t border-gray-100 px-4 py-2 text-[11px] leading-relaxed text-gray-400">
-          {tab === "behind"
+          {tab === "price"
+            ? "AirBnB keeps 15% of what a guest pays, so the same night on TiBook costs 15% less and leaves you the same. Returning guests' own rates, loyalty discounts and last-minute deals stay as they are."
+            : tab === "behind"
             ? "A guest's rate is stored once and stays put while the room's price moves on. Comped stays ($0) are deliberate and never listed."
             : "Payout ÷ nights, averaged per night and excluding one-off fees. Stays with no payout entered yet are not counted."}
         </p>

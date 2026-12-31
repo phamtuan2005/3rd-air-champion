@@ -2316,6 +2316,9 @@ const MainView = ({
               }),
             )
           }
+          // The room as the server saved it: its rate is now the AirBnB price
+          // less 15%, and every screen reading `rooms` shows it at once.
+          onRoomSaved={(room) => setRooms((prev) => prev.map((r) => (r.id === room.id ? room : r)))}
           onClose={() => setIsRatesOpen(false)}
         />
       )}
