@@ -27,6 +27,7 @@ import RoomCards from "../components/tibook/RoomCards";
 import MyBookingsSheet, { GuestBooking } from "../components/tibook/MyBookingsSheet";
 import StayDetailPopup from "../components/tibook/StayDetailPopup";
 import RoomPickerPopup from "../components/tibook/RoomPickerPopup";
+import { roomNightPrice } from "../util/nightStatus";
 import ReservedHoldsPopup from "../components/tibook/ReservedHoldsPopup";
 import HeldPayBar from "../components/tibook/HeldPayBar";
 import PayPopup from "../components/tibook/PayPopup";
@@ -2111,6 +2112,7 @@ const TiBookInner = () => {
           // and was stopped here because the night is a holiday.
           title={usHolidayOn(keyOfDate(roomPickerDate)) ? t("Add this holiday night?") : undefined}
           rooms={availableRoomsForDate(roomPickerDate)}
+          priceOf={(r) => roomNightPrice(r, keyOfDate(roomPickerDate), myRates, myLoyaltyPerNight)}
           onPick={(roomId) => addCartDateForRoom(roomPickerDate, roomId)}
           onAny={() => addCartDateAny(roomPickerDate)}
           onClose={() => setRoomPickerDate(null)}

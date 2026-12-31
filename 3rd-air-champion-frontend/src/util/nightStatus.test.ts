@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canWishListNight, cheapestNightPrice, nightStatus, openNightsIn } from "./nightStatus";
+import { canWishListNight, cheapestNightPrice, nightStatus, openNightsIn, roomNightPrice } from "./nightStatus";
 import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
 import { bookingType } from "./types/bookingType";
@@ -146,5 +146,13 @@ describe("the price under a night on the calendar", () => {
   it("is nothing when no free room has a price", () => {
     expect(cheapestNightPrice([], "2027-01-05")).toBeNull();
     expect(cheapestNightPrice([room("x", 0)], "2027-01-05")).toBeNull();
+  });
+
+  // Beside each room in the room picker (host, 2026-12-31).
+  it("prices each room on its own in the room picker, by the same rule", () => {
+    expect(roomNightPrice(rooms[0], "2027-01-05")).toBe(100); // King, a Tuesday
+    expect(roomNightPrice(rooms[0], "2027-01-09")).toBe(90); // King, a Saturday
+    expect(roomNightPrice(rooms[0], "2027-01-05", new Map([["king", 65]]), 5)).toBe(60);
+    expect(roomNightPrice(room("x", 0), "2027-01-05")).toBeNull();
   });
 });
