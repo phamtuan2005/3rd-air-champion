@@ -15,6 +15,11 @@ const roomSchema = new mongoose.Schema(
     photos: { type: [String], default: [] },
     airbnbUrl: { type: String, default: "" },
     checkInInstructions: { type: String, default: "" },
+    // The price AirBnB shows for this room, typed by the host about once a day,
+    // and when. Saving it sets `price` to it less AirBnB's 15%
+    // (shared/generated/util/airbnbPrice, graphql/resolvers/room.ts).
+    airbnbPrice: { type: Number, default: null },
+    airbnbPriceAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

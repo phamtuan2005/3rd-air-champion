@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { roomType } from "./types/roomType";
 
 const BACKEND_ENDPOINT = import.meta.env.VITE_BACKEND_ENDPOINT || "";
 
@@ -46,6 +47,22 @@ export const updateRoom = async (
       throw "An unexpected error occurred. Please try again.";
     });
 };
+
+/**
+ * Saves the price AirBnB shows for a room, or clears it with null. The server
+ * sets the room's rate from it and answers with the room as saved, which is
+ * the rate to show (util/airbnbPrice).
+ */
+export const saveAirbnbPrice = async (roomId: string, airbnbPrice: number | null, token: string): Promise<roomType> =>
+  axios
+    .put(`${BACKEND_ENDPOINT}/room/update`, { id: roomId, airbnbPrice }, { headers: { Authorization: `Bearer ${token}` } })
+    .then((result) => result.data)
+    .catch((err) => {
+      if (err.response && err.response.data && err.response.data.errors) {
+        throw err.response.data.errors;
+      }
+      throw "Could not save the AirBnB price. Please try again.";
+    });
 
 export const deleteRoom = async (roomId: string, token: string) => {
   return axios
