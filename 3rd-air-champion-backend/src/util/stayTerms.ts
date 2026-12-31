@@ -9,7 +9,7 @@ import { priceRangeOf } from "../shared/generated/util/priceRange";
 // Anh-Tuan asked (2026-12-17) for TiBook to be found and compared by a guest's
 // assistant the way an Airbnb listing is. An assistant comparing two listings
 // lines up a nightly price and a "free cancellation until" date; "flexible
-// within $55–$65" and "up to 7 days before check-in" leave it the sums, which
+// within $55–$65" (the old range) and "up to 7 days before check-in" leave it the sums, which
 // it does badly across a month end or a time zone. The connector
 // (route/assistantRoute) and the public JSON API (route/publicApiRoute) both
 // answer from here, so the two cannot quote a guest different deadlines.
@@ -76,14 +76,16 @@ const cents = (x: number) => Math.round(x * 100) / 100;
 
 /**
  * What a stranger is quoted for a stay, per night and for the whole stay, in
- * USD: the public range, with any last-minute deal night at the deal.
+ * USD: the room's own rate (the public price since 2026-12-31, when booking
+ * became instant at it; a $10 range before), with any last-minute deal night
+ * at the deal. The min/max shape is kept so callers built on it still read it.
  *
  * Deals are here because the host put Chill on at $55 for tonight and TiBook
  * showed $55 while this said $60–$70 with no word of a deal (host,
  * 2026-12-18): a guest's assistant would have quoted the guest more than the
  * page did. The rule is TiBook's own for a guest with no rate yet (frontend
  * util/lastMinuteDeal stayPriceWithDeals): a deal night costs the deal, every
- * other night the range, and with no range only a stay made of deal nights has
+ * other night the room's rate, and with no rate only a stay made of deal nights has
  * a price at all. `deals` is the room's live deals (liveDeals), the list
  * TiBook draws its deal strip and room tags from, so the two cannot differ.
  *
@@ -102,9 +104,8 @@ export const stayPrice = (roomRate: number, nights: number | string[], deals: Ni
     return {
       currency: "USD",
       per_night: { min: r.min, max: r.max },
-      // Rounded to cents for the same reason priceRangeOf rounds.
       whole_stay: { min: cents(r.min * count), max: cents(r.max * count), nights: count },
-      note: "A range, not a quote: the host texts the exact price, which falls inside it.",
+      note: "The room's nightly rate, the price a free room is booked at. A returning guest's own rate can be lower; the confirmation text gives the exact price.",
     };
   }
 
@@ -114,7 +115,7 @@ export const stayPrice = (roomRate: number, nights: number | string[], deals: Ni
   return {
     currency: "USD",
     // For THESE nights: a one-night stay on a $55 deal is $55–$55, not the
-    // room's usual range, which is kept beside it as usual_per_night.
+    // room's usual rate, which is kept beside it as usual_per_night.
     per_night: { min: Math.min(...perNight.map((p) => p.min)), max: Math.max(...perNight.map((p) => p.max)) },
     whole_stay: {
       min: cents(perNight.reduce((s, p) => s + p.min, 0)),
@@ -126,7 +127,7 @@ export const stayPrice = (roomRate: number, nights: number | string[], deals: Ni
     exact,
     note: exact
       ? "Exact: every night of this stay is a last-minute deal the host set, at the price shown."
-      : "The last-minute deal nights are exact, at the price shown; the other nights are a range, and the host texts the exact price for those.",
+      : "The last-minute deal nights are exact, at the price shown; the other nights are at the room's nightly rate.",
   };
 };
 

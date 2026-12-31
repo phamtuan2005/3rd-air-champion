@@ -63,10 +63,10 @@ import { languageAsked, SWITCHED } from "./ttLanguage";
 // The only parts of a room TT may see. Add a field here only if every guest
 // may read it.
 //
-// `priceRange` passes that test since 2026-11: every guest now sees each
-// room's nightly range on the cards (util/priceRange), so TT may say it too.
-// It is the range, worked out here at the boundary, never the room record's
-// price field itself.
+// `priceRange` passes that test since 2026-11: every guest sees each room's
+// nightly price on the cards (util/priceRange, the room's own rate since
+// 2026-12-31), so TT may say it too. It is worked out here at the boundary,
+// never the room record's price field itself.
 export type TTRoom = Pick<roomType, "id" | "name" | "airbnbUrl"> & { priceRange?: PriceRange | null };
 
 // Copies ONLY the safe fields. A type alone would still let the whole room
@@ -743,8 +743,9 @@ const roomsFitting = (rooms: TTRoom[], party: number | null) =>
 // host, and TT saying a number the gallery does not would be two screens
 // disagreeing. A $0 rate is family, on purpose — said, never "corrected".
 //
-// Since 2026-11 a room with no rate for this guest is given as its range, the
-// same one its card shows (util/priceRange) — still never one bare number.
+// A room with no rate for this guest is given at the price its card shows
+// (util/priceRange): a range from 2026-11, the room's own rate since
+// 2026-12-31, when booking became instant at that rate.
 const rateLine = (room: TTRoom, ctx: AskTTContext): string | null => {
   const rate = ctx.myRates.get(room.id);
   if (rate == null) {
@@ -1389,18 +1390,17 @@ const answerTopic = (q: string, ctx: AskTTContext, party: number | null): TTAnsw
     if (has(q, "price", "cost", "how much", "rate", "cheap", "discount", "pay", "dollar", ...DE_ASKED.price, ...ZH_ASKED.price, ...KO_ASKED.price, ...ES_ASKED.price, ...VI_ASKED.price)) {
       category = "price";
       const rates = ctx.rooms.map((r) => rateLine(r, ctx)).filter(Boolean) as string[];
-      // "Your prices" only when every line IS theirs; a list with ranges in it
-      // says who settles the exact figure.
+      // "Your prices" only when every line IS theirs.
       const allAgreed = ctx.rooms.every((r) => ctx.myRates.get(r.id) != null);
       return rates.length > 0
         ? {
             lines: [
               allAgreed
                 ? t("Your prices, agreed with {host}:", { host })
-                : t("Prices a night are flexible — {host} will find one that works for you both:", { host }),
+                : t("Prices a night:"),
               ...rates,
             ],
-            actions: [chat(ctx, allAgreed ? t("Talk to {host} about price", { host }) : t("Ask {host} for a price", { host }))],
+            actions: [chat(ctx, t("Talk to {host} about price", { host }))],
           }
         : { lines: [t("The price is something you settle with {host} directly — send your dates and {host} will give you a rate.", { host })], actions: [chat(ctx, t("Ask {host} for a price", { host }))] };
     }

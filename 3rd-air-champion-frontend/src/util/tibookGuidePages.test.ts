@@ -51,7 +51,7 @@ describe("the private-bathroom page", () => {
   it("says the guest's words from the first byte: title, heading, description", () => {
     expect(html).toContain("<title>Private room with a private bathroom in Milpitas · TT House · TiBook</title>");
     expect(html).toContain("<h1>A private room with its own bathroom in Milpitas</h1>");
-    expect(html).toMatch(/<meta name="description" content="Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley · King, Queen and Cute · \$65–\$85\/night · Book direct with Anh-Tuan on TiBook"/);
+    expect(html).toMatch(/<meta name="description" content="Private rooms with their own bathroom and a smart toilet in Milpitas, Silicon Valley · King, Queen and Cute · \$65–\$75\/night · Book direct with Anh-Tuan on TiBook"/);
     expect(html).toContain('<link rel="canonical" href="https://tibook.test/rooms/milpitas-private-room-private-bathroom" />');
   });
 
@@ -72,7 +72,7 @@ describe("the private-bathroom page", () => {
     expect(text).toContain("Dedicated workspace");
     expect(text).toContain("Free, safe street parking outside");
     expect(text).toContain("Shared kitchen");
-    expect(text).toContain("These rooms are $65–$85 a night.");
+    expect(text).toContain("These rooms are $65–$75 a night. Pick your dates and book.");
     expect(text).toContain("Free cancellation up to 7 days before check-in");
     expect(text).toContain("Book direct");
     expect(html).toContain('href="https://tibook.test/book"');
@@ -240,8 +240,8 @@ describe("the Chinese 民宿 page", () => {
   });
 
   it("prices the rooms with their own bathroom, and names the ones that share", () => {
-    expect(html).toMatch(/<meta name="description" content="[^"]*King、Queen 和 Cute 带独立卫浴，每晚 \$65–\$85/);
-    expect(words(html)).toContain("Chill 和 Cozy 共用卫生间，每晚 $50–$65。");
+    expect(html).toMatch(/<meta name="description" content="[^"]*King、Queen 和 Cute 带独立卫浴，每晚 \$65–\$75/);
+    expect(words(html)).toContain("Chill 和 Cozy 共用卫生间，每晚 $50–$55。");
   });
 
   it("gives the host's drive times in Chinese, and leaves no English sentence", () => {
@@ -298,7 +298,7 @@ describe("every guide page", () => {
 
   it.each(all)("$path describes the house with its city, price range and amenities, and says nothing a stranger may not read", ({ html }) => {
     const house = ldOf(html)["@graph"].find((n: { "@type": string }) => n["@type"] === "LodgingBusiness");
-    expect(house).toMatchObject({ name: "TT House", priceRange: "$50–$85", address: { addressLocality: "Milpitas", addressRegion: "CA" }, aggregateRating: { ratingValue: 4.9, reviewCount: 120 } });
+    expect(house).toMatchObject({ name: "TT House", priceRange: "$50–$75", address: { addressLocality: "Milpitas", addressRegion: "CA" }, aggregateRating: { ratingValue: 4.9, reviewCount: 120 } });
     expect(html).not.toMatch(/streetAddress|telephone|tel:|sms:|\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}|\d{4}#|roomCode|Lockbox/i);
   });
 });

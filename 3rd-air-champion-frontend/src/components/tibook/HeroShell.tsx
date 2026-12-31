@@ -611,12 +611,11 @@ const HeroShell = ({
    * the outcome of the conversation, and it is the one thing on this screen a
    * returning guest cannot get anywhere else.
    *
-   * A guest with no rate still never sees one bare number. Since 2026-11 they
-   * see the room's RANGE (util/priceRange: its rate up to $10 more), labelled
-   * flexible — where the price will land, not a quote. ("Negotiable" was
-   * tried first; it read as haggling, which guests find awkward.) Before
-   * that they saw no figure at all and could not tell a $55 room from a $95
-   * one without messaging first.
+   * A guest with no rate sees the room's own rate (util/priceRange). From
+   * 2026-11 to 2026-12-31 it was a range labelled "flexible", while the exact
+   * price was still agreed with the host; booking is instant at the room's
+   * rate now, so the rate IS their price. Before 2026-11 they saw no figure
+   * at all and could not tell a $55 room from a $95 one without messaging.
    */
   const myRate = (r: roomType) => myRates?.get(r.id);
 
@@ -838,7 +837,7 @@ const HeroShell = ({
                         ) : priceRangeOf(room.price) ? (
                           <>
                             <span className={`text-xl font-extrabold tracking-tight ${theme.textPrimary}`}>{priceRangeText(priceRangeOf(room.price)!)}</span>
-                            <span className="text-xs text-white/80">{t("/ night · flexible")}</span>
+                            <span className="text-xs text-white/80">{t("/ night")}</span>
                           </>
                         ) : (
                           /* A room with no rate set: says what will happen

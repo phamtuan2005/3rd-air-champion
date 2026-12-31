@@ -31,7 +31,7 @@ import { TRUST_IN_ONE_LINE } from "../shared/generated/util/tibookTrust";
 // TiBook as direct actions, in MCP (Model Context Protocol), which Muse, ChatGPT
 // and Claude all speak:
 //
-//   list_rooms               the rooms, their facts, photos and price range
+//   list_rooms               the rooms, their facts, photos and nightly price
 //   check_availability       which rooms are free for a whole stay
 //   house_info               rules, cancellation, check-in, what guests say
 //   prepare_booking_request  the request read back in words, not yet sent
@@ -48,7 +48,7 @@ import { TRUST_IN_ONE_LINE } from "../shared/generated/util/tibookTrust";
 //   code (roomCode) or check-in instructions; the street address only once a
 //   stay is confirmed. It never looks a guest up by phone: that would tell
 //   anyone who asks whether a number has stayed here, so every guest gets the
-//   public price range, and family $0 rates stay between the host and family.
+//   public nightly price, and family $0 rates stay between the host and family.
 // - DISAGREE WITH THE CALENDAR. Availability is util/houseNights, the rule the
 //   calendar and the wish-list job use: held (reserved) requests and per-room
 //   blocks count as taken.
@@ -206,7 +206,7 @@ const dealWords = (d: NightDeal, today: string) =>
   `${money(d.price)} the night of ${dayWords(d.night)}${d.night === today ? " (tonight)" : d.night === addNights(today, 1) ? " (tomorrow)" : ""}`;
 
 /**
- * The nightly price for these nights, in words: the range, or the deal where
+ * The nightly price for these nights, in words: the room's rate, or the deal where
  * there is one. A stay of deal nights alone is one exact figure.
  */
 const stayPriceText = (room: HouseRoom, nights: string[], deals: NightDeal[], today: string) => {
@@ -257,7 +257,7 @@ const roomsByKind = (rooms: { name: string; airbnbUrl: string }[]) => {
 
 // A room as util/assistantRoomWords reads it: its facts as one line of words
 // to find "balcony" or "bathtub" in. `price` is there only to order
-// "cheapest" and is never sent to the assistant — it sees the public range.
+// "cheapest" and is never sent to the assistant — it sees the public price.
 // It is what the stay costs (stayCost) when there are dates, so a room on a
 // last-minute deal is the cheapest when the deal makes it so.
 const forWords = (room: HouseRoom, price: number = room.price) => {
@@ -291,11 +291,12 @@ const roomOption = (room: HouseRoom, nights: string[], deals: NightDeal[], today
 const roomCard = (room: HouseRoom, deals: NightDeal[], today: string) => {
   const facts = getRoomFacts(room.airbnbUrl);
   const range = priceText(room);
-  // No dates here, so the range stays the room's price in general, as the
-  // host's MCP Registry listing says (2026-12-18); a deal is said beside it
-  // for the nights it covers, as TiBook's room tag does.
+  // No dates here, so this is the room's price in general; a deal is said
+  // beside it for the nights it covers, as TiBook's room tag does. It said
+  // "the exact price is agreed with the host by text" until 2026-12-31, when
+  // the room's rate became the price a free room is booked at.
   const dealsSaid = deals.length > 0 ? `; last-minute deal: ${deals.map((d) => dealWords(d, today)).join(", ")}` : "";
-  const price = range ? `${range} — the exact price is agreed with the host by text${dealsSaid}` : null;
+  const price = range ? `${range} a night${dealsSaid}` : null;
   return {
     name: room.name,
     ...kindOf(room),
@@ -351,7 +352,7 @@ const INSTRUCTIONS = [
   // this said "a sent request is not a booking" until then.
   "A room that is still free is booked straight away when sent. Booking confirmed in about 4 minutes, by text to the guest's phone. send_booking_request says which happened (booked); if it could not be booked, the host texts the guest instead.",
   "Arrivals after midnight belong to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
-  "Prices are a nightly range; the confirmation text gives the exact price. Never quote a figure the tools did not give.",
+  "Prices are each room's nightly rate, the price a free room is booked at; a returning guest's own rate can be lower, and the confirmation text gives the exact price. Never quote a figure the tools did not give.",
   // The host's $55 deal on Chill tonight was on TiBook and nowhere here
   // (2026-12-18); an assistant told only "a range" would have quoted $60–$70.
   "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in list_rooms (last_minute_deals) and in the price check_availability and prepare_booking_request give for the nights it covers. Quote a deal as given, and say it is a last-minute deal. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
@@ -709,7 +710,7 @@ const buildServer = (ip: string) => {
     {
       title: "List the rooms",
       description:
-        "The house's rooms: room type (every room is a private room), bathroom type (own or shared), how many guests each fits, beds, amenities, photos, the nightly price range and any last-minute deal for tonight or the next two nights. Call this before choosing a room for a guest. " +
+        "The house's rooms: room type (every room is a private room), bathroom type (own or shared), how many guests each fits, beds, amenities, photos, the nightly price and any last-minute deal for tonight or the next two nights. Call this before choosing a room for a guest. " +
         TRUST_IN_ONE_LINE,
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },

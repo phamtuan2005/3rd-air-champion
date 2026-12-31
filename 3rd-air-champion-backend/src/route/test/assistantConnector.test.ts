@@ -146,14 +146,14 @@ describe("an assistant connecting", () => {
 });
 
 describe("what an assistant can read", () => {
-  it("lists the active rooms with TiBook's facts and price range, and no door code or check-in secret", async () => {
+  it("lists the active rooms with TiBook's facts and nightly price, and no door code or check-in secret", async () => {
     await setup();
     const { data, text } = await call("list_rooms");
     expect(data.rooms.map((r: any) => r.name).sort()).toEqual(["Chill", "King"]);
     const king = data.rooms.find((r: any) => r.name === "King");
     expect(king.max_guests).toBe(3);
     expect(king.beds).toEqual(["1 queen bed", "1 sofa bed"]);
-    expect(king.price_per_night_usd).toContain("$75–$85");
+    expect(king.price_per_night_usd).toContain("$75");
     expect(king.photos.length).toBeGreaterThan(0);
     expect(text).not.toMatch(/1224#|0205#|9999#|Lockbox|Secret Lane/);
   });
@@ -357,7 +357,7 @@ describe("sending a request", () => {
     expect(prep.isError).toBe(false);
     expect(prep.data.read_back[0]).toContain("King · 2 nights");
     expect(prep.data.read_back.join("\n")).toContain("Arriving after midnight still counts as the night before");
-    expect(prep.data.read_back.join("\n")).toContain("$75–$85");
+    expect(prep.data.read_back.join("\n")).toContain("$75");
     expect(await BookingRequest.countDocuments({ host: s.host._id })).toBe(0);
 
     const sent = await call("send_booking_request", { confirmation_id: prep.data.confirmation_id });
@@ -395,12 +395,12 @@ describe("sending a request", () => {
     expect(await BookingRequest.countDocuments({ host: s.host._id })).toBe(0);
   });
 
-  it("gives every guest the public range — never a rate on file for their phone, family $0 included", async () => {
+  it("gives every guest the public price — never a rate on file for their phone, family $0 included", async () => {
     const s = await setup();
     await Guest.create({ host: s.host._id, name: "Family", phone: "4085550123", pricing: [{ room: s.king._id, price: 0 }] });
     const prep = await call("prepare_booking_request", stay());
     const said = prep.data.read_back.join("\n");
-    expect(said).toContain("$75–$85");
+    expect(said).toContain("$75");
     expect(said).not.toMatch(/\$0\b|no charge|family/i);
   });
 
@@ -496,14 +496,14 @@ describe("a last-minute deal", () => {
   const deal = async (s: Awaited<ReturnType<typeof setup>>, n: number, price = 55) =>
     LastMinuteDeal.create({ host: s.host._id, room: s.chill._id, night: night(n), price });
 
-  it("is listed on its room, beside the usual range", async () => {
+  it("is listed on its room, beside the usual rate", async () => {
     const s = await setup();
     await deal(s, 0);
     const { data } = await call("list_rooms");
     expect(data.today_at_the_house).toBe(today);
     const chill = data.rooms.find((r: any) => r.name === "Chill");
     expect(chill.last_minute_deals).toEqual([{ night: night(0), price_usd: 55 }]);
-    expect(chill.price_per_night_usd).toContain("$60–$70");
+    expect(chill.price_per_night_usd).toContain("$60");
     expect(chill.price_per_night_usd).toContain("last-minute deal: $55");
     expect(chill.price_per_night_usd).toContain("(tonight)");
     expect(data.rooms.find((r: any) => r.name === "King").last_minute_deals).toEqual([]);
@@ -514,27 +514,27 @@ describe("a last-minute deal", () => {
     await deal(s, 0);
     const { data } = await call("check_availability", { check_in: night(0), check_out: night(1) });
     const chill = data.free_for_the_whole_stay.find((r: any) => r.room === "Chill");
-    expect(chill.price_per_night_usd).toBe("$55 a night, a last-minute deal (usually $60–$70)");
+    expect(chill.price_per_night_usd).toBe("$55 a night, a last-minute deal (usually $60)");
     expect(chill.price).toMatchObject({
       per_night: { min: 55, max: 55 },
       whole_stay: { min: 55, max: 55, nights: 1 },
       last_minute_deals: [{ night: night(0), price: 55 }],
-      usual_per_night: { min: 60, max: 70 },
+      usual_per_night: { min: 60, max: 60 },
       exact: true,
     });
     // King has no deal and keeps its range.
     expect(data.free_for_the_whole_stay.find((r: any) => r.room === "King").price).toMatchObject({
-      per_night: { min: 75, max: 85 },
-      whole_stay: { min: 75, max: 85, nights: 1 },
+      per_night: { min: 75, max: 75 },
+      whole_stay: { min: 75, max: 75, nights: 1 },
     });
   });
 
-  it("prices only the nights it covers, the rest at the range", async () => {
+  it("prices only the nights it covers, the rest at the room's rate", async () => {
     const s = await setup();
     await deal(s, 0);
     const { data } = await call("check_availability", { check_in: night(0), check_out: night(2) });
     const chill = data.free_for_the_whole_stay.find((r: any) => r.room === "Chill");
-    expect(chill.price).toMatchObject({ per_night: { min: 55, max: 70 }, whole_stay: { min: 115, max: 125, nights: 2 }, exact: false });
+    expect(chill.price).toMatchObject({ per_night: { min: 55, max: 60 }, whole_stay: { min: 115, max: 115, nights: 2 }, exact: false });
   });
 
   it("makes its room the cheapest when it is", async () => {
@@ -558,7 +558,7 @@ describe("a last-minute deal", () => {
     });
     const said = prep.data.read_back.join("\n");
     expect(said).toContain("The price is $55, a last-minute deal for the night of");
-    expect(said).not.toContain("$60–$70");
+    expect(said).not.toContain("$60");
     expect(prep.data.price).toMatchObject({ whole_stay: { min: 55, max: 55, nights: 1 }, exact: true });
   });
 
@@ -575,7 +575,7 @@ describe("a last-minute deal", () => {
     await deal(s, 0);
     const { data } = await call("check_availability", { check_in: night(10), check_out: night(11) });
     const chill = data.free_for_the_whole_stay.find((r: any) => r.room === "Chill");
-    expect(chill.price_per_night_usd).toBe("$60–$70");
+    expect(chill.price_per_night_usd).toBe("$60");
     expect(chill.price.last_minute_deals).toBeUndefined();
   });
 });

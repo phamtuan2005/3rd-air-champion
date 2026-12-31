@@ -505,12 +505,11 @@ const BookingRequestModal = ({
     return total;
   };
 
-  // A guest with no rate of their own for a room sees the stay as that room's
-  // range (util/priceRange: its rate to $10 more), deal nights at the deal
-  // (host, 2026-12-19: "since the price is within the range, even a new guest
-  // reserve a room, we can already provide the range of the payment"). Before
-  // this the summary showed a new guest no money at all, while the room cards
-  // a step earlier showed them the nightly range. null where the guest has
+  // A guest with no rate of their own for a room sees the stay at that room's
+  // own rate (util/priceRange), deal nights at the deal (host, 2026-12-19: "we
+  // can already provide the range of the payment"; a range until 2026-12-31,
+  // one figure since booking became instant at the room's rate). Before this
+  // the summary showed a new guest no money at all. null where the guest has
   // their own rate — that rate wins — or the room has none.
   const stayRange = (roomId: string, start: string, nights: number): PriceRange | null => {
     if (getRoomPrice(roomId) !== null) return null;

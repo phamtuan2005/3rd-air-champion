@@ -29,10 +29,10 @@ import { roomType } from "./types/roomType";
 // app at one opaque address, and its rooms exist only after JavaScript runs,
 // so there was no page about a room for anything to find. These pages are that
 // page: the photos, who it fits, the beds, the bathroom, what it has, the
-// nightly range, and the cancellation terms with a date on them.
+// nightly price, and the cancellation terms with a date on them.
 //
 // Built here and not in the backend because it is TiBook's own wording: the
-// same facts (roomFactsData), the same price range (priceRange), the same
+// same facts (roomFactsData), the same nightly price (priceRange), the same
 // cancellation sentences and TiBook's six languages, through a translator the
 // caller passes. The backend copies this file (scripts/sync-cleaning-rule.js)
 // and serves the pages with the live price and policy (route/roomPagesRoute).
@@ -172,7 +172,7 @@ export const deadlinesFor = (house: PageHouse, checkIn: string, today: string): 
     ? cancellationDeadlines(checkIn, today, house.fullRefundDays, house.halfRefundDays)
     : null;
 
-/** The lowest and highest nightly price across some rooms, by the range a stranger is shown. */
+/** The lowest and highest nightly price across some rooms, as a stranger is shown them. */
 export const spanOf = (rooms: PageRoom[]): PriceRange | null => {
   const ranges = rooms.map((r) => priceRangeOf(r.price)).filter((r): r is PriceRange => r !== null);
   return ranges.length ? { min: Math.min(...ranges.map((r) => r.min)), max: Math.max(...ranges.map((r) => r.max)) } : null;
@@ -239,11 +239,10 @@ export const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?:
     priceSpecification: {
       "@type": "UnitPriceSpecification",
       priceCurrency: "USD",
-      minPrice: range.min,
-      maxPrice: range.max,
+      price: range.min,
       unitText: "night",
     },
-    description: "A nightly range; the booking confirmation, texted to the guest, gives the exact price.",
+    description: "The room's nightly rate; a free room is booked at it straight away. A returning guest's own rate, or a last-minute deal, can be lower.",
     ...(dated
       ? {
           availabilityStarts: dated.checkIn,
@@ -513,10 +512,7 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
     `<ul>${[houseKitchen, houseParking, houseBathrooms].map((h) => `<li>${esc(t(h))}</li>`).join("")}</ul>`,
     range
       ? `<div class="card"><p>${esc(
-          t("This room is {range} a night. Tell {name} your dates and you'll find a price that works for you both.", {
-            range: priceRangeText(range),
-            name: house.hostFirstName,
-          }),
+          t("This room is {range} a night. Pick your dates and book.", { range: priceRangeText(range) }),
         )}</p></div>`
       : "",
     house.fullRefundDays != null && house.halfRefundDays != null

@@ -28,7 +28,7 @@ describe("a room's page", () => {
 
   it("is about the room from the first byte: title, description, canonical address, every language", () => {
     expect(html).toContain("<title>King at TT House · Private room · own bathroom · TiBook</title>");
-    expect(html).toMatch(/<meta name="description" content="Private room · own bathroom · King sleeps up to 3 · 1 queen bed, 1 sofa bed\. · \$75–\$85\/night · Free cancellation up to 7 days before check-in"/);
+    expect(html).toMatch(/<meta name="description" content="Private room · own bathroom · King sleeps up to 3 · 1 queen bed, 1 sofa bed\. · \$75\/night · Free cancellation up to 7 days before check-in"/);
     expect(html).toContain('<link rel="canonical" href="https://tibook.test/rooms/king" />');
     expect(html).toContain('hreflang="de" href="https://tibook.test/rooms/king?lang=de"');
     expect(html).toContain('hreflang="x-default" href="https://tibook.test/rooms/king"');
@@ -40,7 +40,8 @@ describe("a room's page", () => {
     expect(html).toContain("Private attached bathroom");
     expect(html).toContain("65-inch QLED AI smart TV");
     expect(html).toContain("Shared kitchen, open to every guest in the house");
-    expect(html).toContain("This room is $75–$85 a night. Tell Anh-Tuan your dates");
+    expect(html).toContain("This room is $75 a night. Pick your dates and book.");
+    expect(html).not.toContain("works for you both");
   });
 
   // Anh-Tuan, 2026-12-29: a guest who finds the page cold decides here
@@ -68,10 +69,10 @@ describe("a room's page", () => {
     const [house, room] = ld["@graph"];
     expect(house["@type"]).toBe("LodgingBusiness");
     // The whole house's range, not this room's: King from $75, Chill from $55.
-    expect(house.priceRange).toBe("$55–$85");
+    expect(house.priceRange).toBe("$55–$75");
     expect(house.amenityFeature.map((f: { name: string }) => f.name)).toContain("Self check-in");
     expect(house.aggregateRating.ratingValue).toBe(4.9);
-    expect(house.makesOffer[0].priceSpecification).toMatchObject({ minPrice: 75, maxPrice: 85, priceCurrency: "USD", unitText: "night" });
+    expect(house.makesOffer[0].priceSpecification).toMatchObject({ price: 75, priceCurrency: "USD", unitText: "night" });
     expect(house.makesOffer[0].additionalProperty[0]).toMatchObject({ name: "Free cancellation, days before check-in", value: 7 });
     expect(room).toMatchObject({ "@type": "HotelRoom", name: "King", url: "https://tibook.test/rooms/king", occupancy: { maxValue: 3 } });
     expect(room.image.length).toBeGreaterThan(0);
@@ -95,7 +96,7 @@ describe("dates on a room's page", () => {
   it("says the room is free, what the stay comes to and the exact deadline", () => {
     const html = renderRoomPage({ origin: O, room: KING, house: HOUSE, rooms: [KING], stay: stay(), text: english });
     expect(html).toContain("King is free every night from check-in Wed, Feb 10, 2027 to check-out Fri, Feb 12, 2027.");
-    expect(html).toContain("About $150–$170 for the whole stay.");
+    expect(html).toContain("About $150 for the whole stay.");
     expect(html).toContain("Free cancellation until 11:59 PM Pacific time on Wed, Feb 3, 2027.");
     expect(html).toContain("After that, cancelling by 11:59 PM on Sun, Feb 7, 2027 costs 50% of the stay, and later the full price.");
     // For the reader who asked, not for an index; the canonical stays undated.

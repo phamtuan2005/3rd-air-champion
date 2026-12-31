@@ -99,8 +99,9 @@ const RoomGalleryModal = ({ room, initialIndex = 0, hostPhone, hostName, myRate,
   // Their draft carries the rate so the host can see which figure is being
   // talked about, and asks about dates instead of asking to be quoted again.
   const hasRate = myRate != null;
-  // The range a guest with no rate was shown (util/priceRange). It rides in
-  // their draft too, so the host sees which figures they are asking about.
+  // The room's own rate, the price a guest with none is booked at
+  // (util/priceRange). It rides in their draft too, so the host sees which
+  // figure they are writing about.
   const range = hasRate ? null : priceRangeOf(room.price);
   const priceSmsHref = hostPhone
     ? `sms:${hostPhone}?&body=${encodeURIComponent(
@@ -109,7 +110,9 @@ const RoomGalleryModal = ({ room, initialIndex = 0, hostPhone, hostName, myRate,
             ? myRate === 0
               ? `. Could we talk about my dates?`
               : ` (my price is $${myRate}/night). Could we talk about my dates?`
-            : `${range ? ` (${priceRangeText(range)}/night)` : ""}. Could we talk about the price for my dates?`),
+            : range
+              ? ` (${priceRangeText(range)}/night). Could we talk about my dates?`
+              : `. Could we talk about the price for my dates?`),
       )}`
     : undefined;
 
@@ -614,10 +617,10 @@ const RoomGalleryModal = ({ room, initialIndex = 0, hostPhone, hostName, myRate,
           <>
             <p className="mt-3 text-sm text-gray-300">
               {!hasRate && range ? (
-                // The same range the card showed, then who settles the rest.
-                // One sentence with a slot, not pieces around a bold span:
-                // Korean and German put the verb elsewhere.
-                <>{t("This room is {range} a night. Tell {name} your dates and you'll find a price that works for you both.", { range: priceRangeText(range), name: hostShown })}</>
+                // The same price the card showed. One sentence with a slot,
+                // not pieces around a bold span: Korean and German put the
+                // verb elsewhere.
+                <>{t("This room is {range} a night. Pick your dates and book.", { range: priceRangeText(range) })}</>
               ) : !hasRate ? (
                 <>{t("The price here is something you can settle with {name} directly.", { name: hostShown })}</>
               ) : myRate === 0 ? (

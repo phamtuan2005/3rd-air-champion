@@ -200,7 +200,7 @@ export const openApi = (origin: string) => ({
       "4. Only after the guest says yes, POST /booking-requests/send with the confirmation_id, within 30 minutes.",
       "",
       "A room that is still free is booked straight away when sent (booked: true in the answer). Booking confirmed in about 4 minutes, by text to the guest's phone. If it could not be booked, the host texts the guest instead.",
-      "Prices are a nightly range; the host texts the exact price, which falls inside it. Never quote a figure this API did not give.",
+      "Prices are each room's nightly rate, the price a free room is booked at; a returning guest's own rate can be lower, and the confirmation text gives the exact price. Never quote a figure this API did not give.",
       "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in GET /rooms (last_minute_deals) and in the price GET /availability and POST /booking-requests/prepare give for the nights it covers. Quote it as given. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
       "Cancellation deadlines are whole days in Pacific time (America/Los_Angeles): cancellation.full_refund_until_time is the exact moment.",
       `Arrivals after midnight belong to the night before. Up to ${MAX_NIGHTS} nights per booking.`,
@@ -220,7 +220,7 @@ export const openApi = (origin: string) => ({
     "/rooms": {
       get: {
         operationId: "listRooms",
-        summary: "Every room: type, bathroom, guests, beds, amenities, photos, nightly price range, any last-minute deals and its public page",
+        summary: "Every room: type, bathroom, guests, beds, amenities, photos, nightly price, any last-minute deals and its public page",
         responses: { 200: json("The rooms.", { type: "object", properties: { rooms: { type: "array", items: { $ref: "#/components/schemas/Room" } } } }), 503: error },
       },
     },
@@ -374,7 +374,7 @@ export const openApi = (origin: string) => ({
       StayPrice: {
         type: "object",
         description:
-          "A range, not a quote: the host texts the exact price, which falls inside it. A last-minute deal night is exact, at the deal; when every night is one, exact is true and whole_stay.min equals whole_stay.max.",
+          "At the room's nightly rate (min equals max; the shape is kept from when this was a range). A last-minute deal night is exact, at the deal; when every night is one, exact is true.",
         properties: {
           currency: { type: "string", const: "USD" },
           per_night: { type: "object", description: "For these nights, deals included.", properties: { min: { type: "number" }, max: { type: "number" } } },
@@ -386,7 +386,7 @@ export const openApi = (origin: string) => ({
           },
           usual_per_night: {
             oneOf: [{ type: "object", properties: { min: { type: "number" }, max: { type: "number" } } }, { type: "null" }],
-            description: "Only with last_minute_deals: the room's usual nightly range.",
+            description: "Only with last_minute_deals: the room's usual nightly rate.",
           },
           exact: { type: "boolean", description: "Only with last_minute_deals: every night is a deal night." },
         },
