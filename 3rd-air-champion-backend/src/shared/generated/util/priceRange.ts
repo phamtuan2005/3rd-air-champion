@@ -8,6 +8,8 @@
 // `node scripts/sync-cleaning-rule.js`). Editing this copy is undone by
 // the next build, and the drift test will fail in the meantime.
 
+import { roomRates } from "./airbnbPrice";
+
 // What a guest with no agreed rate is told a room costs: the room's own rate.
 //
 // History. Until 2026-11 TiBook showed such a guest no price at all, which left
@@ -36,10 +38,16 @@ export interface PriceRange {
 // A room with no rate set (0, missing, nonsense) gets no price rather than a
 // "$0" that reads as a broken price: the screens fall back to saying the price
 // is agreed with the host.
-export const priceRangeOf = (roomRate: number | null | undefined): PriceRange | null => {
-  const rate = Number(roomRate);
+//
+// Given the room itself, a room priced from a pasted AirBnB range reads its
+// Fri–Sun rate to its Mon–Thu one, "$84–$90" (util/airbnbPrice, 2026-12-31).
+export const priceRangeOf = (
+  room: number | { price?: number | null; peakPrice?: number | null } | null | undefined,
+): PriceRange | null => {
+  const rate = Number(typeof room === "object" && room ? room.price : room);
   if (!Number.isFinite(rate) || rate <= 0) return null;
-  return { min: rate, max: rate };
+  const rates = typeof room === "object" && room ? roomRates(room) : [rate];
+  return { min: Math.min(...rates), max: Math.max(...rates) };
 };
 
 const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

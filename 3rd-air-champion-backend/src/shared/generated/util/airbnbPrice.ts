@@ -42,6 +42,54 @@ export const airbnbPriceProblem = (price: unknown): string => {
 /** The TiBook price for an AirBnB price, to the whole dollar: $88 → $75. */
 export const tibookPriceFrom = (airbnbPrice: number): number => Math.round(airbnbPrice * (1 - AIRBNB_HOST_FEE));
 
+// ── Busy nights and quiet nights ─────────────────────────────────────────────
+//
+// AirBnB's price changes night by night, and it cannot be read by itself (see
+// above), nor copied night by night out of AirBnB's calendar: its days are not
+// text. What AirBnB does let the host copy is a selection of nights, as
+// "Price per night $99 - $106". The house's pattern is steady (Anh-Tuan,
+// 2026-12-31: "Monday, Tue, Wed, Thurs peak, Friday, Sat, Sun low"): weeknights
+// are the engineers' nights. So one pasted range gives two prices: the high end
+// for Mon–Thu nights, the low end for Fri–Sun. A single price is every night.
+//
+// The room's own `price` stays the QUIET rate, so everything that only ever
+// read one number ("from $X") still shows the cheapest night; `peakPrice` is
+// the busy-night rate, null when every night costs the same.
+
+/** The two AirBnB prices in what the host pasted or typed, or null when there is no price in it. */
+export const parseAirbnbPrices = (text: string): { low: number; high: number } | null => {
+  const raw = String(text ?? "");
+  // A whole AirBnB selection pasted: the figures after "Price per night".
+  const at = raw.search(/price per night/i);
+  const scope = at >= 0 ? raw.slice(at) : raw;
+  const amounts = (scope.match(/\d[\d,]*(?:\.\d+)?/g) ?? [])
+    .map((s) => Number(s.replace(/,/g, "")))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .slice(0, 2);
+  if (amounts.length === 0) return null;
+  return { low: Math.min(...amounts), high: Math.max(...amounts) };
+};
+
+/** Whether the night of `night` (yyyy-MM-dd) is a busy one: Mon, Tue, Wed or Thu, by UTC day. */
+export const isPeakNight = (night: string): boolean => {
+  const day = new Date(`${String(night).slice(0, 10)}T00:00:00Z`).getUTCDay();
+  return day >= 1 && day <= 4;
+};
+
+/** What a room costs a guest with no rate of their own on the night of `night`. */
+export const nightlyRate = (room: { price?: number | null; peakPrice?: number | null }, night: string): number => {
+  const quiet = Number(room.price) || 0;
+  const peak = Number(room.peakPrice);
+  return isPeakNight(night) && Number.isFinite(peak) && peak > 0 ? peak : quiet;
+};
+
+/** The room's two TiBook rates, quiet first; one when every night costs the same. */
+export const roomRates = (room: { price?: number | null; peakPrice?: number | null }): number[] => {
+  const quiet = Number(room.price) || 0;
+  const peak = Number(room.peakPrice);
+  return Number.isFinite(peak) && peak > 0 && peak !== quiet ? [quiet, peak] : [quiet];
+};
+
 /**
  * How long ago the AirBnB price was typed, in the house's own days (Pacific),
  * so a price typed at 11pm reads "yesterday" the next morning. `today` and

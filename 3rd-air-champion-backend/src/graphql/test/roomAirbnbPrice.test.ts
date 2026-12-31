@@ -55,3 +55,44 @@ describe("a room's AirBnB price", () => {
     expect(fresh.airbnbPrice ?? null).toBeNull();
   });
 });
+
+// A pasted AirBnB range is two prices (host, 2026-12-31: "Monday, Tue, Wed,
+// Thurs peak, Friday, Sat, Sun low"): the low end is the room's rate, Fri–Sun,
+// the high end its rate on Mon–Thu nights.
+describe("a room's AirBnB range", () => {
+  it("sets the quiet rate from the low end and the busy-night rate from the high end", async () => {
+    const room: any = await makeRoom("airbnb-range-set@example.com");
+    const updated: any = await updateRoom({ _id: String(room._id), airbnbPrice: 99, airbnbPeakPrice: 106 });
+    expect(updated.airbnbPrice).toBe(99);
+    expect(updated.airbnbPeakPrice).toBe(106);
+    expect(updated.price).toBe(84); // 99 × 0.85 = 84.15
+    expect(updated.peakPrice).toBe(90); // 106 × 0.85 = 90.10
+  });
+
+  it("reads the two prices either way round", async () => {
+    const room: any = await makeRoom("airbnb-range-swap@example.com");
+    const updated: any = await updateRoom({ _id: String(room._id), airbnbPrice: 106, airbnbPeakPrice: 99 });
+    expect(updated.price).toBe(84);
+    expect(updated.peakPrice).toBe(90);
+  });
+
+  it("drops the busy-night rate for one price, a cleared price, or a rate set by hand", async () => {
+    const room: any = await makeRoom("airbnb-range-drop@example.com");
+    const id = String(room._id);
+    await updateRoom({ _id: id, airbnbPrice: 99, airbnbPeakPrice: 106 });
+    expect(((await updateRoom({ _id: id, airbnbPrice: 100 })) as any).peakPrice).toBeNull();
+    await updateRoom({ _id: id, airbnbPrice: 99, airbnbPeakPrice: 106 });
+    expect(((await updateRoom({ _id: id, airbnbPrice: null })) as any).peakPrice).toBeNull();
+    await updateRoom({ _id: id, airbnbPrice: 99, airbnbPeakPrice: 106 });
+    const byHand: any = await updateRoom({ _id: id, price: 70 });
+    expect(byHand.price).toBe(70);
+    expect(byHand.peakPrice).toBeNull();
+  });
+
+  it("refuses a high end that is not a price", async () => {
+    const room: any = await makeRoom("airbnb-range-bad@example.com", 66);
+    await expect(updateRoom({ _id: String(room._id), airbnbPrice: 99, airbnbPeakPrice: 5000 })).rejects.toThrow();
+    const fresh: any = await Room.findById(room._id).lean();
+    expect(fresh.price).toBe(66);
+  });
+});

@@ -578,7 +578,13 @@ export const summaryLines = (d: TTBookingDraft, room: TTRoom, ctx: AskTTContext)
       : []),
     rate == null
       ? room.priceRange
-        ? t("The price is {range} a night.", { range: priceRangeText(room.priceRange) })
+        ? room.priceRange.min !== room.priceRange.max
+          ? // A pasted AirBnB range: weeknights are the busy ones (util/airbnbPrice).
+            t("The price is {low} a night Friday to Sunday and {high} Monday to Thursday.", {
+              low: priceRangeText({ min: room.priceRange.min, max: room.priceRange.min }),
+              high: priceRangeText({ min: room.priceRange.max, max: room.priceRange.max }),
+            })
+          : t("The price is {range} a night.", { range: priceRangeText(room.priceRange) })
         : t("{host} will text you the price for these nights.", { host })
       : rate === 0
         ? t("Family — no charge, as agreed with {host}.", { host })

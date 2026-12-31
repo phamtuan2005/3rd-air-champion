@@ -107,7 +107,7 @@ export const llmsTxt = (origin: string) => {
     "- The check-out day is the morning the guest leaves; it is not a night.",
     "- Arriving after midnight belongs to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
     "- Send the room by its name, as listed below or by list_rooms. A guest asking for \"a private room\" can have any of them; ask whether they want their own bathroom.",
-    "- Prices are each room's nightly rate, the price a free room is booked at; a returning guest's own rate can be lower, and the confirmation text gives the exact price. Quote only what the connector or TiBook shows.",
+    "- Prices are each room's nightly rate, the price a free room is booked at; a room with two rates costs the higher on Monday to Thursday nights and the lower on Friday to Sunday; a returning guest's own rate can be lower, and the confirmation text gives the exact price. Quote only what the connector or TiBook shows.",
     // TiBook showed Chill at $55 tonight while every agent was told "a range"
     // and quoted $60–$70 (host, 2026-12-18).
     "- The exception is a last-minute deal: an exact price the host puts on an empty room for tonight or one of the next two nights. TiBook shows it, and list_rooms, check_availability and prepare_booking_request give it for the nights it covers. Quote it as given. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",

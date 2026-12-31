@@ -51,6 +51,8 @@ export const calendar: Record<string, string> = {
   "no charge": "무료",
   "family, no charge": "가족, 무료",
   "a night, your price": "1박, 고객님 요금",
+  "from {price}": "{price}부터",
+  "a night": "1박",
   "Sold out": "만실",
   "Sold out · on your wish list": "만실 · 위시리스트에 있음",
   // U+2011 in the English key, as on screen.

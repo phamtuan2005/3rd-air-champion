@@ -102,7 +102,7 @@ const RoomGalleryModal = ({ room, initialIndex = 0, hostPhone, hostName, myRate,
   // The room's own rate, the price a guest with none is booked at
   // (util/priceRange). It rides in their draft too, so the host sees which
   // figure they are writing about.
-  const range = hasRate ? null : priceRangeOf(room.price);
+  const range = hasRate ? null : priceRangeOf(room);
   const priceSmsHref = hostPhone
     ? `sms:${hostPhone}?&body=${encodeURIComponent(
         `Hi ${hostFirstName}! I'm looking at the ${room.name} room on TiBook` +

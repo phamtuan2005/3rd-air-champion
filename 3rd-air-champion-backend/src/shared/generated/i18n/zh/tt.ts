@@ -116,6 +116,7 @@ export const tt: Record<string, string> = {
   "{room}: {range} a night.": "{room}：每晚 {range}。",
   "Prices a night:": "每晚价格：",
   "The price is {range} a night.": "价格为每晚 {range}。",
+  "The price is {low} a night Friday to Sunday and {high} Monday to Thursday.": "周五至周日每晚 {low}，周一至周四每晚 {high}。",
   "Family — no charge, as agreed with {host}.": "家人，免费，已与 {host} 商定。",
   "Your price: ${rate}/night, as agreed with {host}.": "您的价格：${rate}/晚，已与 {host} 商定。",
   // Requests book themselves on arrival since 2026-12-17; these say so.

@@ -1,7 +1,13 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { HOUSE_TIME_ZONE } from "./houseNights";
 import { cancellationDeadlineLines, cancellationDeadlines } from "../shared/generated/util/cancellationPolicy";
-import { priceRangeOf } from "../shared/generated/util/priceRange";
+import { nightlyRate, roomRates } from "../shared/generated/util/airbnbPrice";
+
+/** A room as priced: its rate, and its Mon–Thu rate when it has one. */
+export interface RatedRoom {
+  price?: number | null;
+  peakPrice?: number | null;
+}
 
 // What a stay at the house costs and until when it can be cancelled, as an
 // agent compares stays: numbers and dates, not sentences to parse.
@@ -92,25 +98,41 @@ const cents = (x: number) => Math.round(x * 100) / 100;
  * `nights` as a count still works and prices no deals, for a caller with no
  * dates.
  */
-export const stayPrice = (roomRate: number, nights: number | string[], deals: NightDeal[] = []) => {
-  const r = priceRangeOf(roomRate);
+export const stayPrice = (room: number | RatedRoom, nights: number | string[], deals: NightDeal[] = []) => {
+  // A room's rate by the night (util/airbnbPrice nightlyRate): Mon–Thu nights
+  // at its busy-night rate when the host pasted AirBnB's range (2026-12-31).
+  const rated: RatedRoom = typeof room === "number" ? { price: room } : room;
+  const rates = Number(rated.price) > 0 ? roomRates(rated) : [];
+  const r = rates.length ? { min: Math.min(...rates), max: Math.max(...rates) } : null;
   const keys = Array.isArray(nights) ? nights : [];
   const count = Array.isArray(nights) ? nights.length : nights;
   const dealOn = new Map(deals.map((d) => [d.night, d.price]));
   const stayDeals = keys.filter((n) => dealOn.has(n)).map((n) => ({ night: n, price: dealOn.get(n)! }));
+  const rateOn = (n: string) => {
+    const x = nightlyRate(rated, n);
+    return { min: x, max: x };
+  };
 
   if (stayDeals.length === 0) {
     if (!r) return null;
+    // With dates, the stay's own nights; without, the room's lowest to highest.
+    const perNight = keys.length ? keys.map(rateOn) : null;
     return {
       currency: "USD",
-      per_night: { min: r.min, max: r.max },
-      whole_stay: { min: cents(r.min * count), max: cents(r.max * count), nights: count },
-      note: "The room's nightly rate, the price a free room is booked at. A returning guest's own rate can be lower; the confirmation text gives the exact price.",
+      per_night: perNight
+        ? { min: Math.min(...perNight.map((p) => p.min)), max: Math.max(...perNight.map((p) => p.max)) }
+        : { min: r.min, max: r.max },
+      whole_stay: perNight
+        ? { min: cents(perNight.reduce((s, p) => s + p.min, 0)), max: cents(perNight.reduce((s, p) => s + p.max, 0)), nights: count }
+        : { min: cents(r.min * count), max: cents(r.max * count), nights: count },
+      note: rates.length > 1
+        ? "The room's nightly rate, the price a free room is booked at: the higher one on Monday to Thursday nights, the lower on Friday to Sunday. A returning guest's own rate can be lower; the confirmation text gives the exact price."
+        : "The room's nightly rate, the price a free room is booked at. A returning guest's own rate can be lower; the confirmation text gives the exact price.",
     };
   }
 
   if (!r && stayDeals.length < count) return null;
-  const perNight = keys.map((n) => (dealOn.has(n) ? { min: dealOn.get(n)!, max: dealOn.get(n)! } : { min: r!.min, max: r!.max }));
+  const perNight = keys.map((n) => (dealOn.has(n) ? { min: dealOn.get(n)!, max: dealOn.get(n)! } : rateOn(n)));
   const exact = stayDeals.length === count;
   return {
     currency: "USD",

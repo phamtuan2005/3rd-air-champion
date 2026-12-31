@@ -111,6 +111,7 @@ export const tt: Record<string, string> = {
   "{room}: {range} a night.": "{room} 객실: 1박 {range} 사이.",
   "Prices a night:": "1박 요금:",
   "The price is {range} a night.": "요금은 1박 {range}예요.",
+  "The price is {low} a night Friday to Sunday and {high} Monday to Thursday.": "요금은 금요일~일요일 1박 {low}, 월요일~목요일 1박 {high}예요.",
   "Family — no charge, as agreed with {host}.": "가족 — {host} 님과 합의한 대로 무료예요.",
   "Your price: ${rate}/night, as agreed with {host}.": "요금: 1박에 ${rate} ({host} 님과 합의한 금액).",
   // Requests book themselves on arrival since 2026-12-17; these say so.

@@ -3,12 +3,13 @@ import BookingRequest from "../model/bookingRequestSchema";
 import Guest from "../model/guestSchema";
 import LastMinuteDeal from "../model/lastMinuteDealSchema";
 import Room from "../model/roomSchema";
-import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
+import { loyaltyFee, usualNightly } from "../shared/generated/util/loyaltyDiscount";
+import { nightlyRate } from "../shared/generated/util/airbnbPrice";
 import { autoBookRequest } from "./autoBookRequest";
 import { unusedCredit } from "./guestCredit";
 import { redirectHost } from "./hostRedirect";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
-import { dealNights, dealsBelowUsual } from "./lastMinuteDeal";
+import { dealNights } from "./lastMinuteDeal";
 import { AskedFor, HeldGuest } from "./paymentMatch";
 import { PaymentError, confirmByHand, confirmPayment, loadHeldGuests, stayLines } from "./payments";
 import OutgoingText from "../model/outgoingTextSchema";
@@ -70,7 +71,7 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
       $or: [{ status: "pending" }, { status: "confirmed", date: { $gte: new Date(`${addNights(today, -BACK_NIGHTS)}T00:00:00Z`) } }],
     }).sort({ createdAt: 1, _id: 1 }).lean(),
     loadHeldGuests(host, now),
-    Room.find({ host: host._id }).select("name price color").lean(),
+    Room.find({ host: host._id }).select("name price peakPrice color").lean(),
     Guest.find({ host: redirectHost(String(host._id)) }).select("name alias phone pricing loyaltyDiscountPerNight credits").lean(),
     LastMinuteDeal.find({ host: host._id, night: { $in: dealNights(today) } }).lean(),
   ]);
@@ -91,15 +92,18 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
       // rate or the room's, a deal night at the deal where that is less than
       // they normally pay, loyalty off the rest. A $0 rate is family's, and
       // stays $0.
-      const rate = Number(g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price ?? room?.price ?? 0);
+      // Without a rate of their own, the room's rate night by night: Mon–Thu
+      // at its busy-night rate (shared util/airbnbPrice, PEAK_FEE_LABEL).
+      const own = g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price;
+      const rateOn = (night: string) => Number(own ?? (room ? nightlyRate(room, night) : 0));
       const nights = Array.from({ length: r.duration }, (_, i) => addNights(start, i));
-      const cheaper = dealsBelowUsual(
-        deals.filter((d) => String(d.room) === String(r.room) && nights.includes(d.night)),
-        rate,
-        g?.loyaltyDiscountPerNight,
+      const loyaltyPerNight = Number(g?.loyaltyDiscountPerNight) || 0;
+      const cheaper = deals.filter(
+        (d) => String(d.room) === String(r.room) && nights.includes(d.night) && d.price < usualNightly(rateOn(d.night), loyaltyPerNight),
       );
-      const loyalty = loyaltyFee(Number(g?.loyaltyDiscountPerNight) || 0, r.duration - cheaper.length)?.amount ?? 0;
-      const owed = rate * r.duration - cheaper.reduce((s, d) => s + (rate - d.price), 0) + loyalty;
+      const dealOn = new Map(cheaper.map((d) => [d.night, Number(d.price)] as const));
+      const loyalty = loyaltyFee(loyaltyPerNight, r.duration - cheaper.length)?.amount ?? 0;
+      const owed = nights.reduce((s, n) => s + (dealOn.get(n) ?? rateOn(n)), 0) + loyalty;
       stay = { id: "", room: room?.name ?? "Room", color: room?.color, start, nights: r.duration, guests: r.numberOfGuests, owed: round(owed) };
     } else {
       // The stay on hold that covers this night, in the room asked for or the

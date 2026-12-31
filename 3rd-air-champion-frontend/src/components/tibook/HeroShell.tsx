@@ -834,9 +834,9 @@ const HeroShell = ({
                             <span className={`text-2xl font-extrabold tracking-tight ${theme.textPrimary}`}>${myRate(room)}</span>
                             <span className="text-xs text-white/80">{t("/ night · your rate")}</span>
                           </>
-                        ) : priceRangeOf(room.price) ? (
+                        ) : priceRangeOf(room) ? (
                           <>
-                            <span className={`text-xl font-extrabold tracking-tight ${theme.textPrimary}`}>{priceRangeText(priceRangeOf(room.price)!)}</span>
+                            <span className={`text-xl font-extrabold tracking-tight ${theme.textPrimary}`}>{priceRangeText(priceRangeOf(room)!)}</span>
                             <span className="text-xs text-white/80">{t("/ night")}</span>
                           </>
                         ) : (
@@ -1021,6 +1021,7 @@ const HeroShell = ({
             reservedStays={reservedStays}
             reservedMap={reservedMap}
             myRates={myRates}
+            loyaltyPerNight={loyaltyPerNight}
             scrollToTodayTrigger={scrollToTodayTrigger}
             onTodayInViewChange={onTodayInViewChange}
             scrollToMonthTrigger={scrollToMonthTrigger}

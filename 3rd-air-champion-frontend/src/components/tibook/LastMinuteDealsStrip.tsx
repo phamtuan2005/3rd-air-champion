@@ -1,5 +1,6 @@
 import { addDays, format, parseISO } from "date-fns";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
+import { nightlyRate } from "../../util/airbnbPrice";
 import { Deal, dealPercentOff, houseTodayKey } from "../../util/lastMinuteDeal";
 import type { roomType } from "../../util/types/roomType";
 import { useRoomChip } from "../../contexts/TiBookThemeContext";
@@ -58,7 +59,7 @@ export const dealLines = (
     const room = rooms.find((r) => r.id === d.room);
     if (!room) continue;
     const key = `${d.room}|${d.price}`;
-    const line = lines.get(key) ?? { room, price: d.price, percentOff: dealPercentOff(d.price, rate ?? room.price), nights: [] };
+    const line = lines.get(key) ?? { room, price: d.price, percentOff: dealPercentOff(d.price, rate ?? nightlyRate(room, d.night)), nights: [] };
     line.nights.push(d.night);
     lines.set(key, line);
   }

@@ -62,7 +62,7 @@ const translator = (lang: PageLang): Translate =>
 // whichever its crawler happened to get under the English address.
 const langOf = (req: Request): PageLang => (isPageLang(req.query.lang) ? req.query.lang : "en");
 
-const pageRoom = (r: HouseRoom): PageRoom => ({ name: r.name, price: r.price, airbnbUrl: r.airbnbUrl, photos: r.photos });
+const pageRoom = (r: HouseRoom): PageRoom => ({ name: r.name, price: r.price, peakPrice: r.peakPrice, airbnbUrl: r.airbnbUrl, photos: r.photos });
 
 const pageHouse = async (host: any): Promise<PageHouse> => {
   const { stars, reviews } = await houseRatingFor(host);

@@ -8,7 +8,8 @@ import Host from "../model/hostSchema";
 import Room from "../model/roomSchema";
 import TTReviews from "../model/ttReviewsSchema";
 import { bathroomTypeOf, getRoomFacts, getRoomPhotos, houseBathrooms, houseKitchen, houseParking, roomTypeOf } from "../shared/generated/util/roomFactsData";
-import { priceRangeOf, priceRangeText } from "../shared/generated/util/priceRange";
+import { priceRangeText } from "../shared/generated/util/priceRange";
+import { roomRates } from "../shared/generated/util/airbnbPrice";
 import { formatCancellationPolicy } from "../shared/generated/util/cancellationPolicy";
 import { addNights, houseToday, loadHouseNights } from "../util/houseNights";
 import { MAX_NIGHTS, dayWords, findRoomByName, phoneLooksReal, readBack, readStay } from "../util/assistantStay";
@@ -165,6 +166,8 @@ export const activeRooms = async (hostId: string) =>
     id: String(r._id),
     name: String(r.name),
     price: Number(r.price),
+    // Mon–Thu nights' rate from a pasted AirBnB range, or null (util/airbnbPrice).
+    peakPrice: r.peakPrice == null ? null : Number(r.peakPrice),
     airbnbUrl: String(r.airbnbUrl ?? ""),
     photos: (r.photos ?? []) as string[],
   }));
@@ -173,9 +176,11 @@ export type HouseRoom = Awaited<ReturnType<typeof activeRooms>>[number];
 
 export const firstName = (name: unknown) => String(name ?? "").trim().split(/\s+/)[0] || "The host";
 
+// "$84–$90": the room's Fri–Sun rate to its Mon–Thu one, or one figure.
 const priceText = (room: HouseRoom) => {
-  const range = priceRangeOf(room.price);
-  return range ? priceRangeText(range) : null;
+  if (!(room.price > 0)) return null;
+  const rates = roomRates(room);
+  return priceRangeText({ min: Math.min(...rates), max: Math.max(...rates) });
 };
 
 // ── Last-minute deals ────────────────────────────────────────────────────────
@@ -274,7 +279,7 @@ const forWords = (room: HouseRoom, price: number = room.price) => {
 
 /** The least these nights can cost in a room, deals included, to order "cheapest" by. */
 const stayCost = (room: HouseRoom, nights: string[], deals: NightDeal[]) =>
-  stayPrice(room.price, nights, deals)?.whole_stay.min ?? room.price * nights.length;
+  stayPrice(room, nights, deals)?.whole_stay.min ?? room.price * nights.length;
 
 /**
  * One room as a short line, for an assistant asking the guest to choose. The
@@ -352,7 +357,7 @@ const INSTRUCTIONS = [
   // this said "a sent request is not a booking" until then.
   "A room that is still free is booked straight away when sent. Booking confirmed in about 4 minutes, by text to the guest's phone. send_booking_request says which happened (booked); if it could not be booked, the host texts the guest instead.",
   "Arrivals after midnight belong to the night before: a guest arriving at 1am on Tuesday is booked from Monday night.",
-  "Prices are each room's nightly rate, the price a free room is booked at; a returning guest's own rate can be lower, and the confirmation text gives the exact price. Never quote a figure the tools did not give.",
+  "Prices are each room's nightly rate, the price a free room is booked at; a room with two rates costs the higher on Monday to Thursday nights and the lower on Friday to Sunday; a returning guest's own rate can be lower, and the confirmation text gives the exact price. Never quote a figure the tools did not give.",
   // The host's $55 deal on Chill tonight was on TiBook and nowhere here
   // (2026-12-18); an assistant told only "a range" would have quoted $60–$70.
   "The exception is a last-minute deal: a price the host puts on an empty room for tonight or one of the next two nights. It is exact, the same price TiBook shows, and it is in list_rooms (last_minute_deals) and in the price check_availability and prepare_booking_request give for the nights it covers. Quote a deal as given, and say it is a last-minute deal. A returning guest whose own price is already lower pays that instead, and the confirmation text says it.",
@@ -435,7 +440,7 @@ export const checkAvailabilityAction = async (args: { check_in: string; check_ou
     // Priced for these nights: a last-minute deal night at the deal.
     free_for_the_whole_stay: ordered.map((r) => ({
       ...roomOption(r, stay.nights, dealsOf(r), today),
-      price: stayPrice(r.price, stay.nights, dealsOf(r)),
+      price: stayPrice(r, stay.nights, dealsOf(r)),
     })),
     free_for_some_nights: some,
     cancellation: stayCancellation(host, stay.nights[0], today),
@@ -598,7 +603,7 @@ export const prepareBookingRequestAction = async (
       cancellation: cancellation ? cancellation.in_words.replace(/\.$/, "") : "",
     }),
     cancellation,
-    price: stayPrice(room.price, stay.nights, dealsOf(room)),
+    price: stayPrice(room, stay.nights, dealsOf(room)),
     next: "Show the guest the read_back word for word. If they confirm, call send_booking_request with this confirmation_id within 30 minutes. If anything is wrong, prepare again with the corrected details.",
   });
 };

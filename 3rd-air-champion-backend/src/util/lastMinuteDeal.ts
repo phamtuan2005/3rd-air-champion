@@ -1,3 +1,4 @@
+import { nightlyRate } from "../shared/generated/util/airbnbPrice";
 import Host from "../model/hostSchema";
 import Guest from "../model/guestSchema";
 import LastMinuteDeal from "../model/lastMinuteDealSchema";
@@ -71,9 +72,10 @@ export const dealForRequest = async (hostId: string, roomId: string, firstNight:
   if (!deal) return null;
   const [guest, room]: any[] = await Promise.all([
     Guest.findOne({ host: redirectHost(String(hostId)), phone: { $regex: phoneRegex(guestPhone) } }).select("pricing loyaltyDiscountPerNight").lean(),
-    Room.findById(roomId).select("price").lean(),
+    Room.findById(roomId).select("price peakPrice").lean(),
   ]);
-  const rate = guest?.pricing?.find((p: any) => String(p.room) === String(roomId))?.price ?? room?.price;
+  // The room's rate THAT night without one of their own (util/airbnbPrice).
+  const rate = guest?.pricing?.find((p: any) => String(p.room) === String(roomId))?.price ?? (room ? nightlyRate(room, firstNight) : undefined);
   if (typeof rate === "number" && dealsBelowUsual([deal], rate, guest?.loyaltyDiscountPerNight).length === 0) return null;
   return { price: deal.price as number, night: deal.night as string };
 };

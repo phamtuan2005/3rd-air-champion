@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { Deal, stayPriceWithDeals } from "../../util/lastMinuteDeal";
 import { usualNightly } from "../../util/loyaltyDiscount";
+import { nightlyRate } from "../../util/airbnbPrice";
 import { PriceRange, priceRangeOf, priceRangeText } from "../../util/priceRange";
 import { useForm, SubmitHandler } from "react-hook-form";
 import AirbnbWelcome from "./AirbnbWelcome";
@@ -513,11 +514,11 @@ const BookingRequestModal = ({
   // their own rate — that rate wins — or the room has none.
   const stayRange = (roomId: string, start: string, nights: number): PriceRange | null => {
     if (getRoomPrice(roomId) !== null) return null;
-    const r = priceRangeOf(activeRooms.find((x) => x.id === roomId)?.price);
-    if (!r) return null;
-    const lo = stayPriceWithDeals(deals, roomId, start, nights, r.min);
-    const hi = stayPriceWithDeals(deals, roomId, start, nights, r.max);
-    return lo && hi ? { min: lo.total, max: hi.total } : null;
+    const room = activeRooms.find((x) => x.id === roomId);
+    if (!room || !priceRangeOf(room)) return null;
+    // Night by night: Mon–Thu at the room's busy-night rate (util/airbnbPrice).
+    const c = stayPriceWithDeals(deals, roomId, start, nights, (night) => nightlyRate(room, night));
+    return c ? { min: c.total, max: c.total } : null;
   };
   const groupRange = (roomId: string, ranges: { start: string; nights: number }[]): PriceRange | null => {
     let min = 0;

@@ -4,7 +4,7 @@ import CleanerAvatar from "../../shared/CleanerAvatar";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { updateGuestPricing } from "../../../util/guestOperations";
 import { saveAirbnbPrice } from "../../../util/roomOperations";
-import { airbnbPriceProblem, daysAgoWords, tibookPriceFrom } from "../../../util/airbnbPrice";
+import { airbnbPriceProblem, daysAgoWords, parseAirbnbPrices, tibookPriceFrom } from "../../../util/airbnbPrice";
 import { houseTodayKey } from "../../../util/lastMinuteDeal";
 import { dayType } from "../../../util/types/dayType";
 import { guestType } from "../../../util/types/guestType";
@@ -178,11 +178,20 @@ const DefaultRateGuestsModal = ({
   const today = houseTodayKey();
   const changed = activeRooms.filter((r) => (priceDrafts[r.id] ?? "").trim() !== "");
 
+  // What the box holds, read as AirBnB's two prices: a pasted "Price per night
+  // $99 - $106" or a typed one (util/airbnbPrice). The problem, if any, is the
+  // first price's or the second's.
+  const readDraft = (draft: string) => {
+    const prices = parseAirbnbPrices(draft);
+    if (!prices) return { prices: null, problem: airbnbPriceProblem(NaN) };
+    return { prices, problem: airbnbPriceProblem(prices.low) || airbnbPriceProblem(prices.high) };
+  };
+
   const savePrices = async (only?: roomType) => {
     const list = only ? [only] : changed;
     // All checked before any is sent, so one typo does not leave half saved.
     for (const room of list) {
-      const problem = airbnbPriceProblem(parseFloat(priceDrafts[room.id] ?? ""));
+      const { problem } = readDraft(priceDrafts[room.id] ?? "");
       if (problem) {
         setPriceError(`${room.name}: ${problem}`);
         return;
@@ -192,7 +201,8 @@ const DefaultRateGuestsModal = ({
     setSavingPrices(true);
     try {
       for (const room of list) {
-        const saved = await saveAirbnbPrice(room.id, parseFloat(priceDrafts[room.id]), token);
+        const { prices } = readDraft(priceDrafts[room.id]);
+        const saved = await saveAirbnbPrice(room.id, prices!.low, token, prices!.high > prices!.low ? prices!.high : null);
         onRoomSaved({ ...room, ...saved });
         setPriceDrafts((d) => {
           const next = { ...d };
@@ -251,7 +261,7 @@ const DefaultRateGuestsModal = ({
             <h2 className="text-base font-bold text-gray-800">Rates</h2>
             <p className="mt-0.5 text-xs text-gray-400">
               {tab === "price"
-                ? "Type what AirBnB shows tonight. TiBook charges 15% less."
+                ? "Paste or type AirBnB's price, like 99 - 106: the high end is Mon–Thu, the low end Fri–Sun. TiBook charges 15% less."
                 : tab === "behind"
                   ? "Returning guests paying less than the room now charges"
                   : `What AirBnB actually paid per night, last ${lookbackDays} days`}
@@ -303,8 +313,12 @@ const DefaultRateGuestsModal = ({
             <div className="flex flex-col gap-3">
               {activeRooms.map((room) => {
                 const draft = priceDrafts[room.id] ?? "";
-                const typed = parseFloat(draft);
-                const showing = draft.trim() !== "" && !airbnbPriceProblem(typed);
+                const read = readDraft(draft);
+                const typed = draft.trim() !== "" && !read.problem ? read.prices : null;
+                // Busy weeknights and quiet weekends (host, 2026-12-31): the
+                // range's high end is Mon–Thu, its low end Fri–Sun.
+                const quiet = typed ? tibookPriceFrom(typed.low) : room.price;
+                const peak = typed ? (typed.high > typed.low ? tibookPriceFrom(typed.high) : null) : room.peakPrice ?? null;
                 const updated = room.airbnbPriceAt ? daysAgoWords(houseTodayKey(new Date(room.airbnbPriceAt)), today) : "";
                 return (
                   <div key={room.id} className="rounded-xl border border-gray-200 bg-white p-3">
@@ -319,14 +333,19 @@ const DefaultRateGuestsModal = ({
                       </span>
                     </div>
                     <div className="mt-2 flex items-center gap-2">
-                      <div className="relative w-28 shrink-0">
+                      <div className="relative w-36 shrink-0">
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
                         <input
-                          type="number"
+                          type="text"
                           inputMode="decimal"
-                          min={1}
                           aria-label={`${room.name} AirBnB price`}
-                          placeholder={room.airbnbPrice ? String(room.airbnbPrice) : "AirBnB"}
+                          placeholder={
+                            room.airbnbPrice
+                              ? room.airbnbPeakPrice
+                                ? `${room.airbnbPrice} - ${room.airbnbPeakPrice}`
+                                : String(room.airbnbPrice)
+                              : "99 - 106"
+                          }
                           value={draft}
                           onChange={(e) => setPriceDrafts((d) => ({ ...d, [room.id]: e.target.value }))}
                           onKeyDown={(e) => e.key === "Enter" && draft.trim() !== "" && savePrices(room)}
@@ -334,11 +353,16 @@ const DefaultRateGuestsModal = ({
                         />
                       </div>
                       <span className="text-sm text-gray-500">
-                        TiBook price:{" "}
-                        <span className="text-base font-bold text-emerald-600">
-                          {money(showing ? tibookPriceFrom(typed) : room.price)}
-                        </span>
-                        {(showing || room.airbnbPrice) && <span className="text-xs text-gray-400"> (15% less)</span>}
+                        TiBook:{" "}
+                        {peak != null ? (
+                          <>
+                            Mon–Thu <span className="text-base font-bold text-emerald-600">{money(peak)}</span>
+                            {" · "}Fri–Sun <span className="text-base font-bold text-emerald-600">{money(quiet)}</span>
+                          </>
+                        ) : (
+                          <span className="text-base font-bold text-emerald-600">{money(quiet)}</span>
+                        )}
+                        {(typed || room.airbnbPrice) && <span className="text-xs text-gray-400"> (15% less)</span>}
                       </span>
                     </div>
                   </div>

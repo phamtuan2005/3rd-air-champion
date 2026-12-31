@@ -18,6 +18,7 @@ import {
   roomFacts,
   roomTypeOf,
 } from "./roomFactsData";
+import { nightlyRate } from "./airbnbPrice";
 import { PriceRange, priceRangeOf, priceRangeText } from "./priceRange";
 import {
   cancellationDeadlineLines,
@@ -95,6 +96,8 @@ export interface PageRoom {
   name: string;
   /** The room's own nightly rate; only its public range is ever shown. */
   price: number;
+  /** Its Mon–Thu rate from a pasted AirBnB range, or null (util/airbnbPrice). */
+  peakPrice?: number | null;
   airbnbUrl: string;
   photos: string[];
 }
@@ -184,8 +187,14 @@ export const deadlinesFor = (house: PageHouse, checkIn: string, today: string): 
 
 /** The lowest and highest nightly price across some rooms, as a stranger is shown them. */
 export const spanOf = (rooms: PageRoom[]): PriceRange | null => {
-  const ranges = rooms.map((r) => priceRangeOf(r.price)).filter((r): r is PriceRange => r !== null);
+  const ranges = rooms.map((r) => priceRangeOf(r)).filter((r): r is PriceRange => r !== null);
   return ranges.length ? { min: Math.min(...ranges.map((r) => r.min)), max: Math.max(...ranges.map((r) => r.max)) } : null;
+};
+
+/** These nights at the room's rate night by night, Mon–Thu at its busy-night rate (util/airbnbPrice). */
+const stayTotal = (room: PageRoom, nights: string[]): PriceRange => {
+  const total = Math.round(nights.reduce((s, n) => s + nightlyRate(room, n), 0) * 100) / 100;
+  return { min: total, max: total };
 };
 
 /** A month from today: a check-in to show the cancellation deadline as a real date for. */
@@ -239,7 +248,7 @@ export const houseNode = (origin: string, house: PageHouse, rooms: PageRoom[]) =
 });
 
 export const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?: StayCheck) => {
-  const range = priceRangeOf(room.price);
+  const range = priceRangeOf(room);
   if (!range) return null;
   const dated = stay?.ok ? stay : null;
   return {
@@ -452,13 +461,12 @@ const stayVerdict = (room: PageRoom, house: PageHouse, stay: StayCheck, text: Pa
   if (!stay.ok) return [`<p class="no">${esc(stayProblem(stay, text))}</p>`];
   if (stay.takenNights.length > 0)
     return [`<p class="no">${esc(t("{room} is taken on {nights}.", { room: room.name, nights: stay.takenNights.map(date).join(", ") }))}</p>`];
-  const range = priceRangeOf(room.price);
-  const n = stay.nights.length;
+  const range = priceRangeOf(room);
   const deadlines = deadlinesFor(house, stay.checkIn, text.today);
   return [
     `<p class="ok">${esc(t("{room} is free every night from check-in {in} to check-out {out}.", { room: room.name, in: date(stay.checkIn), out: date(stay.checkOut) }))}</p>`,
     range
-      ? `<p>${esc(t("About {range} for the whole stay.", { range: priceRangeText({ min: range.min * n, max: Math.round(range.max * n * 100) / 100 }) }))}</p>`
+      ? `<p>${esc(t("About {range} for the whole stay.", { range: priceRangeText(stayTotal(room, stay.nights)) }))}</p>`
       : "",
     ...(deadlines ? cancellationDeadlineLines(deadlines, house.halfRefundDays ?? 0, date, t).map((l) => `<p>${esc(l)}</p>`) : []),
   ].filter(Boolean);
@@ -481,7 +489,7 @@ export const renderRoomPage = ({ origin: originIn, room, house, rooms, stay, tex
   const date = pageDate(lang);
   const facts = getRoomFacts(room.airbnbUrl);
   const photos = photosOf(room);
-  const range = priceRangeOf(room.price);
+  const range = priceRangeOf(room);
   const pageUrl = roomPageUrl(origin, room.name);
   const kind = kindLine(facts, t);
   const beds = facts?.beds.map((b) => t(b.label)).join(", ") ?? "";
@@ -643,7 +651,7 @@ export const renderRoomsIndex = ({ origin: originIn, house, rooms, stays, proble
     ...rooms.map((room) => {
       const facts = getRoomFacts(room.airbnbUrl);
       const kind = kindLine(facts, t);
-      const range = priceRangeOf(room.price);
+      const range = priceRangeOf(room);
       const photo = photosOf(room)[0];
       const stay = stays?.get(room.name);
       const dates = stay?.ok ? { check_in: stay.checkIn, check_out: stay.checkOut } : undefined;

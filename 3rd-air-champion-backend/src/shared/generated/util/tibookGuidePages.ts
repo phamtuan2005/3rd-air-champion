@@ -161,7 +161,7 @@ const roomCards = (origin: string, rooms: PageRoom[], text: PageText) => {
     .map((room) => {
       const facts = getRoomFacts(room.airbnbUrl);
       const kind = kindLine(facts, t);
-      const range = priceRangeOf(room.price);
+      const range = priceRangeOf(room);
       const photo = photosOf(room)[0];
       const href = withLang(roomPageUrl(origin, room.name), lang);
       return [

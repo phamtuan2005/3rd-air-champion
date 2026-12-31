@@ -112,7 +112,7 @@ export const tibookStructuredData = (host: hostType | null, rooms: roomType[], p
       };
     }),
     makesOffer: shown.flatMap((room) => {
-      const range = priceRangeOf(room.price);
+      const range = priceRangeOf(room);
       if (!range) return [];
       return [
         {

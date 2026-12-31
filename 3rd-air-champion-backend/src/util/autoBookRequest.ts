@@ -7,8 +7,9 @@ import { dayResolvers } from "../graphql/resolvers/day";
 import { redirectHost } from "./hostRedirect";
 import { phoneKey, phoneRegex } from "./usPhone";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
-import { dealNights, dealsBelowUsual } from "./lastMinuteDeal";
-import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
+import { dealNights } from "./lastMinuteDeal";
+import { loyaltyFee, usualNightly } from "../shared/generated/util/loyaltyDiscount";
+import { nightlyRate } from "../shared/generated/util/airbnbPrice";
 
 // A booking request, booked by the server the moment it arrives.
 //
@@ -41,6 +42,13 @@ import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
 export const autoBookEnabled = () => (process.env.AUTO_BOOK_REQUESTS ?? "").trim().toLowerCase() !== "off";
 
 export const DEAL_FEE_LABEL = "Last-minute deal";
+// The busy-night difference on a stay booked at the room's own rate: Mon–Thu
+// nights cost the room's peakPrice (shared util/airbnbPrice; host, 2026-12-31:
+// "Monday, Tue, Wed, Thurs peak, Friday, Sat, Sun low"). The booking is
+// stamped at the quiet rate on every night, as bookDays stamps one price, and
+// this per-STAY fee adds what the busy nights cost on top, the way a deal's
+// fee takes off what its nights save. Counted once, like every fee.
+export const PEAK_FEE_LABEL = "Mon–Thu nights";
 
 // Characters the guest schema refuses in a name (model/guestSchema). A guest
 // typing "Lan (Anna)" in TiBook must not lose her booking over brackets.
@@ -77,6 +85,8 @@ const oneAtATime = <T>(key: string, run: () => Promise<T>): Promise<T> => {
 export const autoBookRequest = (request: any, now = new Date(), byHost = false): Promise<AutoBookResult> =>
   oneAtATime(`${request.host}|${phoneKey(request.guestPhone)}`, () => bookIt(request, now, byHost));
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBookResult> => {
   if (!byHost && !autoBookEnabled()) return { booked: false, reason: "switched off" };
   const nights = Number(request.duration);
@@ -101,6 +111,9 @@ const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBoo
   // The guest, found by phone as TiBook finds them, or added.
   let guest: any = await Guest.findOne({ host: redirectHost(String(host._id)), phone: { $regex: phoneRegex(request.guestPhone) } });
   let newGuest = false;
+  // A rate of their own for this room wins, flat on every night; without one
+  // they pay the room's rate night by night, as TiBook showed them.
+  const ownRate = !!guest?.pricing?.some((p: any) => String(p.room) === roomId);
   if (!guest) {
     // Their rates start at each room's default (host, 2026-12-17: "The rate
     // for the NEW guest can be set based on the default room rate"), written
@@ -157,9 +170,15 @@ const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBoo
     room: room._id,
     night: { $in: stay.filter((n) => dealNights(today).includes(n)) },
   }).lean();
-  const cheaper = dealsBelowUsual(deals, price, guest.loyaltyDiscountPerNight);
+  const loyaltyPerNight = Number(guest.loyaltyDiscountPerNight) || 0;
+  const rateOn = (night: string) => (ownRate ? price : nightlyRate(room, night));
+  // Each deal weighed against its own night, a busy night's rate on Mon–Thu.
+  const cheaper = deals.filter((d) => d.price < usualNightly(rateOn(d.night), loyaltyPerNight));
   const dealOff = cheaper.reduce((s, d) => s + (price - d.price), 0);
+  const dealOn = new Set(cheaper.map((d) => d.night));
+  const peakOn = round2(stay.filter((n) => !dealOn.has(n)).reduce((s, n) => s + (rateOn(n) - price), 0));
   const fees: { label: string; amount: number }[] = [];
+  if (peakOn > 0) fees.push({ label: PEAK_FEE_LABEL, amount: peakOn });
   if (dealOff > 0) fees.push({ label: DEAL_FEE_LABEL, amount: -dealOff });
   // The loyalty discount on the other nights. A deal night already sells below
   // the guest's rate; both off the same night would be a discount on a discount.

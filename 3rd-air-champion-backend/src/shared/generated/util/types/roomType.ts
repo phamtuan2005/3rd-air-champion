@@ -22,4 +22,8 @@ export interface roomType {
   airbnbPrice?: number | null;
   /** When it was typed, ISO. */
   airbnbPriceAt?: string | null;
+  /** AirBnB's high end, for Mon–Thu nights; `airbnbPrice` is then the low end (util/airbnbPrice). */
+  airbnbPeakPrice?: number | null;
+  /** The TiBook rate on Mon–Thu nights; null when every night is `price`. */
+  peakPrice?: number | null;
 }

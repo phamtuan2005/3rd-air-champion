@@ -8,7 +8,10 @@ import { dayType } from "../../../util/types/dayType";
 import { roomType } from "../../../util/types/roomType";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { useTiBookTheme, useRoomChip, useCalendarView } from "../../../contexts/TiBookThemeContext";
-import { canWishListNight, nightStatus } from "../../../util/nightStatus";
+import { canWishListNight, cheapestNightPrice, nightStatus } from "../../../util/nightStatus";
+
+/** "$84", cents only when there are some. */
+const moneyText = (n: number) => "$" + (Number.isInteger(n) ? String(n) : n.toFixed(2));
 import { NUM_ROWS, buildMonthCells, hasRowsBelow, isPullBack } from "../../../util/monthPage";
 import GuestDayList from "./GuestDayList";
 import { MONTHS_FORWARD, appliedMonthTrigger, HOLD_HATCH, HOLD_HATCH_TILE } from "./calendarScroll";
@@ -40,7 +43,12 @@ export interface GuestCalendarProps {
   // This guest's own agreed rate per room id, where Anh-Tuan has set one. Only
   // the list shows it — a grid tile has no room — and a room without one
   // shows no price at all, never its list price (see HeroShell's myRate).
+  // Since 2026-12-31 a room without one shows its own rate that night, the
+  // price it is booked at; the grid prints the cheapest (cheapestNightPrice).
   myRates?: Map<string, number>;
+  // Their loyalty discount per night, taken off their own rate where the
+  // calendar prints a price (util/nightStatus cheapestNightPrice).
+  loyaltyPerNight?: number;
   scrollToTodayTrigger?: number;
   // The list only: whether tonight's row is on screen. Today followed the
   // month name, and in the list a guest can scroll weeks past tonight without
@@ -211,6 +219,8 @@ const MonthGrid = ({
   myStays,
   reservedStays,
   reservedMap,
+  myRates,
+  loyaltyPerNight,
   scrollToTodayTrigger = 0,
   scrollToMonthTrigger,
   simplified = false,
@@ -701,9 +711,14 @@ const MonthGrid = ({
     const TODAY_RING = 12;
     const cellSold = isToday && largeType ? widthCap(metaSize, tileWidth - TODAY_RING, SOLD_OUT_EMS) : soldSize;
     const cellLeft = isToday && largeType ? widthCap(metaSize, tileWidth - TODAY_RING, LEFT_EMS) : leftSize;
-    const { status, roomsLeft } = getStatus(date);
+    const { status, roomsLeft, freeRooms } = getStatus(date);
     const canBook = !isOutside && (status === "available" || status === "partial");
     const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    // The night's price, as AirBnB's calendar shows one under each date: the
+    // cheapest free room in view, this guest's own rate where they have one
+    // (host, 2026-12-31: "we would show the price on our calendar", "Not on
+    // each room").
+    const nightPrice = canBook && !simplified ? cheapestNightPrice(freeRooms, dateKey, myRates, loyaltyPerNight) : null;
     const inCart = cartDates.has(dateKey);
     const isWishlisted = wishListDates?.has(dateKey) ?? false;
     const isNewWishList = newWishListDates?.has(dateKey) ?? false;
@@ -903,6 +918,14 @@ const MonthGrid = ({
                 selection, not a count. */}
             {inCart ? "✓" : ""}
             {showRoomsLeft && !veryTightRow ? `${inCart ? " " : ""}${t("{n} left", { n: roomsLeft })}` : ""}
+          </span>
+        )}
+        {nightPrice != null && !veryTightRow && (metaFitsOverBar || !(isStayNight || isReservedNight)) && (
+          <span
+            className={`relative z-10 font-bold leading-none ${inCart ? "text-white" : theme.tileText}`}
+            style={{ fontSize: cellLeft }}
+          >
+            {moneyText(nightPrice)}
           </span>
         )}
         {!simplified && !inCart && !isOwnNight && (status === "full" || status === "blocked") && (

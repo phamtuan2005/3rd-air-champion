@@ -29,7 +29,7 @@ export const roomResolvers = {
       if (color !== undefined) roomData.color = color;
       return await new Room(roomData).save();
     },
-    updateRoom: async (_: unknown, { _id, name, price, roomCode, color, active, photos, airbnbUrl, checkInInstructions, airbnbPrice }: any) => {
+    updateRoom: async (_: unknown, { _id, name, price, roomCode, color, active, photos, airbnbUrl, checkInInstructions, airbnbPrice, airbnbPeakPrice }: any) => {
       const updatedData: {
         name?: string;
         price?: number;
@@ -41,9 +41,17 @@ export const roomResolvers = {
         checkInInstructions?: string;
         airbnbPrice?: number | null;
         airbnbPriceAt?: Date | null;
+        airbnbPeakPrice?: number | null;
+        peakPrice?: number | null;
       } = {};
       if (name !== undefined) updatedData.name = name;
-      if (price !== undefined) updatedData.price = price;
+      // A rate set by hand is every night's: a busy-night rate left from an
+      // earlier AirBnB price would otherwise go on charging Mon–Thu without it.
+      if (price !== undefined) {
+        updatedData.price = price;
+        updatedData.peakPrice = null;
+        updatedData.airbnbPeakPrice = null;
+      }
       if (roomCode !== undefined) updatedData.roomCode = roomCode;
       if (color !== undefined) updatedData.color = color;
       if (active !== undefined) updatedData.active = active;
@@ -53,15 +61,30 @@ export const roomResolvers = {
       // The price AirBnB shows sets the room's own rate, less AirBnB's 15%, so
       // everything that reads the rate follows it (util/airbnbPrice). Cleared,
       // the rate stays where it was: the host chose it last, not AirBnB.
+      //
+      // A pasted range is two prices (util/airbnbPrice, "Mon–Thu peak"):
+      // `airbnbPrice` the low end, the room's own rate on Fri–Sun nights, and
+      // `airbnbPeakPrice` the high end, its rate on Mon–Thu nights.
       if (airbnbPrice === null) {
         updatedData.airbnbPrice = null;
         updatedData.airbnbPriceAt = null;
+        updatedData.airbnbPeakPrice = null;
+        updatedData.peakPrice = null;
       } else if (airbnbPrice !== undefined) {
         const problem = airbnbPriceProblem(airbnbPrice);
         if (problem) throw new Error(problem);
-        updatedData.airbnbPrice = airbnbPrice;
+        const high = airbnbPeakPrice ?? null;
+        if (high !== null) {
+          const peakProblem = airbnbPriceProblem(high);
+          if (peakProblem) throw new Error(peakProblem);
+        }
+        const low = high !== null ? Math.min(airbnbPrice, high) : airbnbPrice;
+        const peak = high !== null && Math.max(airbnbPrice, high) > low ? Math.max(airbnbPrice, high) : null;
+        updatedData.airbnbPrice = low;
         updatedData.airbnbPriceAt = new Date();
-        updatedData.price = tibookPriceFrom(airbnbPrice);
+        updatedData.price = tibookPriceFrom(low);
+        updatedData.airbnbPeakPrice = peak;
+        updatedData.peakPrice = peak === null ? null : tibookPriceFrom(peak);
       }
 
       return await Room.findByIdAndUpdate(_id, { $set: updatedData }, {
