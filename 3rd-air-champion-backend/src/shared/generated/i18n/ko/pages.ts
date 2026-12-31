@@ -60,5 +60,5 @@ export const pages: Record<string, string> = {
   "In these rooms and the house": "객실과 집에 있는 것",
   "Book direct": "직접 예약하기",
   "TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text.": "TiBook은 이 집의 자체 예약 페이지예요. 비어 있는 밤을 보고 원하는 날을 고르면, 방이 비어 있는 한 바로 예약돼요. 예약은 약 4분이면 문자로 확정돼요.",
-  "These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "이 객실들은 1박에 {range}예요. {name} 님께 날짜를 알려 주시면 서로 맞는 가격을 정할 수 있어요.",
+  "These rooms are {range} a night. Pick your dates and book.": "이 객실들은 1박에 {range}예요. 날짜를 고르고 예약하세요.",
 };

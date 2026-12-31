@@ -114,10 +114,10 @@ export const tt: Record<string, string> = {
   "{guests} · under {name}, {phone}": "{guests} · auf den Namen {name}, {phone}",
   "Includes {days}.": "Enthält {days}.",
   "{host} will text you the price for these nights.": "{host} schickt dir den Preis für diese Nächte per SMS.",
-  // Nightly price ranges for a guest with no agreed rate (util/priceRange).
+  // Nightly prices for a guest with no agreed rate (util/priceRange).
   "{room}: {range} a night.": "{room}: {range} pro Nacht.",
-  "Prices a night are flexible — {host} will find one that works for you both:": "Die Preise pro Nacht sind flexibel – {host} findet mit dir einen, der für euch beide passt:",
-  "The price is flexible within {range} a night; {host} will text you one that works for you both.": "Der Preis ist im Rahmen von {range} pro Nacht flexibel; {host} schickt dir per SMS einen, der für euch beide passt.",
+  "Prices a night:": "Preise pro Nacht:",
+  "The price is {range} a night.": "Der Preis beträgt {range} pro Nacht.",
   "Family — no charge, as agreed with {host}.": "Familie – kostenlos, wie mit {host} abgesprochen.",
   "Your price: ${rate}/night, as agreed with {host}.": "Dein Preis: ${rate}/Nacht, wie mit {host} abgesprochen.",
   // Requests book themselves on arrival since 2026-12-17; these say so.

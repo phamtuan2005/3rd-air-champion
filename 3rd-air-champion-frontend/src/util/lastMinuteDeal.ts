@@ -16,8 +16,8 @@ export const dealKey = (room: string, night: string) => `${room}|${night}`;
 export const dealsByKey = (deals: Deal[]) => new Map(deals.map((d) => [dealKey(d.room, d.night), d]));
 
 // What the price box starts on: ten dollars under the room's own rate, the
-// bottom of the range TiBook shows a stranger (util/priceRange), so the deal
-// is visibly under anything a guest has been quoted. A room with no rate gets
+// price TiBook shows a stranger (util/priceRange), so the deal is visibly
+// under anything a guest has been quoted. A room with no rate gets
 // no suggestion, and the host types one.
 export const DEAL_DISCOUNT = 10;
 export const suggestDealPrice = (roomPrice: number | null | undefined): number | null => {

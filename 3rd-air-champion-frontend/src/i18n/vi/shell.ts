@@ -106,12 +106,11 @@ export const shell: Record<string, string> = {
   "Our Rooms": "Các phòng của chúng tôi",
   "tap on room name to select": "chạm vào tên phòng để chọn",
   "Every price is agreed between you and {name}. Open a room to ask.": "Mọi mức giá đều do bạn và {name} thống nhất. Mở một phòng để hỏi giá.",
-  // Nightly price ranges for a guest with no agreed rate (util/priceRange).
-  // "linh hoạt" (flexible), not "thương lượng" (negotiable), to match the English.
-  "Prices are flexible nightly ranges. Open a room to find one that works for you and {name}.": "Giá mỗi đêm là khoảng giá linh hoạt. Mở một phòng để cùng {name} tìm mức giá hợp với cả hai.",
-  "Your agreed prices are shown; the others are ranges. Open a room to ask {name}.": "Đây là giá bạn đã thống nhất; các phòng khác hiện khoảng giá. Mở một phòng để hỏi {name}.",
-  "/ night · flexible": "/ đêm · linh hoạt",
-  "This room is {range} a night. Tell {name} your dates and you'll find a price that works for you both.": "Phòng này có giá {range} một đêm. Hãy cho {name} biết ngày bạn ở, hai bên sẽ tìm được mức giá hợp với cả hai.",
+  // Nightly prices for a guest with no agreed rate (util/priceRange).
+  "Prices are per night. Pick your dates and book.": "Giá tính theo đêm. Chọn ngày và đặt phòng.",
+  "Your agreed prices are shown; the others are each room's own price.": "Đây là giá bạn đã thống nhất; các phòng khác hiện giá riêng của từng phòng.",
+  "/ night": "/ đêm",
+  "This room is {range} a night. Pick your dates and book.": "Phòng này giá {range} một đêm. Chọn ngày và đặt phòng.",
   "These are your prices, agreed with {name}.": "Đây là giá của bạn, đã thống nhất với {name}.",
   "Your agreed prices are shown. Open a room without one to ask {name}.": "Đây là giá bạn đã thống nhất. Mở một phòng chưa có giá để hỏi {name}.",
   "Hide room photos": "Ẩn ảnh phòng",

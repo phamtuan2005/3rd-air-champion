@@ -66,14 +66,17 @@ describe("TiBook's structured data", () => {
     expect(unknown.description).not.toContain("Every room is a private room");
   });
 
-  it("offers the public nightly range, never one figure", () => {
-    expect(data.makesOffer[0].priceSpecification).toMatchObject({ minPrice: 75, maxPrice: 85, priceCurrency: "USD", unitText: "night" });
+  // The room's own rate, the price a free room is booked at (2026-12-31; a
+  // $10 range before, when the host still agreed the price by text).
+  it("offers each room at its own nightly rate", () => {
+    expect(data.makesOffer[0].priceSpecification).toMatchObject({ price: 75, priceCurrency: "USD", unitText: "night" });
+    expect(data.makesOffer[0].priceSpecification).not.toHaveProperty("maxPrice");
   });
 
   it("says the city, never the street, and the price range across the rooms", () => {
     expect(data.address).toEqual({ "@type": "PostalAddress", addressLocality: "Milpitas", addressRegion: "CA", addressCountry: "US" });
     // King from $75 and Cozy from $55; the inactive room counts for nothing.
-    expect((data as { priceRange?: string }).priceRange).toBe("$55–$85");
+    expect((data as { priceRange?: string }).priceRange).toBe("$55–$75");
   });
 
   it("names the motto as the house's promise to its guests", () => {

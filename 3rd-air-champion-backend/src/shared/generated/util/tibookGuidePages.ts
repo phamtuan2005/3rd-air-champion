@@ -458,7 +458,7 @@ export const renderPrivateBathroomGuide = (input: GuidePageInput) => {
       t("TiBook is the house's own booking page. You see which nights are free and pick yours; if the room is free, it's booked for you straight away. Booking confirmed in about 4 minutes, by text."),
     )}</p>`,
     span
-      ? `<p>${esc(t("These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.", { range: priceRangeText(span), name: house.hostFirstName }))}</p>`
+      ? `<p>${esc(t("These rooms are {range} a night. Pick your dates and book.", { range: priceRangeText(span) }))}</p>`
       : "",
     roomCards(origin, rooms, text),
   ];
@@ -497,7 +497,7 @@ export const renderGreatMallGuide = (input: GuidePageInput) => {
       : `<p>${esc(`${house.hostFirstName} can tell you how to get anywhere on this list from the house; ask when you book.`)}</p>`,
     `<p>${esc(t(houseParking))}.</p>`,
     span
-      ? `<p>${esc(`The rooms are ${priceRangeText(span)} a night. Tell ${house.hostFirstName} your dates and you'll find a price that works for you both.`)}</p>`
+      ? `<p>${esc(`The rooms are ${priceRangeText(span)} a night. Pick your dates and book.`)}</p>`
       : "",
     "<h2>The rooms</h2>",
     roomCards(origin, rooms, text),
@@ -573,8 +573,8 @@ export const renderWorkStaysGuide = (input: GuidePageInput) => {
     "<h2>Longer stays</h2>",
     `<p>${esc(
       span
-        ? `Stay the week, or a month and more. The rooms are ${priceRangeText(span)} a night; tell ${host} your dates and you'll find a price for the whole stay that works for you both.`
-        : `Stay the week, or a month and more. Tell ${host} your dates and you'll find a price for the whole stay that works for you both.`,
+        ? `Stay the week, or a month and more. The rooms are ${priceRangeText(span)} a night; for a month and more, ask ${host} about a price for the whole stay.`
+        : `Stay the week, or a month and more. For a month and more, ask ${host} about a price for the whole stay.`,
     )}</p>`,
     rules ? `<h2>House rules</h2>\n<p style="white-space:pre-line">${esc(rules)}</p>` : "",
     "<h2>The rooms</h2>",
@@ -629,7 +629,7 @@ export const renderTechCompaniesGuide = (input: GuidePageInput) => {
     timed.length > 0 ? `<p>${esc(`Drive times are the ones ${host} gives guests. Traffic at rush hour can add to them.`)}</p>` : "",
     `<p>${esc(t(houseParking))}.</p>`,
     span
-      ? `<p>${esc(`The rooms are ${priceRangeText(span)} a night. Tell ${host} your dates and you'll find a price that works for you both.`)}</p>`
+      ? `<p>${esc(`The rooms are ${priceRangeText(span)} a night. Pick your dates and book.`)}</p>`
       : "",
     "<h2>The rooms</h2>",
     roomCards(origin, rooms, text),
@@ -681,7 +681,7 @@ export const renderMinsuGuide = (input: GuidePageInput) => {
     `<p>${esc(t("TT House is a house in {city}, in Silicon Valley, where the host lives. Every room is a private room with a lock on the door.", { city: HOUSE_CITY }))}${
       own.length > 0 ? esc(t("{rooms} each have their own bathroom, attached to the room.", { rooms: names })) : esc(t("Right now the bathrooms are shared."))
     }</p>`,
-    span ? `<p>${esc(t("These rooms are {range} a night. Tell {name} your dates and you'll find a price that works for you both.", { range: priceRangeText(span), name: host }))}</p>` : "",
+    span ? `<p>${esc(t("These rooms are {range} a night. Pick your dates and book.", { range: priceRangeText(span) }))}</p>` : "",
     `<h2>${own.length > 0 ? "带独立卫浴的房间" : "房间"}</h2>`,
     roomCards(origin, rooms, text),
     others.length > 0

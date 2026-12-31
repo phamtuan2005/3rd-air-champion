@@ -12,14 +12,14 @@ import { HOUSE_AMENITIES, HOUSE_CITY, spanOf } from "./tibookRoomPage";
 // and TiBook is built for a person reading cards and tapping a calendar. An
 // assistant reading it had to make out the rooms from the layout. This states
 // them in the vocabulary search engines and assistants already read: the
-// house, each room, who it fits, what it has, and the nightly range. Approved
+// house, each room, who it fits, what it has, and the nightly price. Approved
 // by Anh-Tuan 2026-11-24, with the TiBook connector (backend
 // route/assistantRoute) as the way an assistant actually sends a request.
 //
 // The same rule as everywhere a stranger reads TiBook: what the room cards
 // show, and nothing else. No door code (roomCode), no check-in instructions, no
-// street address, and no guest's own rate — the range from util/priceRange is
-// what every stranger sees.
+// street address, and no guest's own rate — the room's own rate from
+// util/priceRange is what every stranger sees.
 //
 // Built from the facts in English, the way the backend copy reads them, not
 // through t(): this is for machines, and it should not change with whatever
@@ -121,11 +121,10 @@ export const tibookStructuredData = (host: hostType | null, rooms: roomType[], p
           priceSpecification: {
             "@type": "UnitPriceSpecification",
             priceCurrency: "USD",
-            minPrice: range.min,
-            maxPrice: range.max,
+            price: range.min,
             unitText: "night",
           },
-          description: "A nightly range; the booking confirmation, texted to the guest, gives the exact price.",
+          description: "The room's nightly rate; a free room is booked at it straight away. A returning guest's own rate, or a last-minute deal, can be lower.",
         },
       ];
     }),

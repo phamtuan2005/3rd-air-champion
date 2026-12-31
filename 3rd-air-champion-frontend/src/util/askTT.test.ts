@@ -126,14 +126,14 @@ describe("askTT — availability", () => {
 });
 
 describe("askTT — the house", () => {
-  // A stranger is never quoted one bare number: since 2026-11 they get each
-  // room's range, the same one its card shows (util/priceRange), and the host
-  // still settles the exact price. A lone "$120/night" would read as a quote.
-  it("gives a stranger each room's range, never one bare list price", () => {
+  // A stranger is told each room's own rate, the same one its card shows
+  // (util/priceRange) and the price a free room is booked at (2026-12-31; a
+  // range "$120–$130" with "flexible" before, when the host still agreed it).
+  it("gives a stranger each room's own rate, with nothing to negotiate", () => {
     const a = askTT("how much is a room", ctx({}, { rooms: [king, chill, cozy].map(toTTRoom) }));
-    expect(text(a)).toContain("King: $120–$130 a night.");
-    expect(text(a)).toContain("Prices a night are flexible — Anh-Tuan will find one");
-    expect(text(a)).not.toMatch(/\$120(?!–)/);
+    expect(text(a)).toContain("Prices a night:");
+    expect(text(a)).toContain("King: $120 a night.");
+    expect(text(a)).not.toMatch(/flexible|works for you both|\$120–/);
     expect(a.actions[0]).toMatchObject({ kind: "chat" });
   });
 
@@ -143,10 +143,10 @@ describe("askTT — the house", () => {
     expect(text(a)).toContain("settle with Anh-Tuan");
   });
 
-  it("gives a range only for the rooms a returning guest has no rate for", () => {
+  it("gives the room's rate only for the rooms a returning guest has no rate for", () => {
     const a = askTT("price", ctx({}, { rooms: [king, chill].map(toTTRoom), myRates: new Map([["k", 85]]) }));
     expect(text(a)).toContain("King: your price is $85/night");
-    expect(text(a)).toContain("Chill: $120–$130 a night.");
+    expect(text(a)).toContain("Chill: $120 a night.");
     expect(text(a)).not.toContain("Your prices, agreed");
   });
 
@@ -336,9 +336,9 @@ describe("askTT — privacy", () => {
 
   it("strips a room to what a guest may see", () => {
     const stripped = toTTRoom({ ...king, checkInInstructions: "Code 1224#, key under mat", photos: ["x"], color: "red" });
-    // The nightly range is public since 2026-11 (every card shows it); the
+    // The nightly price is public since 2026-11 (every card shows it); the
     // raw price field, door code and instructions are still left behind.
-    expect(stripped).toEqual({ id: "k", name: "King", airbnbUrl: king.airbnbUrl, priceRange: { min: 120, max: 130 } });
+    expect(stripped).toEqual({ id: "k", name: "King", airbnbUrl: king.airbnbUrl, priceRange: { min: 120, max: 120 } });
     expect(JSON.stringify(stripped)).not.toContain("1224");
   });
 

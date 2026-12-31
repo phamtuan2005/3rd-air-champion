@@ -149,7 +149,7 @@ describe("the public API", () => {
     expect(king).toMatchObject({
       room: "King",
       page_url: `${ORIGIN}/rooms/king`,
-      price: { currency: "USD", per_night: { min: 75, max: 85 }, whole_stay: { min: 225, max: 255, nights: 3 } },
+      price: { currency: "USD", per_night: { min: 75, max: 75 }, whole_stay: { min: 225, max: 225, nights: 3 } },
     });
     expect(open.body.cancellation).toMatchObject({
       full_refund_until: night(23),
@@ -214,7 +214,8 @@ describe("the public room pages", () => {
     expect(res.headers["content-type"]).toContain("text/html");
     expect(res.text).toContain("<title>King at TT House · Private room · own bathroom · TiBook</title>");
     expect(res.text).toContain(`<link rel="canonical" href="${ORIGIN}/rooms/king" />`);
-    expect(res.text).toContain("$75–$85");
+    expect(res.text).toContain("$75/night");
+    expect(res.text).not.toContain("$75–$85");
     expect(res.text).toContain("Free cancellation until 11:59 PM Pacific time on");
     expect(res.text).toContain('"@type":"HotelRoom"');
     expect(res.text).not.toMatch(SECRETS);
@@ -266,7 +267,8 @@ describe("the public guide pages", () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain(`<link rel="canonical" href="${ORIGIN}${path}" />`);
     expect(res.text).toContain('<section class="trust"');
-    expect(res.text).toContain("$75–$85");
+    expect(res.text).toContain("$75");
+    expect(res.text).not.toContain("$75–$85");
     expect(res.text).toContain('"@type":"FAQPage"');
     expect(res.text).not.toMatch(SECRETS);
   });

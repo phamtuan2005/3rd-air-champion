@@ -562,9 +562,8 @@ export const phoneHint = (phone: string) => t("phone ending {digits}", { digits:
  * Everything that goes to the host is here — room, check-in, check-out,
  * nights, party, name, phone — plus what the guest is agreeing to: their own
  * rate if the house has one for them (never a list price, as askTT.ts), and
- * the cancellation terms. Without one, the room's nightly range since 2026-11
- * (util/priceRange) — the figure the card showed them — with the host still
- * texting the exact price.
+ * the cancellation terms. Without one, the room's own rate (util/priceRange),
+ * the figure the card showed them and the one they are booked at.
  */
 export const summaryLines = (d: TTBookingDraft, room: TTRoom, ctx: AskTTContext): string[] => {
   const rate = ctx.myRates.get(room.id);
@@ -579,7 +578,7 @@ export const summaryLines = (d: TTBookingDraft, room: TTRoom, ctx: AskTTContext)
       : []),
     rate == null
       ? room.priceRange
-        ? t("The price is flexible within {range} a night; {host} will text you one that works for you both.",{ host, range: priceRangeText(room.priceRange) })
+        ? t("The price is {range} a night.", { range: priceRangeText(room.priceRange) })
         : t("{host} will text you the price for these nights.", { host })
       : rate === 0
         ? t("Family — no charge, as agreed with {host}.", { host })

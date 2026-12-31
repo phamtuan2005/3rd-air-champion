@@ -15,6 +15,7 @@ export const pages: Record<string, string> = {
   "For a check-in on {date}:": "Bei einem Check-in am {date}:",
   "Check your dates": "Deine Reisedaten prüfen",
   "Check these dates": "Diese Daten prüfen",
+  "These rooms are {range} a night. Pick your dates and book.": "Diese Zimmer kosten {range} pro Nacht. Wähle deine Daten und buche.",
   "{room} is free every night from check-in {in} to check-out {out}.": "{room} ist jede Nacht frei, vom Check-in am {in} bis zum Check-out am {out}.",
   "{room} is taken on {nights}.": "{room} ist in diesen Nächten belegt: {nights}.",
   "About {range} for the whole stay.": "Etwa {range} für den ganzen Aufenthalt.",

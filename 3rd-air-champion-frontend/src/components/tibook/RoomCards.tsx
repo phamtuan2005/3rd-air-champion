@@ -159,9 +159,9 @@ const RoomCard = ({
           )}
         </div>
       )}
-      {/* No agreed rate: the room's range (util/priceRange), so a new guest
-          can tell a $55 room from a $95 one before asking. Plain, not bold
-          like an agreed rate, because it is not yet theirs. */}
+      {/* No agreed rate: the room's own rate (util/priceRange), the price
+          they will be booked at. Plain, not bold like an agreed rate, which
+          is a price made for them. */}
       {/* The host's last-minute price: the one line on the card in red,
           because it is the one that will not be there tomorrow. */}
       {deal && (
@@ -296,15 +296,15 @@ const RoomCards = ({ rooms, selectedRoomIds, onToggleRoom, onSelectAll, compact 
                 off to ask for a price already on his screen. Both phrased as
                 what WILL happen.
 
-                Since 2026-11 a card with no agreed rate shows the room's
-                range (util/priceRange), so a stranger is told the ranges are
-                where their price will land, not that there is nothing to see. */}
+                A card with no agreed rate shows the room's own rate
+                (util/priceRange): booking is instant at that rate since
+                2026-12-31, so there is no price left to ask for. */}
             <p className={`mt-0.5 text-xs ${theme.surfaceMuted}`}>
               {ratedCount === 0
-                ? t("Prices are flexible nightly ranges. Open a room to find one that works for you and {name}.",{ name: hostFirstName })
+                ? t("Prices are per night. Pick your dates and book.")
                 : ratedCount === activeRooms.length
                   ? t("These are your prices, agreed with {name}.", { name: hostFirstName })
-                  : t("Your agreed prices are shown; the others are ranges. Open a room to ask {name}.", { name: hostFirstName })}
+                  : t("Your agreed prices are shown; the others are each room's own price.")}
             </p>
           </div>
           {onToggleCompact && (

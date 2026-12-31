@@ -248,14 +248,12 @@ describe("the read-back and the request", () => {
     expect(t).toContain("it's booked for you straight away. Booking confirmed in about 4 minutes, by text");
   });
 
-  // A stranger is never quoted one bare list price (askTT.ts): they get the
-  // room's range, as its card shows, or no figure where the room has no rate.
-  // A $0 rate is family.
-  it("states the guest's own rate, family as family, and a range for a stranger", () => {
+  // A stranger gets the room's own rate, as its card shows and as they are
+  // booked at (a range until 2026-12-31), or no figure where the room has no
+  // rate. A $0 rate is family.
+  it("states the guest's own rate, family as family, and the room's rate for a stranger", () => {
     expect(summaryLines(draft(), king, ctx()).join("\n")).toContain("Anh-Tuan will text you the price");
-    expect(summaryLines(draft(), { ...king, priceRange: { min: 55, max: 65 } }, ctx()).join("\n")).toContain(
-      "The price is flexible within $55–$65 a night; Anh-Tuan will text you one that works for you both.",
-    );
+    expect(summaryLines(draft(), { ...king, priceRange: { min: 55, max: 55 } }, ctx()).join("\n")).toContain("The price is $55 a night.");
     expect(summaryLines(draft(), king, ctx({}, { myRates: new Map([["k", 85]]) })).join("\n")).toContain("$85/night");
     expect(summaryLines(draft(), king, ctx({}, { myRates: new Map([["k", 0]]) })).join("\n")).toContain("Family — no charge");
   });

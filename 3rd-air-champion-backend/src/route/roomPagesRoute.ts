@@ -31,12 +31,12 @@ import { VI } from "../shared/generated/i18n/vi";
 // TT House found the Airbnb listing and not TiBook. TiBook is an app — a
 // search engine or an assistant reading /book gets a script tag — and there
 // was no page about any one room for either to find. These are those pages:
-// the room's photos, facts, the live price range and the cancellation terms
+// the room's photos, facts, the live nightly price and the cancellation terms
 // with a real date, in TiBook's six languages, with schema.org data an
 // assistant can read without parsing the prose.
 //
 // Served by the backend, not prerendered into the frontend build, because
-// the price range and the cancellation days are the host's to change in TiMag
+// the price and the cancellation days are the host's to change in TiMag
 // and a page built at deploy time would quote last month's. The page itself is
 // written in the frontend's util/tibookRoomPage (copied here by
 // scripts/sync-cleaning-rule.js), next to the room cards it must agree with.

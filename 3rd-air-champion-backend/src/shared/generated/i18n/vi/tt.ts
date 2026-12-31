@@ -126,10 +126,10 @@ export const tt: Record<string, string> = {
   "{guests} · under {name}, {phone}": "{guests} · đứng tên {name}, {phone}",
   "Includes {days}.": "Bao gồm {days}.",
   "{host} will text you the price for these nights.": "{host} sẽ nhắn tin báo giá những đêm này cho bạn.",
-  // Nightly price ranges for a guest with no agreed rate (util/priceRange).
+  // Nightly prices for a guest with no agreed rate (util/priceRange).
   "{room}: {range} a night.": "{room}: {range} một đêm.",
-  "Prices a night are flexible — {host} will find one that works for you both:": "Giá mỗi đêm linh hoạt — {host} sẽ cùng bạn tìm mức giá hợp cho cả hai:",
-  "The price is flexible within {range} a night; {host} will text you one that works for you both.": "Giá linh hoạt trong khoảng {range} một đêm; {host} sẽ nhắn bạn mức giá hợp cho cả hai.",
+  "Prices a night:": "Giá mỗi đêm:",
+  "The price is {range} a night.": "Giá là {range} một đêm.",
   // Family stay at $0 on purpose (CLAUDE.md) — said as agreed, never as a deal.
   "Family — no charge, as agreed with {host}.": "Gia đình — không tính phí, như đã thỏa thuận với {host}.",
   "Your price: ${rate}/night, as agreed with {host}.": "Giá của bạn: ${rate}/đêm, như đã thỏa thuận với {host}.",

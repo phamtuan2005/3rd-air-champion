@@ -41,11 +41,13 @@ describe("the cancellation deadline for a stay", () => {
 });
 
 describe("the price of a stay", () => {
-  it("is the public range, per night and for the whole stay", () => {
+  // The room's own rate since 2026-12-31 (booking is instant at it); a $10
+  // range before. min and max stay in the shape for callers built on it.
+  it("is the room's rate, per night and for the whole stay", () => {
     expect(stayPrice(55, 3)).toMatchObject({
       currency: "USD",
-      per_night: { min: 55, max: 65 },
-      whole_stay: { min: 165, max: 195, nights: 3 },
+      per_night: { min: 55, max: 55 },
+      whole_stay: { min: 165, max: 165, nights: 3 },
     });
   });
 
@@ -60,17 +62,17 @@ describe("the price of a stay", () => {
       per_night: { min: 55, max: 55 },
       whole_stay: { min: 55, max: 55, nights: 1 },
       last_minute_deals: deals,
-      usual_per_night: { min: 60, max: 70 },
+      usual_per_night: { min: 60, max: 60 },
       exact: true,
     });
     expect(stayPrice(60, ["2026-12-18", "2026-12-19"], deals)).toMatchObject({
-      per_night: { min: 55, max: 70 },
-      whole_stay: { min: 115, max: 125, nights: 2 },
+      per_night: { min: 55, max: 60 },
+      whole_stay: { min: 115, max: 115, nights: 2 },
       exact: false,
     });
   });
 
-  it("leaves a stay with no deal nights at the range", () => {
+  it("leaves a stay with no deal nights at the room's rate", () => {
     expect(stayPrice(60, ["2026-12-25"], [{ night: "2026-12-18", price: 55 }])).toEqual(stayPrice(60, 1));
   });
 
