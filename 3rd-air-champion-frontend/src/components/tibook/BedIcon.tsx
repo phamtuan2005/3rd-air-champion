@@ -50,7 +50,7 @@ const common = {
 // several times larger.
 //
 // Those two figures are NOT the room's capacity, and must not be read as one.
-// Cozy's bed is a double drawn with two sleepers while the listing caps that
+// Cozy's bed is a queen drawn with two sleepers while the listing caps that
 // room at a single guest; the "Accommodates up to N" line sitting directly
 // above these icons is the number a guest goes by. Dropping a sleeper here to
 // match it would tell the next guest the bed is a single, which it is not.

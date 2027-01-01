@@ -44,7 +44,10 @@ describe("a room named the way a guest says it", () => {
     // King has a queen bed; no room has a king bed.
     expect(names("a king bed")).toEqual([]);
     expect(names("king-size bed")).toEqual([]);
-    expect(names("queen bed").sort()).toEqual(["Chill", "Cute", "King", "Queen"]);
+    // Every room has one: Cozy's was written down as a double until the house
+    // corrected it (2027-01-01).
+    expect(names("queen bed").sort()).toEqual(["Chill", "Cozy", "Cute", "King", "Queen"]);
+    expect(names("double bed")).toEqual([]);
   });
 
   it("leaves no room when the name and the words disagree, rather than booking the name", () => {

@@ -370,7 +370,10 @@ const factsByListing: Record<string, roomFacts> = {
   // Cozy — https://www.airbnb.com/rooms/1177648203505001777
   "1177648203505001777": {
     maxGuests: 1,
-    beds: [{ kind: "double", label: "1 double bed" }],
+    // A queen, the house confirming 2027-01-01. This read "1 double bed" while
+    // the AirBnB listing said queen, so a guest comparing the two was told a
+    // smaller bed here. The SIZE of the bed, nothing to do with the room Queen.
+    beds: [{ kind: "queen", label: "1 queen bed" }],
     bathroom: "Shared bathroom, with a bathtub, hot water and a smart toilet\u00a0— warm seat and built-in bidet",
     privacy: "Your own room, with a lock on the door",
     // Central air, like Chill (house, 2026-12-06). The listing says air

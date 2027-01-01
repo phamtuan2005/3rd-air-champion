@@ -63,6 +63,7 @@ describe("/llms.txt", () => {
     // Each room links its own page (2026-12-17), so the name is a link now.
     expect(txt).toMatch(/- \[King\]\(https:\/\/tibook\.test\/rooms\/king\): up to 3 guests; 1 queen bed, 1 sofa bed; own bathroom/);
     expect(txt).toMatch(/- \[Chill\]\(https:\/\/tibook\.test\/rooms\/chill\): up to 2 guests; 1 queen bed; shared bathroom/);
+    expect(txt).toMatch(/- \[Cozy\]\(https:\/\/tibook\.test\/rooms\/cozy\): up to 1 guests?; 1 queen bed; shared bathroom/);
     expect(txt).not.toContain(" ");
   });
 
