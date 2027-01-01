@@ -917,11 +917,12 @@ router.post("/update/booking/fees", async (req: Request, res: any) => {
   if (!("user" in req))
     return res.status(401).json({ error: "Invalid or expired token" });
 
-  const { id, fees } = req.body;
+  // loyaltyPerNight: price the stay's nights again at this discount (resolver updateBookingFees).
+  const { id, fees, loyaltyPerNight } = req.body;
 
   const query = `
-        mutation UpdateBookingFees($id: String!, $fees: [FeeInput!]!) {
-          updateBookingFees(_id: $id, fees: $fees) {
+        mutation UpdateBookingFees($id: String!, $fees: [FeeInput!]!, $loyaltyPerNight: Float) {
+          updateBookingFees(_id: $id, fees: $fees, loyaltyPerNight: $loyaltyPerNight) {
             id
             calendar
             date
@@ -984,7 +985,7 @@ router.post("/update/booking/fees", async (req: Request, res: any) => {
           }
         }`;
 
-  sendGraphQLRequest(query, { id, fees })
+  sendGraphQLRequest(query, { id, fees, loyaltyPerNight: typeof loyaltyPerNight === "number" ? loyaltyPerNight : null })
     .then((result: any) => {
       if (result.errors) {
         return res.status(400).json({ errors: result.errors[0].message });

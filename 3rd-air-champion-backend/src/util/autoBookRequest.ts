@@ -7,9 +7,7 @@ import { dayResolvers } from "../graphql/resolvers/day";
 import { redirectHost } from "./hostRedirect";
 import { phoneKey, phoneRegex } from "./usPhone";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
-import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
-import { nightPrice } from "../shared/generated/util/nightPrice";
-import { PEAK_FEE_LABEL } from "../shared/generated/util/airbnbPrice";
+import { nightFees } from "./nightFees";
 
 // A booking request, booked by the server the moment it arrives.
 //
@@ -28,7 +26,7 @@ import { PEAK_FEE_LABEL } from "../shared/generated/util/airbnbPrice";
 //    with its "Use $X credit" box left ticked.
 //  - The guest's loyalty discount, as the one per-stay fee Book Rooms writes.
 //  - New here: a last-minute deal night is charged the deal price. TiMag's
-//    Accept never did; the host saw the deal in the request's note and fixed
+//    Accept never did until 2026-12-31 (util/nightFees); the host saw the deal in the request's note and fixed
 //    the price by hand. Nobody does that by hand now, and a guest who took a
 //    $55 deal must not be confirmed at $70. It is a per-stay fee, like the
 //    loyalty discount, so the rate stays the guest's rate.
@@ -40,19 +38,6 @@ import { PEAK_FEE_LABEL } from "../shared/generated/util/airbnbPrice";
 
 /** Off switch, kept in the server's .env: AUTO_BOOK_REQUESTS=off. */
 export const autoBookEnabled = () => (process.env.AUTO_BOOK_REQUESTS ?? "").trim().toLowerCase() !== "off";
-
-export const DEAL_FEE_LABEL = "Last-minute deal";
-// The busy-night difference on a stay booked at the room's own rate: Mon–Thu
-// nights cost the room's peakPrice (shared util/airbnbPrice; host, 2026-12-31:
-// "Monday, Tue, Wed, Thurs peak, Friday, Sat, Sun low"). The booking is
-// stamped at the quiet rate on every night, as bookDays stamps one price, and
-// this per-STAY fee adds what the busy nights cost on top, the way a deal's
-// fee takes off what its nights save. Counted once, like every fee. Its label
-// is shared (util/airbnbPrice PEAK_FEE_LABEL) with a stay the host adds by hand
-// (bookDays) and with Modify Booking, which has to know the row to rebuild it.
-// What the nights the host priced above the room's rate add, for a guest with
-// no rate of their own (util/nightPrice; host, 2026-12-31).
-export const SET_PRICE_FEE_LABEL = "Nights at a set price";
 
 // Characters the guest schema refuses in a name (model/guestSchema). A guest
 // typing "Lan (Anna)" in TiBook must not lose her booking over brackets.
@@ -88,8 +73,6 @@ const oneAtATime = <T>(key: string, run: () => Promise<T>): Promise<T> => {
  */
 export const autoBookRequest = (request: any, now = new Date(), byHost = false): Promise<AutoBookResult> =>
   oneAtATime(`${request.host}|${phoneKey(request.guestPhone)}`, () => bookIt(request, now, byHost));
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBookResult> => {
   if (!byHost && !autoBookEnabled()) return { booked: false, reason: "switched off" };
@@ -177,21 +160,8 @@ const bookIt = async (request: any, now: Date, byHost: boolean): Promise<AutoBoo
   const deals: any[] = await LastMinuteDeal.find({ host: host._id, room: room._id, night: { $in: stay.filter((n) => n >= today) } }).lean();
   const setOn = new Map(deals.map((d) => [d.night as string, Number(d.price)] as const));
   const loyaltyPerNight = Number(guest.loyaltyDiscountPerNight) || 0;
-  const priced = stay.map((n) => ({ night: n, ...nightPrice(room, n, setOn.get(n), ownRate ? price : null, loyaltyPerNight) }));
-  const dealNightsBooked = priced.filter((p) => p.deal);
-  const dealOff = round2(dealNightsBooked.reduce((s, p) => s + (price - p.rate), 0));
-  // Busy nights at the room's Mon–Thu rate, and nights the host priced above
-  // the room's rate, each said for what it is.
-  const peakOn = round2(priced.filter((p) => !p.deal && !p.raised).reduce((s, p) => s + (p.rate - price), 0));
-  const setUp = round2(priced.filter((p) => p.raised).reduce((s, p) => s + (p.rate - price), 0));
-  const fees: { label: string; amount: number }[] = [];
-  if (peakOn > 0) fees.push({ label: PEAK_FEE_LABEL, amount: peakOn });
-  if (setUp > 0) fees.push({ label: SET_PRICE_FEE_LABEL, amount: setUp });
-  if (dealOff > 0) fees.push({ label: DEAL_FEE_LABEL, amount: -dealOff });
-  // The loyalty discount on the other nights. A deal night already sells below
-  // the guest's rate; both off the same night would be a discount on a discount.
-  const loyalty = loyaltyFee(loyaltyPerNight, nights - dealNightsBooked.length);
-  if (loyalty) fees.push(loyalty);
+  const worked = nightFees({ room, nights: stay, setOn, ownRate: ownRate ? price : null, price, loyaltyPerNight });
+  const fees = [...worked.fees, ...(worked.loyalty ? [worked.loyalty] : [])];
   if (fees.length > 0 && booking?._id) {
     await dayResolvers.Mutation.updateBookingFees(null, { _id: String(booking._id), fees });
   }

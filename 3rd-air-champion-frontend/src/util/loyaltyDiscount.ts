@@ -1,5 +1,4 @@
 import { feeType } from "./types/bookingType";
-import { PEAK_FEE_LABEL } from "./airbnbPrice";
 
 // The discount a long-staying guest has earned, as money off the stay.
 //
@@ -154,18 +153,22 @@ export const carryFeesToNewSpan = (
   return rebuilt ? [...otherFees, rebuilt] : otherFees;
 };
 
-// The fees a stay keeps when its nights or its room CHANGE.
+// The loyalty discount per night behind a stay's whole-stay row, for a stay
+// whose nights CHANGE: the server prices the new nights with it (resolver
+// updateBookingFees).
 //
-// The Mon–Thu row depends on which nights they are: carried as it was, a stay
-// moved from Monday to Friday went on paying for a Monday, and one moved the
-// other way never paid for it. So the old row goes and the one the server
-// worked out for the new nights (`booked`, resolver bookDays) takes its place.
-export const feesForNewNights = (
+// The row does not say how many nights it was for: a night sold as a deal takes
+// no discount (util/nightPrice), so $10 on a three-night stay can be $5 on two.
+// The rate agreed with the guest is taken when the row is a whole number of
+// nights at it; otherwise the row is spread over the stay, as above.
+export const loyaltyPerNightOn = (
   fees: feeType[] | undefined,
-  oldNights: number,
-  newNights: number,
-  booked: feeType[] | undefined,
-): feeType[] => [
-  ...(booked ?? []).filter((f) => f.label === PEAK_FEE_LABEL).map((f) => ({ label: f.label, amount: f.amount })),
-  ...carryFeesToNewSpan((fees ?? []).filter((f) => f.label !== PEAK_FEE_LABEL), oldNights, newNights),
-];
+  nights: number,
+  agreed: number | undefined,
+): number => {
+  const cents = Math.round(-splitLoyalty(fees ?? []).loyaltySum * 100);
+  if (cents <= 0 || nights <= 0) return 0;
+  const rate = Math.round((Number(agreed) || 0) * 100);
+  if (rate > 0 && cents % rate === 0 && cents / rate <= nights) return rate / 100;
+  return Math.round(cents / nights) / 100;
+};

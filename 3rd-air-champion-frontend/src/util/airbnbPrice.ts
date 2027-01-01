@@ -73,24 +73,6 @@ export const nightlyRate = (room: { price?: number | null; peakPrice?: number | 
   return isPeakNight(night) && Number.isFinite(peak) && peak > 0 ? peak : quiet;
 };
 
-/** The fee row that carries what a stay's Mon–Thu nights cost above the room's `price`. */
-export const PEAK_FEE_LABEL = "Mon–Thu nights";
-
-/**
- * What the Mon–Thu nights among `nights` add to a stay booked at the room's
- * `price` on every night, as the one per-stay fee that says so; null when they
- * add nothing. A booking is stamped at one price a night, so the difference
- * rides beside it, counted once like every fee.
- */
-export const peakFee = (
-  room: { price?: number | null; peakPrice?: number | null },
-  nights: string[],
-): { label: string; amount: number } | null => {
-  const quiet = Number(room.price) || 0;
-  const cents = nights.reduce((s, n) => s + Math.round((nightlyRate(room, n) - quiet) * 100), 0);
-  return cents > 0 ? { label: PEAK_FEE_LABEL, amount: cents / 100 } : null;
-};
-
 /** The room's two TiBook rates, quiet first; one when every night costs the same. */
 export const roomRates = (room: { price?: number | null; peakPrice?: number | null }): number[] => {
   const quiet = Number(room.price) || 0;

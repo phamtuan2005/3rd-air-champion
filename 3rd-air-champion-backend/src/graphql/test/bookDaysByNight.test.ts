@@ -69,12 +69,28 @@ describe("a stay added by hand, priced by the night", () => {
     expect([family.price, feesOf(family)]).toEqual([0, []]);
   });
 
-  it("leaves a night the host set a price on as it was", async () => {
+  // "Yes, use my price" (host, 2026-12-31): hand stays ignored a price he had
+  // put on a single night, lower or higher.
+  it("charges the price the host set on a night, lower or higher", async () => {
     const s = await setup();
-    await LastMinuteDeal.create({ host: s.host._id, room: s.room._id, night: "2099-01-05", price: 62 });
-    // Monday has a set price, Tuesday does not.
+    await LastMinuteDeal.create({ host: s.host._id, room: s.room._id, night: "2099-01-10", price: 60 });
+    // Saturday at the $60 he set, Sunday at the room's $68.
+    const [low] = await book(s, "2099-01-10", 2);
+    expect([low.price, feesOf(low)]).toEqual([68, [["Last-minute deal", -8]]]);
+
+    const r = await setup();
+    await LastMinuteDeal.create({ host: r.host._id, room: r.room._id, night: "2099-01-05", price: 110 });
+    // Monday at $110, Tuesday at the Mon-Thu $85.
+    const [high] = await book(r, "2099-01-05", 2);
+    expect([high.price, feesOf(high)]).toEqual([68, [["Mon–Thu nights", 17], ["Nights at a set price", 42]]]);
+  });
+
+  it("only ever lowers a rate agreed with the guest", async () => {
+    const s = await setup(64);
+    await LastMinuteDeal.create({ host: s.host._id, room: s.room._id, night: "2099-01-05", price: 110 });
+    await LastMinuteDeal.create({ host: s.host._id, room: s.room._id, night: "2099-01-06", price: 60 });
     const [n] = await book(s, "2099-01-05", 2);
-    expect([n.price, feesOf(n)]).toEqual([68, [["Mon–Thu nights", 17]]]);
+    expect([n.price, feesOf(n)]).toEqual([64, [["Last-minute deal", -4]]]);
   });
 
   it("adds nothing unless asked, nor to an AirBnB stay", async () => {
@@ -83,5 +99,41 @@ describe("a stay added by hand, priced by the night", () => {
     expect([old.price, feesOf(old)]).toEqual([68, []]);
     const [airbnb] = await book(await setup(), "2099-01-06", 1, { isAirBnB: true });
     expect(feesOf(airbnb)).toEqual([]);
+  });
+});
+
+// TiMag's Apply, and a stay moved to other nights: the nights are priced again
+// at the discount, and a deal night takes none of it.
+describe("pricing a stay's nights again at a loyalty discount", () => {
+  const reprice = async (s: Awaited<ReturnType<typeof setup>>, id: string, fees: object[], loyaltyPerNight?: number) => {
+    await (dayResolvers.Mutation as any).updateBookingFees(null, { _id: id, fees, loyaltyPerNight });
+    const day: any = await Day.findOne({ calendar: s.calendar._id }).sort({ date: -1 }).lean();
+    return feesOf(day.bookings[0]);
+  };
+
+  it("keeps the nights' prices, and takes the discount off the nights that are no deal", async () => {
+    const s = await setup();
+    await LastMinuteDeal.create({ host: s.host._id, room: s.room._id, night: "2099-01-09", price: 60 });
+    // Thursday $85, Friday the $60 deal, Saturday $68.
+    const [n] = await book(s, "2099-01-08", 3);
+    const id = String(n._id);
+    expect(await reprice(s, id, [], 5)).toEqual([["Mon–Thu nights", 17], ["Last-minute deal", -8], ["Loyalty discount", -10]]);
+    // Again with another figure: nothing doubles. 0 takes the discount off.
+    expect(await reprice(s, id, [], 10)).toEqual([["Mon–Thu nights", 17], ["Loyalty discount", -30]]);
+    expect(await reprice(s, id, [], 0)).toEqual([["Mon–Thu nights", 17], ["Last-minute deal", -8]]);
+  });
+
+  it("drops the old nights' rows and keeps the rest of the stay's fees", async () => {
+    const s = await setup();
+    const [n] = await book(s, "2099-01-09", 1); // a Friday, moved from a Monday
+    expect(
+      await reprice(s, String(n._id), [{ label: "Mon–Thu nights", amount: 17 }, { label: "Parking", amount: 40 }, { label: "Loyalty discount", amount: -5 }], 5),
+    ).toEqual([["Parking", 40], ["Loyalty discount", -5]]);
+  });
+
+  it("writes the list as sent when no discount is given", async () => {
+    const s = await setup();
+    const [n] = await book(s, "2099-01-05", 1);
+    expect(await reprice(s, String(n._id), [{ label: "Parking", amount: 40 }])).toEqual([["Parking", 40]]);
   });
 });

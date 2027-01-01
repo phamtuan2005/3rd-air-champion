@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { guestType } from "../../../util/types/guestType";
-import { loyaltyFee } from "../../../util/loyaltyDiscount";
 import { getLoyaltyTier } from "../../tibook/GuestLoyaltyBanner";
 import { updateGuest } from "../../../util/guestOperations";
 import { roomType } from "../../../util/types/roomType";
@@ -71,6 +70,10 @@ interface BookingModalProps {
 }
 
 type FlatBooking = { room: string; date: Date; duration: number };
+
+// The fees the server has on a stay, as the guest's text lists them.
+const feesOn = (days: dayType[], bookingId: string) =>
+  (days.flatMap((d) => d.bookings).find((b) => b.id === bookingId)?.fees ?? []).map((f) => ({ label: f.label, amount: f.amount }));
 
 type BookingResult = {
   label: string;       // "Apr 17, 2026 · 1 day"
@@ -566,11 +569,14 @@ const BookingModal = ({
       let written = 0;
       for (const r of successfulResults) {
         if (!r.bookingId) continue;
-        const fee = loyaltyFee(rate, r.lineItem?.duration ?? 0);
-        // The list REPLACES the stay's fees, which is what removing a discount
-        // has to do. So the fees it was booked with go back in with it: its
-        // Mon–Thu nights (util/airbnbPrice) are not the discount's to wipe.
-        await updateBookingFees({ id: r.bookingId, fees: [...(r.lineItem?.fees ?? []), ...(fee ? [fee] : [])] }, token as string);
+        // The server prices the nights again at this discount and hands back
+        // the fees it wrote, 0 taking the discount off. A night sold as a deal
+        // takes none of it (util/nightPrice), which only the server can tell.
+        const days: dayType[] = await updateBookingFees({ id: r.bookingId, fees: [], loyaltyPerNight: rate }, token as string);
+        const fees = feesOn(days, r.bookingId);
+        setBookingResults((all) =>
+          all.map((x) => (x.bookingId === r.bookingId && x.lineItem ? { ...x, lineItem: { ...x.lineItem, fees } } : x)),
+        );
         written += 1;
       }
       if (written < successfulResults.length) {
@@ -631,13 +637,9 @@ const BookingModal = ({
   // booked here (not the guest's whole month).
   const bookedLineItems = successfulResults
     .map((r) => r.lineItem)
-    .filter((li): li is ConfirmationBooking => Boolean(li))
-    // Built from what was APPLIED, so the text a guest reads and the fee stored
-    // on the stay are the same number or there is no discount at all.
-    .map((li) => {
-      const fee = loyaltyFee(appliedDiscount, li.duration);
-      return fee ? { ...li, fees: [...(li.fees ?? []), fee] } : li;
-    });
+    // Each with the fees that are ON the stay: as it was booked, then as Apply
+    // wrote them. So the text a guest reads and the money stored are the same.
+    .filter((li): li is ConfirmationBooking => Boolean(li));
   const prepaid = Math.max(0, parseFloat(prepaidAmount) || 0);
   const confirmationText =
     guestPhone && bookedLineItems.length > 0
@@ -661,9 +663,9 @@ const BookingModal = ({
     const guest = guests.find((g) => g.id === guestId);
     const created = days.flatMap((d) => d.bookings).find((b) => b.room?.id === roomId && b.guest?.id === guestId);
     const pricePerNight = guest?.pricing.find((p) => p.room === roomId)?.price || created?.price || 0;
-    // The fees it was booked with, so the text's total is the stay's: the
-    // Mon–Thu nights of a guest without a rate of their own (resolver bookDays).
-    const fees = (created?.fees ?? []).map((f) => ({ label: f.label, amount: f.amount }));
+    // The fees it was booked with, so the text's total is the stay's: what its
+    // nights cost beyond the one price a night (resolver bookDays).
+    const fees = created ? feesOn(days, created.id) : [];
     return {
       startDate: format(flat.date, "yyyy-MM-dd"),
       duration: flat.duration,

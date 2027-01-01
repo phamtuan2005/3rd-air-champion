@@ -13,7 +13,7 @@ import {
   updateBookingGuest,
   updateUnbookGuest,
 } from "../../util/bookingOperations";
-import { carryFeesToNewSpan, feesForNewNights } from "../../util/loyaltyDiscount";
+import { carryFeesToNewSpan, loyaltyPerNightOn } from "../../util/loyaltyDiscount";
 import { useMemo, useState } from "react";
 import RoomPickerDropdown from "./MainView/GuestView/RoomPickerDropdown";
 
@@ -167,16 +167,23 @@ const ModifyBookingModal = ({
       // it — but every per-stay field went the same way. Put them back on
       // the new rows before the calendar hears about the change.
       const guestId = selectedModifyBooking.guest.id;
-      const created = result
+      const newBookingId = result
         .flatMap((d) => d.bookings)
-        .find((b) => b.room?.id === data.room && b.guest?.id === guestId);
-      const newBookingId = created?.id;
+        .find((b) => b.room?.id === data.room && b.guest?.id === guestId)?.id;
       if (newBookingId) {
-        const fees = nightsChanged
-          ? feesForNewNights(selectedModifyBooking.fees, selectedModifyBooking.duration, duration, created?.fees)
-          : carryFeesToNewSpan(selectedModifyBooking.fees, selectedModifyBooking.duration, duration);
-        if (fees.length > 0) {
-          result = await updateBookingFees({ id: newBookingId, fees }, token as string);
+        const { fees: oldFees, duration: oldNights, guest } = selectedModifyBooking;
+        if (!nightsChanged) {
+          const fees = carryFeesToNewSpan(oldFees, oldNights, duration);
+          if (fees.length > 0) result = await updateBookingFees({ id: newBookingId, fees }, token as string);
+        } else if ((oldFees ?? []).length > 0) {
+          // The new nights were priced as they were booked (byNight). What was
+          // on the stay besides its nights' prices goes back on, and the
+          // discount with it at its rate per night. Carried as it was, the
+          // Mon–Thu row kept a stay moved to Friday paying for its Monday.
+          result = await updateBookingFees(
+            { id: newBookingId, fees: oldFees ?? [], loyaltyPerNight: loyaltyPerNightOn(oldFees, oldNights, guest.loyaltyDiscountPerNight) },
+            token as string,
+          );
         }
         // The promise to pay belongs to a HOLD. Once the stay is confirmed it
         // is paid, and carrying the date would put it back under To Do.
