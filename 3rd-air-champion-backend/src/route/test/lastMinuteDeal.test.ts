@@ -75,12 +75,47 @@ describe("setting a last-minute price", () => {
     expect((await set({ roomId: b.king, night: TONIGHT, price: 50 })).status).toBe(404);
   });
 
-  it("only goes on tonight or the next two nights", async () => {
+  // It began as tonight and the next two nights only. Since 2026-12-31 any
+  // night to a year ahead, higher or lower (host: "when click on a day, if the
+  // room is still available, we should be able to set the price for it").
+  it("goes on any night from tonight to a year ahead, higher or lower", async () => {
     const { host, king } = await house();
     asHost(host);
     expect((await set({ roomId: king, night: "2026-12-13", price: 50 })).status).toBe(200);
-    expect((await set({ roomId: king, night: "2026-12-14", price: 50 })).status).toBe(400);
+    expect((await set({ roomId: king, night: "2026-12-14", price: 50 })).status).toBe(200);
+    expect((await set({ roomId: king, night: "2027-06-20", price: 140 })).status).toBe(200);
+    expect((await set({ roomId: king, night: "2027-12-10", price: 95 })).status).toBe(200);
+  });
+
+  it("refuses a night gone, or more than a year ahead", async () => {
+    const { host, king } = await house();
+    asHost(host);
     expect((await set({ roomId: king, night: "2026-12-10", price: 50 })).status).toBe(400);
+    expect((await set({ roomId: king, night: "2027-12-12", price: 50 })).status).toBe(400);
+    expect((await set({ roomId: king, night: "next friday", price: 50 })).status).toBe(400);
+  });
+
+  it("refuses a night the room is already held", async () => {
+    const { host, king, queen, calendar, mai } = await house();
+    asHost(host);
+    const at = new Date("2027-02-03T00:00:00.000Z");
+    await new Day({
+      calendar: calendar._id,
+      date: at,
+      bookings: [{ room: king, guest: mai, duration: 1, startDate: at, endDate: at, reserved: true }],
+    }).save();
+    const held = await set({ roomId: king, night: "2027-02-03", price: 70 });
+    expect(held.status).toBe(400);
+    expect(held.body.error).toBe("That room is not free that night.");
+    // The other room that night is still free to price.
+    expect((await set({ roomId: queen, night: "2027-02-03", price: 70 })).status).toBe(200);
+  });
+
+  it("lists a price set far ahead, for TiBook's calendar", async () => {
+    const { host, king } = await house();
+    asHost(host);
+    await set({ roomId: king, night: "2027-03-05", price: 120 });
+    expect((await list(host)).body).toEqual([{ room: king, night: "2027-03-05", price: 120 }]);
   });
 
   it("refuses a price that is not whole dollars", async () => {

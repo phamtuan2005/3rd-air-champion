@@ -217,8 +217,8 @@ export const shell: Record<string, string> = {
   "1 review": "1条评价",
   "Details": "详情",
   "Any room is fine": "查看可选房间",
-  "{name} picks the room and agrees your price. Same house, same bathrooms.":
-    "由 {name} 为您选房并商定价格。同一栋房子，同样的卫生间。",
+  "{name} picks the room, booked at that night's price. Same house, same bathrooms.":
+    "由 {name} 为您选房，按当晚价格预订。同一栋房子，同样的卫生间。",
   "Your host": "您的房东",
   "Rooms to show in the month": "在月历中显示的房间",
   "Any room": "任意房间",

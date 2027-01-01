@@ -11,6 +11,7 @@ import DayProfit from "./DayProfit";
 import BookingCard from "./BookingCard";
 import AvailableRoomsBar from "./AvailableRoomsBar";
 import GuestSearch from "./GuestSearch";
+import { Deal } from "../../../../util/lastMinuteDeal";
 
 interface GuestViewProps {
   airBnBBookingCount: {
@@ -49,6 +50,9 @@ interface GuestViewProps {
   onRequestUnbook: (booking: bookingType) => void;
   onPricingEdit: (booking: bookingType) => void;
   onExpectedPayDateChange: (booking: bookingType, date: string) => void;
+  /** Host-set prices on room-nights, so a free room shows and edits its price. */
+  deals?: Map<string, Deal>;
+  onDealChange?: (roomId: string, night: string, deal: Deal | null) => void;
 }
 
 const GuestView = ({
@@ -79,6 +83,8 @@ const GuestView = ({
   onRequestUnbook,
   onPricingEdit,
   onExpectedPayDateChange,
+  deals,
+  onDealChange,
 }: GuestViewProps) => {
   // Guests = bookings + booking actions; Cleaning = turnover rooms for this
   // date; Profit = that date's money, in and out.
@@ -184,6 +190,8 @@ const GuestView = ({
         rooms={rooms}
         currentBookings={currentBookings}
         onDaysUpdate={onDaysUpdate}
+        deals={deals}
+        onDealChange={onDealChange}
       >
         {children}
       </AvailableRoomsBar>

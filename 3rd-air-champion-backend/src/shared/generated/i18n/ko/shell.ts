@@ -215,8 +215,8 @@ export const shell: Record<string, string> = {
   "1 review": "후기 1개",
   "Details": "상세 정보",
   "Any room is fine": "아무 객실이나 괜찮아요",
-  "{name} picks the room and agrees your price. Same house, same bathrooms.":
-    "{name} 님이 객실을 골라 드리고 요금도 정해 드려요. 같은 집, 같은 욕실이에요.",
+  "{name} picks the room, booked at that night's price. Same house, same bathrooms.":
+    "{name} 님이 객실을 골라 드리고, 그날 밤 요금으로 예약돼요. 같은 집, 같은 욕실이에요.",
   "Your host": "호스트",
   "Rooms to show in the month": "월별 캘린더에 표시할 객실",
   "Any room": "아무 객실",

@@ -75,7 +75,7 @@ const RoomCard = ({
   const range = priceRangeOf(room);
   // Measured against what this guest would pay anyway, so a deal is only
   // called one where it is lower.
-  const deal = dealTagFor(deals, room.id, houseTodayKey(), loyalRate ?? myRate ?? null);
+  const deal = dealTagFor(deals, room.id, houseTodayKey(), loyalRate ?? myRate ?? ((night: string) => nightlyRate(room, night)));
   // From the same price as the line above, or the room's own for a stranger.
   const percentOff = deal && dealPercentOff(deal.price, loyalRate ?? myRate ?? nightlyRate(room, deal.night));
   const roomChip = useRoomChip();

@@ -875,8 +875,10 @@ const HeroShell = ({
                           the host and read as a form letter. */}
                       <span className={`text-xs leading-snug ${theme.surfaceMuted}`}>
                         {/* Its own fallback: here the host is the one doing it,
-                            and German names him differently than "with the host". */}
-                        {t("{name} picks the room and agrees your price. Same house, same bathrooms.", {
+                            and German names him differently than "with the host".
+                            It once said he "agrees your price": booking is instant
+                            now, at the night's shown price, so it says that. */}
+                        {t("{name} picks the room, booked at that night's price. Same house, same bathrooms.", {
                           name: (host.name || "").split(" ")[0] || t("Your host"),
                         })}
                       </span>

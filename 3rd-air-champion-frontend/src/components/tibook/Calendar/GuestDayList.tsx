@@ -3,7 +3,7 @@ import type { MutableRefObject } from "react";
 import { addDays, isSameDay, parseISO, startOfToday } from "date-fns";
 import { useTiBookTheme, useRoomChip } from "../../../contexts/TiBookThemeContext";
 import { t, useTiBookLang } from "../../../contexts/TiBookLanguageContext";
-import { canWishListNight, cheapestNightPrice, nightKey, nightStatus } from "../../../util/nightStatus";
+import { canWishListNight, cheapestNightQuote, nightKey, nightStatus } from "../../../util/nightStatus";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { roomType } from "../../../util/types/roomType";
 import { dayType } from "../../../util/types/dayType";
@@ -132,6 +132,7 @@ interface NightData {
   canWishList: boolean;
   myRates?: Map<string, number>;
   loyaltyPerNight?: number;
+  setPrices?: Map<string, number>;
 }
 
 /*
@@ -183,7 +184,7 @@ const ROW_PAD_Y = 20;
  * sets the row height from that. Every row still has ONE height, so the
  * list's arithmetic holds; see the measuring row in GuestDayList.
  */
-const FreeRooms = ({ count, rooms, myRates, text, picked, from }: {
+const FreeRooms = ({ count, rooms, myRates, text, picked, from, fromDeal }: {
   count: number;
   rooms: roomType[];
   myRates?: Map<string, number>;
@@ -191,6 +192,8 @@ const FreeRooms = ({ count, rooms, myRates, text, picked, from }: {
   picked: boolean;
   /** The night's cheapest price (cheapestNightPrice), said once beside the count. */
   from?: number | null;
+  /** That price is a deal: drawn in the deals' red. */
+  fromDeal?: boolean;
 }) => {
   const { theme } = useTiBookTheme();
   const roomChip = useRoomChip();
@@ -199,7 +202,7 @@ const FreeRooms = ({ count, rooms, myRates, text, picked, from }: {
     <span className="flex flex-wrap items-center gap-1" style={{ fontSize: text }}>
       <span className={`mr-0.5 shrink-0 font-semibold ${picked ? "text-white" : theme.surfaceText2}`}>
         {t("{count} free", { count })}
-        {from != null && from > 0 && <span className="font-bold">{" · "}{t("from {price}", { price: moneyText(from) })}</span>}
+        {from != null && from > 0 && <span className={`font-bold ${fromDeal && !picked ? theme.dealText : ""}`}>{" · "}{t("from {price}", { price: moneyText(from) })}</span>}
       </span>
       {rooms.map((r) => {
         // The price sits UNDER the name, inside the chip. Beside it, a chip
@@ -301,8 +304,11 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
     const isOpen = status === "available" || status === "partial";
     // One price for the night, as the grid prints it (host, 2026-12-31: "Not
     // on each room"): the cheapest free room, this guest's own rate where set.
-    const nightPrice = isOpen ? cheapestNightPrice(freeRooms, key, data.myRates, data.loyaltyPerNight) : null;
+    // A deal (a host-set price under the usual one) is drawn in the deals' red.
+    const nightQuote = isOpen ? cheapestNightQuote(freeRooms, key, data.myRates, data.loyaltyPerNight, data.setPrices) : null;
+    const nightPrice = nightQuote?.price ?? null;
     const inCart = data.cartDates.has(key);
+    const dealClass = nightQuote?.deal && !inCart ? theme.dealText : "";
     const isWishlisted = data.wishListDates?.has(key) ?? false;
     const isNewWishList = data.newWishListDates?.has(key) ?? false;
     // Not the guest's own night: those are drawn by renderStay and never
@@ -343,7 +349,7 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
     if (isOpen) {
       detail = data.nameRooms ? (
         // Every free room, wrapped onto as many lines as it takes. See FreeRooms.
-        <FreeRooms count={roomsLeft} rooms={freeRooms} myRates={data.myRates} text={size.text} picked={inCart} from={nightPrice} />
+        <FreeRooms count={roomsLeft} rooms={freeRooms} myRates={data.myRates} text={size.text} picked={inCart} from={nightPrice} fromDeal={!!nightQuote?.deal} />
       ) : (
         // One room in scope is one line of words, which may still slide on a
         // narrow phone: the same hidden-scrollbar strip the room filter uses.
@@ -357,7 +363,7 @@ const MonthSection = memo(({ month, days, top, drawn, data, size, handlers }: Mo
                   return nightPrice != null && nightPrice > 0 ? (
                     <span className="font-normal">
                       {" · "}
-                      <span className="font-bold">{moneyText(nightPrice)}</span> {t("a night")}
+                      <span className={`font-bold ${dealClass}`}>{moneyText(nightPrice)}</span> {t("a night")}
                     </span>
                   ) : null;
                 return (
@@ -670,6 +676,7 @@ const GuestDayList = ({
   reservedMap,
   myRates,
   loyaltyPerNight,
+  setPrices,
   scrollToTodayTrigger = 0,
   onTodayInViewChange,
   scrollToMonthTrigger,
@@ -731,8 +738,8 @@ const GuestDayList = ({
     monthMap, reservedMap, cartDates, wishListDates, newWishListDates,
     stayNights: stays.nights, holdNights: holds.nights,
     stayCheckouts: stays.checkouts, holdCheckouts: holds.checkouts,
-    canWishList, myRates, loyaltyPerNight,
-  }), [scopedRooms, monthMap, reservedMap, cartDates, wishListDates, newWishListDates, stays, holds, canWishList, myRates, loyaltyPerNight]);
+    canWishList, myRates, loyaltyPerNight, setPrices,
+  }), [scopedRooms, monthMap, reservedMap, cartDates, wishListDates, newWishListDates, stays, holds, canWishList, myRates, loyaltyPerNight, setPrices]);
 
   // Measure the fullest chip strip, and again whenever it changes shape: the
   // list's width, the rooms in scope, or the guest's rates arriving.

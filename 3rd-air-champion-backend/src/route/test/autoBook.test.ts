@@ -137,6 +137,32 @@ describe("a room priced Mon–Thu higher", () => {
     expect(asked.autoBook.price).toBe(75);
     expect(asked.autoBook.fees ?? []).toEqual([]);
   });
+
+  // Host, 2026-12-31: any price on any night. A higher price the host set on
+  // one night is charged on that night to a guest without their own rate, and
+  // never raises a rate agreed with a guest.
+  const farOff = addNights(today, 40);
+  it("charges a new guest a higher price the host set on one night of the stay", async () => {
+    const h = await house();
+    await new LastMinuteDeal({ host: h.host, room: h.king, night: farOff, price: 110 }).save();
+    const saved: any = await ask(h, { room: h.king, date: farOff, duration: 2, phone: "408-555-0193" });
+    expect(saved.status).toBe("confirmed");
+    const asked: any = await BookingRequest.findById(saved._id).lean();
+    expect(asked.autoBook.price).toBe(80);
+    expect(asked.autoBook.fees).toEqual([expect.objectContaining({ label: "Nights at a set price", amount: 30 })]);
+    await next(h.key); // the welcome
+    expect((await next(h.key)).body.message).toContain("To pay = $190");
+  });
+
+  it("does not raise a guest's own rate on a night the host set higher", async () => {
+    const h = await house();
+    await new Guest({ host: h.host, name: "Minh Example", phone: "408-555-0194", pricing: [{ room: h.king, price: 75 }] }).save();
+    await new LastMinuteDeal({ host: h.host, room: h.king, night: farOff, price: 110 }).save();
+    const saved: any = await ask(h, { room: h.king, date: farOff, duration: 2, name: "Minh Example", phone: "408-555-0194" });
+    const asked: any = await BookingRequest.findById(saved._id).lean();
+    expect(asked.autoBook.price).toBe(75);
+    expect(asked.autoBook.fees ?? []).toEqual([]);
+  });
 });
 
 describe("a guest the house knows", () => {

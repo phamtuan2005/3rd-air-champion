@@ -13,6 +13,16 @@ export interface Deal {
 
 export const dealKey = (room: string, night: string) => `${room}|${night}`;
 
+// Since 2026-12-31 the host can set a price on any night, higher or lower
+// (host: "when click on a day, if the room is still available, we should be
+// able to set the price for it"; util/nightPrice). The deal STRIP and the room
+// card's deal tag still speak only of last-minute deals: a LOWER price on
+// tonight or the next two nights, as they always did. A far-off or higher set
+// price is that night's price on the calendar and in the estimate, not news.
+export const DEAL_NIGHTS = 3;
+export const isLastMinuteNight = (night: string, todayKey: string) =>
+  night >= todayKey && night < format(addDays(parseISO(todayKey), DEAL_NIGHTS), "yyyy-MM-dd");
+
 export const dealsByKey = (deals: Deal[]) => new Map(deals.map((d) => [dealKey(d.room, d.night), d]));
 
 // What the price box starts on: ten dollars under the room's own rate, the
@@ -60,11 +70,17 @@ export const dealTagFor = (
   deals: Deal[],
   roomId: string,
   todayKey: string,
-  guestRate?: number | null,
+  // What the guest pays that night without the set price: their own rate, or
+  // for a stranger the room's rate that night (a set price above it is no deal).
+  guestRate?: number | null | ((night: string) => number | null),
 ): DealTag | null => {
   const tomorrow = format(addDays(parseISO(todayKey), 1), "yyyy-MM-dd");
+  const rateOn = (night: string) => (typeof guestRate === "function" ? guestRate(night) : guestRate ?? null);
   const soonest = deals
-    .filter((d) => d.room === roomId && d.night >= todayKey && (guestRate == null || d.price < guestRate))
+    .filter((d) => {
+      const rate = rateOn(d.night);
+      return d.room === roomId && isLastMinuteNight(d.night, todayKey) && (rate == null || d.price < rate);
+    })
     .sort((a, b) => a.night.localeCompare(b.night))[0];
   if (!soonest) return null;
   return {
@@ -115,6 +131,9 @@ export const stayPriceWithDeals = (
   startKey: string,
   nights: number,
   rateFor: number | null | ((night: string) => number | null),
+  // A guest without their own rate: a set price is the night's price whether
+  // lower or higher (util/nightPrice). A guest's own rate is only ever lowered.
+  setReplaces = false,
 ): { total: number; dealNights: number } | null => {
   let total = 0;
   let dealNights = 0;
@@ -127,6 +146,8 @@ export const stayPriceWithDeals = (
     if (deal && (rate == null || deal.price < rate)) {
       total += deal.price;
       dealNights += 1;
+    } else if (deal && setReplaces) {
+      total += deal.price;
     } else if (rate != null) {
       total += rate;
     } else {

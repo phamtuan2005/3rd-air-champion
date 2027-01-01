@@ -187,6 +187,13 @@ export interface TiBookTheme {
    */
   gridLine: string;
   tileText: string;
+  /**
+   * A deal's price on the calendar and in the room picker: the deals strip's
+   * rose, a step lighter in the dark skin where rose-600 sinks into the tile
+   * (host, 2026-12-31: "If it is a deal, please show it as red color in the
+   * calendar cell").
+   */
+  dealText: string;
   tileWishBg: string;
   tileWishHover: string;
 
@@ -314,6 +321,7 @@ const CLASSIC_CHROME = {
   brandBorder: "border-indigo-300",
   gridLine: "border-gray-300",
   tileText: "text-black",
+  dealText: "text-rose-600",
   dim: "text-gray-300",
   tileWishBg: "bg-gray-200",
   tileWishHover: "hover:bg-gray-100",
@@ -383,6 +391,7 @@ const VIVID_CHROME = {
   brandBorder: "border-indigo-400",
   gridLine: "border-slate-700",
   tileText: "text-slate-100",
+  dealText: "text-rose-400",
   // Dimmer than the muted step, not brighter: this is a night the guest cannot
   // have, and it has to read as gone without disappearing altogether.
   dim: "text-slate-600",

@@ -1,7 +1,7 @@
 import { addDays, format, parseISO } from "date-fns";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 import { nightlyRate } from "../../util/airbnbPrice";
-import { Deal, dealPercentOff, houseTodayKey } from "../../util/lastMinuteDeal";
+import { Deal, dealPercentOff, houseTodayKey, isLastMinuteNight } from "../../util/lastMinuteDeal";
 import type { roomType } from "../../util/types/roomType";
 import { useRoomChip } from "../../contexts/TiBookThemeContext";
 import { usualNightly } from "../../util/loyaltyDiscount";
@@ -53,11 +53,15 @@ export const dealLines = (
 ): DealLine[] => {
   const lines = new Map<string, DealLine>();
   for (const d of deals) {
-    if (d.night < todayKey) continue;
-    const rate = rateOf(d.room);
-    if (rate != null && rate <= d.price) continue;
+    // Last-minute only: a price the host set further out is that night's
+    // price on the calendar, not news for the strip (util/lastMinuteDeal).
+    if (!isLastMinuteNight(d.night, todayKey)) continue;
     const room = rooms.find((r) => r.id === d.room);
     if (!room) continue;
+    const rate = rateOf(d.room);
+    if (rate != null && rate <= d.price) continue;
+    // A stranger: a set price at or above the room's rate that night is no deal.
+    if (rate == null && d.price >= nightlyRate(room, d.night)) continue;
     const key = `${d.room}|${d.price}`;
     const line = lines.get(key) ?? { room, price: d.price, percentOff: dealPercentOff(d.price, rate ?? nightlyRate(room, d.night)), nights: [] };
     line.nights.push(d.night);

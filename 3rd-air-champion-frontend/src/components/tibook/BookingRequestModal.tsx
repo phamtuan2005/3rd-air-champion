@@ -517,7 +517,8 @@ const BookingRequestModal = ({
     const room = activeRooms.find((x) => x.id === roomId);
     if (!room || !priceRangeOf(room)) return null;
     // Night by night: Mon–Thu at the room's busy-night rate (util/airbnbPrice).
-    const c = stayPriceWithDeals(deals, roomId, start, nights, (night) => nightlyRate(room, night));
+    // A price the host set on a night is that night's price, higher or lower.
+    const c = stayPriceWithDeals(deals, roomId, start, nights, (night) => nightlyRate(room, night), true);
     return c ? { min: c.total, max: c.total } : null;
   };
   const groupRange = (roomId: string, ranges: { start: string; nights: number }[]): PriceRange | null => {

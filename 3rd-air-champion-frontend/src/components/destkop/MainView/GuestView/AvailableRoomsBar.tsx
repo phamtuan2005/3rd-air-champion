@@ -5,6 +5,8 @@ import { dayType } from "../../../../util/types/dayType";
 import { bookingType } from "../../../../util/types/bookingType";
 import { blockRoom, unblockRoom } from "../../../../util/dayOperations";
 import RoomPickerDropdown from "./RoomPickerDropdown";
+import NightPriceEditor from "./NightPriceEditor";
+import { Deal } from "../../../../util/lastMinuteDeal";
 
 interface AvailableRoomsBarProps {
   calendarId: string;
@@ -15,6 +17,10 @@ interface AvailableRoomsBarProps {
   currentBookings: bookingType[];
   children: React.ReactNode;
   onDaysUpdate: (updatedDays: dayType[]) => void;
+  /** The prices the host set on room-nights (util/lastMinuteDeal dealKey). */
+  deals?: Map<string, Deal>;
+  /** A price was set (deal) or taken off (null) on a room-night. */
+  onDealChange?: (roomId: string, night: string, deal: Deal | null) => void;
 }
 
 const AvailableRoomsBar = ({
@@ -26,6 +32,8 @@ const AvailableRoomsBar = ({
   currentBookings,
   children,
   onDaysUpdate,
+  deals,
+  onDealChange,
 }: AvailableRoomsBarProps) => {
   const [selectedAvailableRoom, setSelectedAvailableRoom] = React.useState<string>("");
   const [blockingRoomId, setBlockingRoomId] = useState<string | null>(null);
@@ -54,7 +62,7 @@ const AvailableRoomsBar = ({
   const canBook = activeRoom.active && !blockedRoomIds.has(activeRoom.id);
 
   return (
-    <div className="flex items-center justify-center border-b border-solid w-full py-2 gap-2">
+    <div className="flex flex-wrap items-center justify-center border-b border-solid w-full py-2 gap-2">
       {allInactiveOrBlocked && (
         <span className="font-bold text-green-600 text-sm">Sold Out!</span>
       )}
@@ -83,6 +91,11 @@ const AvailableRoomsBar = ({
       >
         {blockingRoomId === activeRoom.id ? "…" : blockedRoomIds.has(activeRoom.id) ? "🔓" : "🔒"}
       </button>
+      {/* The free room's price that night, and a tap to change it. Only on a
+          room that can be sold: a blocked room has no price to set. */}
+      {canBook && deals && onDealChange && (
+        <NightPriceEditor room={activeRoom} night={dateKey} token={token} deals={deals} onChange={onDealChange} />
+      )}
       {bookChild && canBook && React.cloneElement(bookChild, { room: activeRoom })}
     </div>
   );
