@@ -21,6 +21,8 @@ import StayChangeRequestsPanel from "./StayChangeRequestsPanel";
 import { HostStayChangeRequest, fetchHostStayChanges } from "../../util/stayChangeOperations";
 import { mergeNewById, startLivePoll } from "../../util/livePoll";
 import { fetchGuestCredits } from "../../util/guestCredit";
+import { Deal, dealKey } from "../../util/lastMinuteDeal";
+import { requestTotals } from "../../util/requestTotals";
 
 type RequestOutcome =
   | { type: "booked" }
@@ -106,6 +108,8 @@ interface BookingRequestManagerModalProps {
   rooms: roomType[];
   guests: guestType[];
   monthMap: Map<string, dayType>;
+  // The prices the host set on open nights (dealKey), as the calendar has them.
+  deals?: Map<string, Deal>;
   onClose: () => void;
   onAccept: (
     items: Array<{
@@ -135,21 +139,9 @@ const calcGroupStats = (
   getRoom: (id: string) => roomType | undefined,
   getGuest: (phone: string) => guestType | undefined,
   monthMap: Map<string, import("../../util/types/dayType").dayType>,
-) => {
-  // An accepted request whose booking has since been removed from the calendar
-  // earns nothing: its nights are not slept and its money is not coming. It
-  // stays in the group (it can be re-booked) but not in the total — the group
-  // read "$1,340" with a row marked "unbooked" beside it, which counted that
-  // row's nights as revenue.
-  const live = group.filter((r) => !isUnbookedRequest(r, monthMap));
-  const nights = live.reduce((s, r) => s + r.duration, 0);
-  const revenue = live.reduce((s, r) => {
-    const guestPrice = getGuest(r.guestPhone)?.pricing.find((p) => p.room === r.room)?.price;
-    const nightlyRate = guestPrice ?? getRoom(r.room)?.price ?? 0;
-    return s + r.duration * nightlyRate;
-  }, 0);
-  return { nights, revenue };
-};
+  deals?: Map<string, Deal>,
+): { nights: number; revenue: number } =>
+  requestTotals(group, { getRoom, getGuest, monthMap, setPrice: (room, night) => deals?.get(dealKey(room, night))?.price });
 
 const fmtRevenue = (n: number) => `$${n.toLocaleString()}`;
 
@@ -174,6 +166,7 @@ interface HistoryDetailSheetProps {
   getRoom: (id: string) => roomType | undefined;
   matchGuest: (phone: string) => guestType | undefined;
   monthMap: Map<string, import("../../util/types/dayType").dayType>;
+  deals?: Map<string, Deal>;
   onUnbookGroup?: (bookingIds: string[], requestIds: string[]) => void;
   onRebookGroup?: (group: BookingRequest[]) => void;
   onClose: () => void;
@@ -205,6 +198,7 @@ const HistoryDetailSheet = ({
   getRoom,
   matchGuest,
   monthMap,
+  deals,
   onUnbookGroup,
   onRebookGroup,
   onClose,
@@ -331,7 +325,7 @@ const HistoryDetailSheet = ({
 
           {/* Nights + revenue strip */}
           {(() => {
-            const { nights, revenue } = calcGroupStats(group, getRoom, matchGuest, monthMap);
+            const { nights, revenue } = calcGroupStats(group, getRoom, matchGuest, monthMap, deals);
             return revenue > 0 ? (
               <div className="flex items-center gap-4 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5 mt-1">
                 <div className="flex flex-col items-center gap-0.5">
@@ -483,6 +477,7 @@ interface SwipeableHistoryGroupRowProps {
   guests: guestType[];
   timeZone: string;
   monthMap: Map<string, import("../../util/types/dayType").dayType>;
+  deals?: Map<string, Deal>;
   wishListEntries: WishListEntry[];
   onDeleteGroup: (ids: string[]) => void;
   onSelect: (group: BookingRequest[]) => void;
@@ -495,6 +490,7 @@ const SwipeableHistoryGroupRow = ({
   guests,
   timeZone,
   monthMap,
+  deals,
   wishListEntries,
   onDeleteGroup,
   onSelect,
@@ -594,7 +590,7 @@ const SwipeableHistoryGroupRow = ({
         {(() => {
           const getR = (id: string) => rooms.find((r) => r.id === id);
           const getG = (phone: string) => guests.find((g) => g.phone.replace(/\D/g, "") === phone.replace(/\D/g, ""));
-          const { nights, revenue } = calcGroupStats(group, getR, getG, monthMap);
+          const { nights, revenue } = calcGroupStats(group, getR, getG, monthMap, deals);
           return (
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="font-medium text-[12px] text-gray-700 truncate min-w-0">{displayName}</span>
@@ -711,6 +707,7 @@ const BookingRequestManagerModal = ({
   rooms,
   guests,
   monthMap,
+  deals,
   onAccept,
   onAddGuest,
   onUnbook,
@@ -1149,7 +1146,7 @@ const BookingRequestManagerModal = ({
 
           {/* Revenue highlight */}
           {(() => {
-            const { nights, revenue } = calcGroupStats(group, getRoom, matchGuest, monthMap);
+            const { nights, revenue } = calcGroupStats(group, getRoom, matchGuest, monthMap, deals);
             return revenue > 0 ? (
               <>
                 <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2">
@@ -1389,6 +1386,7 @@ const BookingRequestManagerModal = ({
                           guests={guests}
                           timeZone={timeZone}
                           monthMap={monthMap}
+                          deals={deals}
                           wishListEntries={wishListEntries}
                           onDeleteGroup={handleDeleteGroup}
                           onSelect={setSelectedHistoryGroup}
@@ -1422,6 +1420,7 @@ const BookingRequestManagerModal = ({
           getRoom={getRoom}
           matchGuest={matchGuest}
           monthMap={monthMap}
+          deals={deals}
           onUnbookGroup={handleUnbookGroup}
           onRebookGroup={handleAcceptGroup}
           onClose={() => setSelectedHistoryGroup(null)}
@@ -1440,6 +1439,7 @@ const BookingRequestManagerModal = ({
           getRoom={getRoom}
           matchGuest={matchGuest}
           monthMap={monthMap}
+          deals={deals}
           onClose={() => setSelectedPendingGroup(null)}
         />
       )}

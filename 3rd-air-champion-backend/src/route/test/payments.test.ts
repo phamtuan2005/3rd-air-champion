@@ -9,12 +9,14 @@ import Room from "../../model/roomSchema";
 import Guest from "../../model/guestSchema";
 import BookingRequest from "../../model/bookingRequestSchema";
 import Day from "../../model/daySchema";
+import LastMinuteDeal from "../../model/lastMinuteDealSchema";
 import Payment from "../../model/paymentSchema";
 import PushSubscription from "../../model/pushSubscriptionSchema";
 import { createMockHost } from "../../model/test/util/mockHost";
 import { dayResolvers } from "../../graphql/resolvers/day";
 import { addNights, houseToday, keyOf } from "../../util/houseNights";
 import { setPushSender } from "../../util/pushAlert";
+import { loadAsked } from "../../util/payments";
 
 // Host, 2026-12-20: the bank texts the phone, the phone tells TiMag, the host
 // taps once, the stay is paid and the guest gets the final confirmation.
@@ -370,6 +372,21 @@ it("books and confirms a request nobody had answered, when it is paid for", asyn
   expect(sent.message).toContain("I received your payment of $150");
   expect((await confirmation(h.key)).body.due).toBe(false);
   expect(await BookingRequest.countDocuments({ host: h.host, status: "pending" })).toBe(2);
+});
+
+// Host, 2027-01-01, on a request listed at $55 that the guest was told was $64:
+// "Yes, fix the list". The matching priced it at the Fri-Sun rate too.
+it("prices an unanswered request at what booking it will charge", async () => {
+  const h = await house();
+  const thursday = [...Array(7)].map((_, i) => addNights(arrival, 3 + i)).find((n) => new Date(`${n}T00:00:00Z`).getUTCDay() === 4)!;
+  const cozy: any = await new Room({ host: h.host, name: "Cozy", price: 55, peakPrice: 64, roomCode: "Z1" }).save();
+  await BookingRequest.create({ host: h.host, guestName: "Rostam", guestPhone: "(408) 555-0199", date: new Date(`${thursday}T00:00:00Z`), room: cozy._id, duration: 2, numberOfGuests: 1, status: "pending" });
+  const owed = async () => (await loadAsked({ _id: h.host, calendar: h.calendar })).asked.map((r) => r.stays.map((s) => s.owed));
+  // Thursday at $64, Friday at $55.
+  expect(await owed()).toEqual([[119]]);
+  // The price the host set on a night, as the booking takes it.
+  await LastMinuteDeal.create({ host: h.host, room: cozy._id, night: addNights(thursday, 1), price: 80 });
+  expect(await owed()).toEqual([[144]]);
 });
 
 it("books nothing when a night of it is taken, and the card says so", async () => {
