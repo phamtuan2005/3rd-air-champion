@@ -41,3 +41,17 @@ export const stayPaidFromNights = (
   }
   return total + feesTotal(fees);
 };
+
+/**
+ * The nightly rate a stay was BOOKED at, from the backend's total for it.
+ *
+ * A stay keeps its price when the host changes the room's (about daily since
+ * 2026-12-31), so a held stay listed at the room's rate of today disagreed
+ * with the "Total to pay" right under it: 2 nights booked at $68 read $150
+ * over a total of $136. Undefined when the backend sent no total.
+ */
+export const bookedNightly = (
+  total: number | null | undefined,
+  nights: number,
+  fees?: feeType[] | null,
+): number | undefined => (total == null || !(nights > 0) ? undefined : (total - feesTotal(fees)) / nights);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stayPaidFromNights } from "./stayPaid";
+import { bookedNightly, stayPaidFromNights } from "./stayPaid";
 import { dayType } from "./types/dayType";
 import { bookingType } from "./types/bookingType";
 
@@ -63,5 +63,20 @@ describe("what a guest paid for a stay", () => {
   it("says nothing until the guest is known", () => {
     const map = nights({ "2026-10-03": [booking(ME, KING, 80)] });
     expect(stayPaidFromNights("2026-10-03", 1, KING, undefined, map)).toBeUndefined();
+  });
+});
+
+// A held stay is listed above the server's "Total to pay", and has to add up
+// to it after the host has changed the room's price.
+describe("the rate a held stay was booked at", () => {
+  it("leaves the fees and the discount to their own lines", () => {
+    expect(bookedNightly(136, 2)).toBe(68);
+    expect(bookedNightly(153, 2, [{ label: "Mon–Thu nights", amount: 17 }])).toBe(68);
+    expect(bookedNightly(126, 2, [{ label: "Loyalty discount", amount: -10 }])).toBe(68);
+  });
+
+  it("is 0 for family, and unknown without a total", () => {
+    expect(bookedNightly(0, 2)).toBe(0);
+    expect(bookedNightly(undefined, 2)).toBeUndefined();
   });
 });
