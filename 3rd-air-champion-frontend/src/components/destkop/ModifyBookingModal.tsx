@@ -13,7 +13,7 @@ import {
   updateBookingGuest,
   updateUnbookGuest,
 } from "../../util/bookingOperations";
-import { carryFeesToNewSpan } from "../../util/loyaltyDiscount";
+import { carryFeesToNewSpan, feesForNewNights } from "../../util/loyaltyDiscount";
 import { useMemo, useState } from "react";
 import RoomPickerDropdown from "./MainView/GuestView/RoomPickerDropdown";
 
@@ -135,6 +135,14 @@ const ModifyBookingModal = ({
 
     const reqStartIso = effectiveStart.toISOString();
 
+    // Other nights or another room are priced as the nights they now are. The
+    // same nights are not: confirming a held stay, or fixing its guest count,
+    // must not add money to a stay the guest was already quoted.
+    const nightsChanged =
+      data.room !== selectedModifyBooking.room.id ||
+      duration !== selectedModifyBooking.duration ||
+      format(effectiveStart, "yyyy-MM-dd") !== getLocalDate(selectedModifyBooking.startDate);
+
     try {
       await unbookSequentially(bookingIds);
       let result: dayType[] = await postBooking(
@@ -147,6 +155,7 @@ const ModifyBookingModal = ({
           numberOfGuests: data.numberOfGuests,
           calendar: calendarId,
           ...(isReserved ? { reserved: true } : {}),
+          ...(nightsChanged ? { byNight: true } : {}),
         },
         token as string,
       );
@@ -158,15 +167,14 @@ const ModifyBookingModal = ({
       // it — but every per-stay field went the same way. Put them back on
       // the new rows before the calendar hears about the change.
       const guestId = selectedModifyBooking.guest.id;
-      const newBookingId = result
+      const created = result
         .flatMap((d) => d.bookings)
-        .find((b) => b.room?.id === data.room && b.guest?.id === guestId)?.id;
+        .find((b) => b.room?.id === data.room && b.guest?.id === guestId);
+      const newBookingId = created?.id;
       if (newBookingId) {
-        const fees = carryFeesToNewSpan(
-          selectedModifyBooking.fees,
-          selectedModifyBooking.duration,
-          duration,
-        );
+        const fees = nightsChanged
+          ? feesForNewNights(selectedModifyBooking.fees, selectedModifyBooking.duration, duration, created?.fees)
+          : carryFeesToNewSpan(selectedModifyBooking.fees, selectedModifyBooking.duration, duration);
         if (fees.length > 0) {
           result = await updateBookingFees({ id: newBookingId, fees }, token as string);
         }

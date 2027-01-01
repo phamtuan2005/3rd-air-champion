@@ -46,6 +46,8 @@ export const postBooking = async (
     room: string;
     duration: number;
     reserved?: boolean;
+    /** Mon–Thu nights at the room's Mon–Thu rate, for a guest without their own (util/airbnbPrice). */
+    byNight?: boolean;
   },
   token: string
 ) => {

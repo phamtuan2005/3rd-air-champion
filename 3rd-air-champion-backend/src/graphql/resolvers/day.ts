@@ -2,6 +2,8 @@ import Day from "../../model/daySchema";
 import Room from "../../model/roomSchema";
 import Calendar from "../../model/calendarSchema";
 import Guest from "../../model/guestSchema";
+import LastMinuteDeal from "../../model/lastMinuteDealSchema";
+import { peakFee } from "../../shared/generated/util/airbnbPrice";
 import { phoneRegex } from "../../util/usPhone";
 import { GraphQLDate } from "graphql-scalars";
 import mongoose from "mongoose";
@@ -433,7 +435,7 @@ export const dayResolvers = {
     },
     bookDays: async (
       _: unknown,
-      { calendar, date, guest, isAirBnB, numberOfGuests, room, duration, reserved }: any
+      { calendar, date, guest, isAirBnB, numberOfGuests, room, duration, reserved, byNight }: any
     ) => {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const localDate = toZonedTime(date.split("T")[0], timeZone);
@@ -473,6 +475,29 @@ export const dayResolvers = {
       )?.price;
       const stampedPrice = guestRate ?? roomPrice ?? 0;
 
+      // A stay the host adds by hand for a guest with no rate of their own pays
+      // the room's Mon–Thu rate on those nights, as the same stay booked on
+      // TiBook does. It was stamped at the Fri–Sun rate on every night, so a
+      // Monday in Queen came to $68 where TiMag's own calendar said $85 (host,
+      // 2026-12-31: "Yes, fix that too").
+      //
+      // Only when asked (`byNight`): TiBook's own booking adds its fees itself
+      // (util/autoBookRequest), an AirBnB stay is paid through AirBnB, and a
+      // stay modified on the same nights keeps what it was booked at.
+      //
+      // A night the host set a price on (util/nightPrice) is left as it was,
+      // for him to put right by hand: its price is his own, and adding the
+      // Mon–Thu difference would take it further from it.
+      let peak: { label: string; amount: number } | null = null;
+      if (byNight && !isAirBnB && guestRate == null && currentRoom && currentGuest && currentGuest.name !== "AirBnB") {
+        const first = String(date).split("T")[0];
+        const nights = Array.from({ length: duration }, (_, i) =>
+          new Date(Date.parse(`${first}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10),
+        );
+        const setOn = new Set((await LastMinuteDeal.find({ room, night: { $in: nights } }).select("night").lean()).map((x) => x.night));
+        peak = peakFee(currentRoom, nights.filter((n) => !setOn.has(n)));
+      }
+
       const bulkOperation = dates.map((bookingDate) => ({
         updateOne: {
           filter: { calendar, date: bookingDate },
@@ -496,6 +521,7 @@ export const dayResolvers = {
                 startDate: dates[0],
                 endDate: dates[dates.length - 1],
                 reserved: reserved ?? false,
+                ...(peak ? { fees: [peak] } : {}),
               },
             },
           },

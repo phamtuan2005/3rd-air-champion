@@ -567,9 +567,10 @@ const BookingModal = ({
       for (const r of successfulResults) {
         if (!r.bookingId) continue;
         const fee = loyaltyFee(rate, r.lineItem?.duration ?? 0);
-        // An empty array CLEARS the stay's fees, which is what removing a
-        // discount has to do.
-        await updateBookingFees({ id: r.bookingId, fees: fee ? [fee] : [] }, token as string);
+        // The list REPLACES the stay's fees, which is what removing a discount
+        // has to do. So the fees it was booked with go back in with it: its
+        // Mon–Thu nights (util/airbnbPrice) are not the discount's to wipe.
+        await updateBookingFees({ id: r.bookingId, fees: [...(r.lineItem?.fees ?? []), ...(fee ? [fee] : [])] }, token as string);
         written += 1;
       }
       if (written < successfulResults.length) {
@@ -660,7 +661,16 @@ const BookingModal = ({
     const guest = guests.find((g) => g.id === guestId);
     const created = days.flatMap((d) => d.bookings).find((b) => b.room?.id === roomId && b.guest?.id === guestId);
     const pricePerNight = guest?.pricing.find((p) => p.room === roomId)?.price || created?.price || 0;
-    return { startDate: format(flat.date, "yyyy-MM-dd"), duration: flat.duration, roomName, pricePerNight };
+    // The fees it was booked with, so the text's total is the stay's: the
+    // Mon–Thu nights of a guest without a rate of their own (resolver bookDays).
+    const fees = (created?.fees ?? []).map((f) => ({ label: f.label, amount: f.amount }));
+    return {
+      startDate: format(flat.date, "yyyy-MM-dd"),
+      duration: flat.duration,
+      roomName,
+      pricePerNight,
+      ...(fees.length > 0 ? { fees } : {}),
+    };
   };
 
   const processBooking = async (
@@ -713,6 +723,7 @@ const BookingModal = ({
           numberOfGuests,
           room: roomId,
           duration: flat.duration,
+          byNight: true,
         },
         token as string
       );
@@ -797,7 +808,7 @@ const BookingModal = ({
         roomId = available[0].id; roomLabel = available[0].name; roomColor = available[0].color;
       }
       const days = await postBooking(
-        { calendar: calendarId, date: format(flat.date, "yyyy-MM-dd'T'HH:mm:ss"), guest: guestId, isAirBnB: false, numberOfGuests, room: roomId, duration: flat.duration, reserved: true },
+        { calendar: calendarId, date: format(flat.date, "yyyy-MM-dd'T'HH:mm:ss"), guest: guestId, isAirBnB: false, numberOfGuests, room: roomId, duration: flat.duration, reserved: true, byNight: true },
         token as string,
       );
       return {

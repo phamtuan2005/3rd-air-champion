@@ -625,12 +625,15 @@ router.post("/book/range", async (req: Request, res: any) => {
   if (!("user" in req))
     return res.status(401).json({ error: "Invalid or expired token" });
 
-  const { calendar, date, guest, isAirBnB, numberOfGuests, room, duration, reserved } =
+  // byNight: Mon–Thu nights at the room's Mon–Thu rate (resolver bookDays). Sent
+  // by a TiMag that puts the fee in the guest's text too; an older one still
+  // open on a phone does not ask, and books and texts the same price it did.
+  const { calendar, date, guest, isAirBnB, numberOfGuests, room, duration, reserved, byNight } =
     req.body;
 
   const query = `
-        mutation BookDays($calendar: String!, $date: String!, $guest: String!, $isAirBnB: Boolean!, $numberOfGuests: Int!, $room: String!, $duration: Int!, $reserved: Boolean) {
-          bookDays(calendar: $calendar, date: $date, guest: $guest, isAirBnB: $isAirBnB, numberOfGuests: $numberOfGuests, room: $room, duration: $duration, reserved: $reserved) {
+        mutation BookDays($calendar: String!, $date: String!, $guest: String!, $isAirBnB: Boolean!, $numberOfGuests: Int!, $room: String!, $duration: Int!, $reserved: Boolean, $byNight: Boolean) {
+          bookDays(calendar: $calendar, date: $date, guest: $guest, isAirBnB: $isAirBnB, numberOfGuests: $numberOfGuests, room: $room, duration: $duration, reserved: $reserved, byNight: $byNight) {
             id
             calendar
             date
@@ -702,6 +705,7 @@ router.post("/book/range", async (req: Request, res: any) => {
     room,
     duration,
     reserved: reserved ?? false,
+    byNight: byNight === true,
   })
     .then((result: any) => {
       if (result.errors) {

@@ -127,6 +127,7 @@ export const dayDefs = gql`
       room: String!
       duration: Int!
       reserved: Boolean
+      byNight: Boolean
     ): [Day]
 
     bookAirBnB(

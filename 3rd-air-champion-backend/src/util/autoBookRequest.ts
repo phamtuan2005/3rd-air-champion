@@ -9,6 +9,7 @@ import { phoneKey, phoneRegex } from "./usPhone";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
 import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
 import { nightPrice } from "../shared/generated/util/nightPrice";
+import { PEAK_FEE_LABEL } from "../shared/generated/util/airbnbPrice";
 
 // A booking request, booked by the server the moment it arrives.
 //
@@ -46,8 +47,9 @@ export const DEAL_FEE_LABEL = "Last-minute deal";
 // "Monday, Tue, Wed, Thurs peak, Friday, Sat, Sun low"). The booking is
 // stamped at the quiet rate on every night, as bookDays stamps one price, and
 // this per-STAY fee adds what the busy nights cost on top, the way a deal's
-// fee takes off what its nights save. Counted once, like every fee.
-export const PEAK_FEE_LABEL = "Mon–Thu nights";
+// fee takes off what its nights save. Counted once, like every fee. Its label
+// is shared (util/airbnbPrice PEAK_FEE_LABEL) with a stay the host adds by hand
+// (bookDays) and with Modify Booking, which has to know the row to rebuild it.
 // What the nights the host priced above the room's rate add, for a guest with
 // no rate of their own (util/nightPrice; host, 2026-12-31).
 export const SET_PRICE_FEE_LABEL = "Nights at a set price";

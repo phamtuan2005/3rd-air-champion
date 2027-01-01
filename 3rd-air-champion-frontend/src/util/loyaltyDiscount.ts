@@ -1,4 +1,5 @@
 import { feeType } from "./types/bookingType";
+import { PEAK_FEE_LABEL } from "./airbnbPrice";
 
 // The discount a long-staying guest has earned, as money off the stay.
 //
@@ -152,3 +153,19 @@ export const carryFeesToNewSpan = (
   const rebuilt = loyaltyFee(perNightCents / 100, newNights);
   return rebuilt ? [...otherFees, rebuilt] : otherFees;
 };
+
+// The fees a stay keeps when its nights or its room CHANGE.
+//
+// The Mon–Thu row depends on which nights they are: carried as it was, a stay
+// moved from Monday to Friday went on paying for a Monday, and one moved the
+// other way never paid for it. So the old row goes and the one the server
+// worked out for the new nights (`booked`, resolver bookDays) takes its place.
+export const feesForNewNights = (
+  fees: feeType[] | undefined,
+  oldNights: number,
+  newNights: number,
+  booked: feeType[] | undefined,
+): feeType[] => [
+  ...(booked ?? []).filter((f) => f.label === PEAK_FEE_LABEL).map((f) => ({ label: f.label, amount: f.amount })),
+  ...carryFeesToNewSpan((fees ?? []).filter((f) => f.label !== PEAK_FEE_LABEL), oldNights, newNights),
+];

@@ -3,12 +3,14 @@ import {
   LOYALTY_FEE_LABEL,
   carryFeesToNewSpan,
   discountedNightly,
+  feesForNewNights,
   loyaltyFee,
   mergeAdjustments,
   splitAdjustments,
   splitLoyalty,
   usualNightly,
 } from "./loyaltyDiscount";
+import { PEAK_FEE_LABEL } from "./airbnbPrice";
 
 // Money off a stay for a guest who has earned it.
 //
@@ -220,6 +222,29 @@ describe("a guest's nightly rate after her loyalty discount", () => {
 
   it("never goes below zero", () => {
     expect(discountedNightly(4, 5)).toBe(0);
+  });
+});
+
+describe("fees when a stay's nights change", () => {
+  const peak = (amount: number) => ({ label: PEAK_FEE_LABEL, amount });
+
+  it("takes the Mon-Thu row off a stay moved to the weekend", () => {
+    // Carried as it was, the guest went on paying for a Monday they left.
+    expect(feesForNewNights([peak(17), { label: "Parking", amount: 40 }], 1, 1, [])).toEqual([{ label: "Parking", amount: 40 }]);
+  });
+
+  it("puts the new nights' Mon-Thu row in place of the old one, with the rest kept", () => {
+    expect(
+      feesForNewNights([peak(17), { label: LOYALTY_FEE_LABEL, amount: -5 }], 1, 3, [peak(51)]),
+    ).toEqual([peak(51), { label: LOYALTY_FEE_LABEL, amount: -15 }]);
+  });
+
+  it("carries nothing else over from the new booking, and copes with none", () => {
+    expect(feesForNewNights(undefined, 1, 1, undefined)).toEqual([]);
+  });
+
+  it("keeps the Mon-Thu row when the nights stay the same", () => {
+    expect(carryFeesToNewSpan([peak(17)], 1, 1)).toEqual([peak(17)]);
   });
 });
 
