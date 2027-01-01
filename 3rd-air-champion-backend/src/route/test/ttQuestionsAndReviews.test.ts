@@ -8,6 +8,7 @@ import TTQuestion from "../../model/ttQuestionSchema";
 import TTReviews from "../../model/ttReviewsSchema";
 import TTReviewSource from "../../model/ttReviewSourceSchema";
 import TTReviewEntry from "../../model/ttReviewEntrySchema";
+import { reviewSummaryFor, roomRatingsFor } from "../../util/reviewSummary";
 import Guest from "../../model/guestSchema";
 import Cleaner from "../../model/cleanerSchema";
 import CleaningAssignment from "../../model/cleaningAssignmentSchema";
@@ -417,6 +418,32 @@ describe("review summaries", () => {
     const again = await request(app).post("/tt-host/reviews/entry").send({ roomId: king, text: "great stay!  " });
     expect(again.body).toEqual({ added: false, duplicate: true });
     expect(await TTReviewEntry.countDocuments({ host })).toBe(1);
+  });
+
+  // Hakim's "Great" on Cozy was refused because an earlier guest had also
+  // written "Great" (host, 2027-01-01): only the room and the words were
+  // compared. These pin both halves — another guest's or another stay's review
+  // is kept, and the same one is still refused.
+  it("keeps two guests' reviews that say the same words, and still refuses either one again", async () => {
+    const host = String((await createMockHost("same-words@example.com"))._id);
+    const cozy = String((await roomFor(host, "Cozy"))._id);
+    const app = signedInAs({ hostId: host, role: "Host" });
+    const ana = { roomId: cozy, guestName: "Ana", stayDate: "2026-11-02", reviewMonth: "2026-11", stars: 4, text: "Great" };
+    const hakim = { roomId: cozy, guestName: "Hakim", stayDate: "2026-12-31", reviewMonth: "2027-01", stars: 5, text: "Great" };
+    const add = async (body: object) => (await request(app).post("/tt-host/reviews/entry").send(body)).body;
+    expect(await add(ana)).toEqual({ added: true });
+    expect(await add(hakim)).toEqual({ added: true });
+    expect(await add({ ...hakim, text: " great " })).toMatchObject({ added: false, duplicate: true });
+    expect(await add(ana)).toMatchObject({ added: false, duplicate: true });
+
+    // Both are counted, in the numbers TiBook shows too.
+    const kept: any[] = await TTReviewEntry.find({ host, room: cozy }).sort({ stayDate: 1 }).lean();
+    expect(kept.map((e) => [e.guestName, e.text])).toEqual([
+      ["Ana", "Great"],
+      ["Hakim", "Great"],
+    ]);
+    expect(await reviewSummaryFor(host)).toEqual({ count: 2, average: 4.5 });
+    expect(await roomRatingsFor(host)).toEqual({ [cozy]: { average: 4.5, count: 2 } });
   });
 
   it("refuses a review for another host's room or guest, an over-long one, and bad stars", async () => {
