@@ -1,4 +1,4 @@
-import { addDays, startOfToday } from "date-fns";
+import { addDays, format, startOfToday, startOfWeek } from "date-fns";
 import { dayType } from "./types/dayType";
 import { bookingType } from "./types/bookingType";
 import { lateCheckoutTime } from "./lateCheckout";
@@ -343,9 +343,9 @@ export const getCheckoutsOn = (monthMap: Map<string, dayType>, morningKey: strin
 // clean is due even though an assignment exists. Self-heals: cancel the booking
 // and the assignment counts again.
 //
-// Exported because three screens must agree on it: the Plan tab hides stale
-// rows, the Clean badge counts around them, and the calendar's day sheet lists
-// what actually needs doing. Kept in one place so they cannot drift.
+// Exported because two screens must agree on it: the Plan tab hides stale rows,
+// and the calendar's day sheet lists what actually needs doing. (The number on
+// Clean goes by cleaningsNeedingHours, the Hours tab's own list.) Kept in one place so they cannot drift.
 export const isStaleCleaning = (
   monthMap: Map<string, dayType>,
   roomId: string,
@@ -360,6 +360,70 @@ export const isStaleCleaning = (
   // stay ending that night is a checkout, the same question getCheckoutsOn asks.
   const inRoom = monthMap.get(prevNight)?.bookings.filter((b) => b.room?.id === roomId) ?? [];
   return inRoom.length > 0 && !inRoom.some((b) => b.endDate.split("T")[0] === prevNight);
+};
+
+// Cleanings that have happened and still need their hours entered.
+//
+// The ONE rule for "needs hours": Clean → Hours lists these, and the number on
+// Clean counts them. Each used to carry its own copy, and the badge's was the
+// looser of the two. On 2027-01-01 Clean showed a 1 that no amount of recording
+// could clear, over an Hours tab that said "Nothing to record yet".
+//
+// Three things are not waiting, though their row has no hours:
+//  - A cleaner-day that already has its total. The day's hours sit on ONE of
+//    its rooms, so a room assigned after they were saved arrives with none, and
+//    must not bring the day back. When it did, the day showed as pending AND
+//    recorded, and saving the pending card left the old total in place and
+//    inflated the day's pay.
+//  - A room nobody checked out of that morning: a longer stay absorbed the
+//    turnover, the booking went away, or the auto-planner drafted a probable
+//    last-minute sale that never came. Asking for hours there is how invented
+//    pay gets entered. Left out of the list, and back on its own if the booking
+//    shows up later. getCheckoutsOn answers all three.
+//  - A morning still to come.
+export const cleaningsNeedingHours = <
+  T extends {
+    date: string;
+    hours: number | null;
+    room: { id: string } | null;
+    cleaner: { id: string } | null;
+  },
+>(
+  assignments: T[],
+  monthMap: Map<string, dayType>,
+  todayKey: string,
+): T[] => {
+  const recordedDays = new Set(
+    assignments
+      .filter((a) => a.hours != null && a.hours > 0 && a.cleaner)
+      .map((a) => `${a.cleaner!.id}|${a.date}`),
+  );
+  return assignments.filter(
+    (a) =>
+      a.date <= todayKey &&
+      a.hours == null &&
+      a.cleaner &&
+      a.room &&
+      !recordedDays.has(`${a.cleaner.id}|${a.date}`) &&
+      getCheckoutsOn(monthMap, a.date).some((b) => b.room.id === a.room!.id),
+  );
+};
+
+// How many totals that leaves to enter. A cleaner reports one figure a day
+// however many rooms they did, so this counts cleaner-days and not rooms.
+export const countDaysNeedingHours = (
+  ...args: Parameters<typeof cleaningsNeedingHours>
+): number =>
+  new Set(cleaningsNeedingHours(...args).map((a) => `${a.cleaner!.id}|${a.date}`)).size;
+
+// The first day Clean → Hours reads: the start of this month, or this week's
+// Sunday when the week began in the month before. Shared so the badge looks
+// over the same days, or on the 1st it forgets a cleaning from the 31st that
+// the tab still lists.
+export const hoursWindowStart = (today: Date): string => {
+  const sunday = format(startOfWeek(today, { weekStartsOn: 0 }), "yyyy-MM-dd");
+  const firstOfMonth = `${format(today, "yyyy-MM")}-01`;
+  return sunday < firstOfMonth ? sunday : firstOfMonth;
 };
 
 // Precomputed inputs, so a caller looping over many mornings pays for the
