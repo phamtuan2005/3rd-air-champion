@@ -90,6 +90,12 @@ describe("TiBook's Pay button", () => {
     expect(html).toContain("−$20");
   });
 
+  // $205 over three nights: no whole rate, and the stay still adds up to it.
+  it("lists a stay at exactly what it was booked for", () => {
+    const html = show(createElement(ReservedHoldsPopup, { holds: [{ ...hold, nights: 3, nightly: 205 / 3 }], toPay: 205, onClose: () => {} }));
+    expect(html.match(/\$205</g)).toHaveLength(2);
+  });
+
   it("is not shown to family on $0, nor where there is no way to pay", () => {
     expect(held({ onPay: () => {} }, 0)).not.toContain(">Pay</button>");
     expect(held({})).not.toContain(">Pay</button>");

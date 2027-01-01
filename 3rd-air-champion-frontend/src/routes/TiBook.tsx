@@ -20,7 +20,7 @@ import HouseFactsStrip from "../components/tibook/HouseFactsStrip";
 import TrustBlock from "../components/tibook/TrustBlock";
 import { dayType } from "../util/types/dayType";
 import { fetchDays } from "../util/dayOperations";
-import { stayPaidFromNights } from "../util/stayPaid";
+import { bookedNightly, stayPaidFromNights } from "../util/stayPaid";
 import { fetchRooms } from "../util/roomOperations";
 import BookingRequestModal from "../components/tibook/BookingRequestModal";
 import RoomCards from "../components/tibook/RoomCards";
@@ -700,10 +700,12 @@ const TiBookInner = () => {
             checkIn,
             checkOut: addDays(checkIn, b.duration),
             nights: b.duration,
-            // This guest's own agreed rate where they have one, otherwise the
-            // room's. `??` and not `||` on purpose: a family guest's rate is a
-            // real, deliberate 0 and must not fall through to the room price.
-            nightly: myRates.get(b.room) ?? room?.price,
+            // What the stay was booked at, which is what the total to pay is
+            // made of (bookedNightly). Without it, this guest's own agreed rate
+            // where they have one, otherwise the room's. `??` and not `||` on
+            // purpose: a family guest's rate is a real, deliberate 0 and must
+            // not fall through to the room price.
+            nightly: bookedNightly(b.total, b.duration, b.fees) ?? myRates.get(b.room) ?? room?.price,
             // Fees are per STAY though they are stored on every night; the
             // backend already hands back only the start night's, so this adds
             // them once and never once per night.

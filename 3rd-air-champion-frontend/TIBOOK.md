@@ -298,6 +298,8 @@ The house books a request at once and HOLDS it until the money comes. Until
 `util/howToPay`), read from the list a payment is matched against when it
 arrives. Do not work it out from the guest's rate: that misses the credit taken
 off at booking, and a guest who pays the wrong total waits for the host's tap.
+Each held stay is listed at the rate it was booked at (`bookedNightly`), not at
+the room's price of today, which changes about daily and would not add up to it.
 
 **The host sets Venmo in TiMag**, My AirBnB → Payment: the Venmo name and a
 picture of the QR code. Zelle uses the number under Contact. What is not set up

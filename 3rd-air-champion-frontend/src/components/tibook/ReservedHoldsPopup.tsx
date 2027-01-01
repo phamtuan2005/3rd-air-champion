@@ -8,7 +8,7 @@ export interface ReservedHold {
   checkIn: Date;
   checkOut: Date;
   nights: number;
-  // This guest's own nightly rate where they have one, otherwise the room's.
+  // The rate the stay was booked at; an average where its nights differ.
   // Undefined when it could not be worked out — silent beats wrong on money.
   nightly?: number;
   // Whole-stay extras, counted once for the stay rather than per night.
@@ -60,7 +60,10 @@ const ReservedHoldsPopup = ({ holds, credit = 0, toPay, received = 0, hostName, 
   // money needs to know how much; without it the only way to find out was to ask,
   // which is a message and a wait standing between them and paying.
   const costOf = (h: ReservedHold) =>
-    h.nightly == null ? null : h.nightly * h.nights + (h.fees ?? 0) - (h.discount ?? 0);
+    h.nightly == null
+      ? null
+      : // To the cent: an averaged rate times its nights can land a hair off.
+        Math.round((h.nightly * h.nights + (h.fees ?? 0) - (h.discount ?? 0)) * 100) / 100;
   // Only totalled when EVERY hold has a price. A total missing one room still
   // reads as the whole amount, and would be quoted back short.
   const priced = holds.map(costOf);
