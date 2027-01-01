@@ -237,6 +237,30 @@ export const houseNode = (origin: string, house: PageHouse, rooms: PageRoom[]) =
     : {}),
 });
 
+/**
+ * A room's nightly rate in schema.org terms. A room with two rates gives both:
+ * the lower one alone told an assistant $68 for a Monday booked at $85
+ * (2026-12-31). One function for these pages and for TiBook's own data
+ * (util/tibookStructuredData), so the two cannot say different prices.
+ */
+export const nightlyOffer = (range: PriceRange) => {
+  const two = range.max > range.min;
+  return {
+    priceSpecification: {
+      "@type": "UnitPriceSpecification",
+      priceCurrency: "USD",
+      price: range.min,
+      ...(two ? { minPrice: range.min, maxPrice: range.max } : {}),
+      unitText: "night",
+    },
+    description:
+      (two
+        ? `The room's nightly rate: $${range.min} on Friday to Sunday nights, $${range.max} on Monday to Thursday nights; a free room is booked at it straight away.`
+        : "The room's nightly rate; a free room is booked at it straight away.") +
+      " A returning guest's own rate, or a last-minute deal, can be lower.",
+  };
+};
+
 export const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?: StayCheck) => {
   const range = priceRangeOf(room);
   if (!range) return null;
@@ -245,13 +269,7 @@ export const offerOf = (origin: string, room: PageRoom, house: PageHouse, stay?:
     "@type": "Offer",
     url: roomPageUrl(origin, room.name),
     itemOffered: { "@id": `${roomPageUrl(origin, room.name)}#room` },
-    priceSpecification: {
-      "@type": "UnitPriceSpecification",
-      priceCurrency: "USD",
-      price: range.min,
-      unitText: "night",
-    },
-    description: "The room's nightly rate; a free room is booked at it straight away. A returning guest's own rate, or a last-minute deal, can be lower.",
+    ...nightlyOffer(range),
     ...(dated
       ? {
           availabilityStarts: dated.checkIn,

@@ -45,7 +45,13 @@ export const TIBOOK_HOST_FIELDS = [
 
 // A room as its public page shows it. roomCode is the room's door code
 // (util/roomFactsData) and checkInInstructions are written around the codes.
-export const TIBOOK_ROOM_FIELDS = ["id", "name", "price", "color", "active", "photos", "airbnbUrl"] as const;
+//
+// peakPrice is the Mon-Thu rate (util/airbnbPrice), as public as price: the
+// public API gives both. It was missing here the day weekday prices began, so
+// TiBook only ever got the Fri-Sun rate and showed Queen at $68 on nights that
+// are booked at $85 (host, 2026-12-31). What the host typed from AirBnB
+// (airbnbPrice, airbnbPeakPrice) is his own and stays out.
+export const TIBOOK_ROOM_FIELDS = ["id", "name", "price", "peakPrice", "color", "active", "photos", "airbnbUrl"] as const;
 
 export const scrubHost = (host: any) => pick(host, TIBOOK_HOST_FIELDS);
 
