@@ -8,7 +8,7 @@ import { dayType } from "../../../util/types/dayType";
 import { roomType } from "../../../util/types/roomType";
 import { getRoomColor } from "../../../util/getRoomColor";
 import { useTiBookTheme, useRoomChip, useCalendarView } from "../../../contexts/TiBookThemeContext";
-import { canWishListNight, cheapestNightPrice, nightStatus } from "../../../util/nightStatus";
+import { canWishListNight, cheapestNightQuote, nightStatus } from "../../../util/nightStatus";
 
 /** "$84", cents only when there are some. */
 const moneyText = (n: number) => "$" + (Number.isInteger(n) ? String(n) : n.toFixed(2));
@@ -49,6 +49,9 @@ export interface GuestCalendarProps {
   // Their loyalty discount per night, taken off their own rate where the
   // calendar prints a price (util/nightStatus cheapestNightPrice).
   loyaltyPerNight?: number;
+  // Prices the host set on room-nights, "roomId|yyyy-MM-dd" (util/nightPrice):
+  // a night's price shown under it takes them in.
+  setPrices?: Map<string, number>;
   scrollToTodayTrigger?: number;
   // The list only: whether tonight's row is on screen. Today followed the
   // month name, and in the list a guest can scroll weeks past tonight without
@@ -221,6 +224,7 @@ const MonthGrid = ({
   reservedMap,
   myRates,
   loyaltyPerNight,
+  setPrices,
   scrollToTodayTrigger = 0,
   scrollToMonthTrigger,
   simplified = false,
@@ -718,7 +722,9 @@ const MonthGrid = ({
     // cheapest free room in view, this guest's own rate where they have one
     // (host, 2026-12-31: "we would show the price on our calendar", "Not on
     // each room").
-    const nightPrice = canBook && !simplified ? cheapestNightPrice(freeRooms, dateKey, myRates, loyaltyPerNight) : null;
+    // A deal (a host-set price under the usual one) is drawn in the deals' red.
+    const nightQuote = canBook && !simplified ? cheapestNightQuote(freeRooms, dateKey, myRates, loyaltyPerNight, setPrices) : null;
+    const nightPrice = nightQuote?.price ?? null;
     const inCart = cartDates.has(dateKey);
     const isWishlisted = wishListDates?.has(dateKey) ?? false;
     const isNewWishList = newWishListDates?.has(dateKey) ?? false;
@@ -922,7 +928,7 @@ const MonthGrid = ({
         )}
         {nightPrice != null && !veryTightRow && (metaFitsOverBar || !(isStayNight || isReservedNight)) && (
           <span
-            className={`relative z-10 font-bold leading-none ${inCart ? "text-white" : theme.tileText}`}
+            className={`relative z-10 font-bold leading-none ${inCart ? "text-white" : nightQuote?.deal ? theme.dealText : theme.tileText}`}
             style={{ fontSize: cellLeft }}
           >
             {moneyText(nightPrice)}

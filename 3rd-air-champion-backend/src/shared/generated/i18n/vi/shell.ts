@@ -234,8 +234,8 @@ export const shell: Record<string, string> = {
   "1 review": "1 đánh giá",
   "Details": "Chi tiết",
   "Any room is fine": "Phòng nào cũng được",
-  "{name} picks the room and agrees your price. Same house, same bathrooms.":
-    "{name} sẽ chọn phòng và thống nhất giá với bạn. Cùng một ngôi nhà, cùng các phòng tắm.",
+  "{name} picks the room, booked at that night's price. Same house, same bathrooms.":
+    "{name} sẽ chọn phòng, đặt theo giá của đêm đó. Cùng một ngôi nhà, cùng các phòng tắm.",
   "Your host": "Chủ nhà của bạn",
   "Rooms to show in the month": "Phòng hiển thị trong tháng",
   "Any room": "Phòng bất kỳ",

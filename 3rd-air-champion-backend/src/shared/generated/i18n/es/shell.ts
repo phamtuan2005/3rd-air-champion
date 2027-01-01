@@ -231,8 +231,8 @@ export const shell: Record<string, string> = {
   "1 review": "1 reseña",
   "Details": "Detalles",
   "Any room is fine": "Cualquier habitación está bien",
-  "{name} picks the room and agrees your price. Same house, same bathrooms.":
-    "{name} elige la habitación y acuerda tu precio contigo. Misma casa, mismos baños.",
+  "{name} picks the room, booked at that night's price. Same house, same bathrooms.":
+    "{name} elige la habitación, reservada al precio de esa noche. Misma casa, mismos baños.",
   "Your host": "Tu anfitrión",
   "Rooms to show in the month": "Habitaciones que se muestran en el mes",
   "Any room": "Cualquier habitación",

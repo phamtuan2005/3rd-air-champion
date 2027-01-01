@@ -8,7 +8,8 @@ import { dealKey, type Deal } from "./lastMinuteDeal";
 // can no longer keep one figure per room in their head; this puts the figure
 // where the room is free to sell.
 //
-// A last-minute deal on that room and night is what TiBook shows, so it wins.
+// A price the host set on that room and night is what TiBook shows, so it
+// wins, higher or lower (since 2026-12-31 one can go on any night; util/nightPrice).
 // A past night is not for sale, and a room with no rate has nothing to say.
 // Blocked nights never reach here: the grid draws no open box for them.
 

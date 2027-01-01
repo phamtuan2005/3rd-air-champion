@@ -108,6 +108,7 @@ export const stayPrice = (room: number | RatedRoom, nights: number | string[], d
   const count = Array.isArray(nights) ? nights.length : nights;
   const dealOn = new Map(deals.map((d) => [d.night, d.price]));
   const stayDeals = keys.filter((n) => dealOn.has(n)).map((n) => ({ night: n, price: dealOn.get(n)! }));
+  const lowerDeals = stayDeals.filter((d) => !(Number(rated.price) > 0) || d.price < nightlyRate(rated, d.night));
   const rateOn = (n: string) => {
     const x = nightlyRate(rated, n);
     return { min: x, max: x };
@@ -144,12 +145,19 @@ export const stayPrice = (room: number | RatedRoom, nights: number | string[], d
       max: cents(perNight.reduce((s, p) => s + p.max, 0)),
       nights: count,
     },
-    last_minute_deals: stayDeals,
+    // Only the nights priced BELOW the room's rate are deals; since 2026-12-31
+    // the host can also set a higher price on a night, which is simply that
+    // night's price (util/nightPrice).
+    last_minute_deals: lowerDeals,
     usual_per_night: r ? { min: r.min, max: r.max } : null,
     exact,
-    note: exact
-      ? "Exact: every night of this stay is a last-minute deal the host set, at the price shown."
-      : "The last-minute deal nights are exact, at the price shown; the other nights are at the room's nightly rate.",
+    note: lowerDeals.length === stayDeals.length
+      ? exact
+        ? "Exact: every night of this stay is a last-minute deal the host set, at the price shown."
+        : "The last-minute deal nights are exact, at the price shown; the other nights are at the room's nightly rate."
+      : exact
+        ? "Exact: the host set the price of every night of this stay, at the price shown."
+        : "The nights the host set a price on are exact, at the price shown; the other nights are at the room's nightly rate.",
   };
 };
 

@@ -3,13 +3,12 @@ import BookingRequest from "../model/bookingRequestSchema";
 import Guest from "../model/guestSchema";
 import LastMinuteDeal from "../model/lastMinuteDealSchema";
 import Room from "../model/roomSchema";
-import { loyaltyFee, usualNightly } from "../shared/generated/util/loyaltyDiscount";
-import { nightlyRate } from "../shared/generated/util/airbnbPrice";
+import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
+import { nightPrice } from "../shared/generated/util/nightPrice";
 import { autoBookRequest } from "./autoBookRequest";
 import { unusedCredit } from "./guestCredit";
 import { redirectHost } from "./hostRedirect";
 import { addNights, houseToday, keyOf, loadHouseNights } from "./houseNights";
-import { dealNights } from "./lastMinuteDeal";
 import { AskedFor, HeldGuest } from "./paymentMatch";
 import { PaymentError, confirmByHand, confirmPayment, loadHeldGuests, stayLines } from "./payments";
 import OutgoingText from "../model/outgoingTextSchema";
@@ -73,7 +72,7 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     loadHeldGuests(host, now),
     Room.find({ host: host._id }).select("name price peakPrice color").lean(),
     Guest.find({ host: redirectHost(String(host._id)) }).select("name alias phone pricing loyaltyDiscountPerNight credits").lean(),
-    LastMinuteDeal.find({ host: host._id, night: { $in: dealNights(today) } }).lean(),
+    LastMinuteDeal.find({ host: host._id, night: { $gte: today } }).lean(),
   ]);
   const roomOf = new Map(rooms.map((r) => [String(r._id), r] as const));
   const byPhone = new Map(people.map((g) => [phoneKey(g.phone), g] as const));
@@ -88,22 +87,19 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     const pending = r.status === "pending";
     let stay: OpenStay;
     if (pending) {
-      // Priced as booking it will price it (util/autoBookRequest): the guest's
-      // rate or the room's, a deal night at the deal where that is less than
-      // they normally pay, loyalty off the rest. A $0 rate is family's, and
-      // stays $0.
-      // Without a rate of their own, the room's rate night by night: Mon–Thu
-      // at its busy-night rate (shared util/airbnbPrice, PEAK_FEE_LABEL).
+      // Priced as booking it will price it (util/autoBookRequest), night by
+      // night by the shared rule (util/nightPrice): the guest's rate or the
+      // room's that night, Mon–Thu at its busy rate, the price the host set on
+      // the night where it counts, loyalty off the nights that are not deals.
+      // A $0 rate is family's, and stays $0.
       const own = g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price;
-      const rateOn = (night: string) => Number(own ?? (room ? nightlyRate(room, night) : 0));
       const nights = Array.from({ length: r.duration }, (_, i) => addNights(start, i));
       const loyaltyPerNight = Number(g?.loyaltyDiscountPerNight) || 0;
-      const cheaper = deals.filter(
-        (d) => String(d.room) === String(r.room) && nights.includes(d.night) && d.price < usualNightly(rateOn(d.night), loyaltyPerNight),
-      );
-      const dealOn = new Map(cheaper.map((d) => [d.night, Number(d.price)] as const));
-      const loyalty = loyaltyFee(loyaltyPerNight, r.duration - cheaper.length)?.amount ?? 0;
-      const owed = nights.reduce((s, n) => s + (dealOn.get(n) ?? rateOn(n)), 0) + loyalty;
+      const setOn = new Map(deals.filter((d) => String(d.room) === String(r.room)).map((d) => [d.night as string, Number(d.price)] as const));
+      const priced = nights.map((n) => nightPrice(room ?? {}, n, setOn.get(n), typeof own === "number" ? own : null, loyaltyPerNight));
+      const dealCount = priced.filter((x) => x.deal).length;
+      const loyalty = loyaltyFee(loyaltyPerNight, r.duration - dealCount)?.amount ?? 0;
+      const owed = priced.reduce((s, x) => s + x.rate, 0) + loyalty;
       stay = { id: "", room: room?.name ?? "Room", color: room?.color, start, nights: r.duration, guests: r.numberOfGuests, owed: round(owed) };
     } else {
       // The stay on hold that covers this night, in the room asked for or the

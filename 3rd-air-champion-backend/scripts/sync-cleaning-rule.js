@@ -52,6 +52,9 @@ const ENTRIES = [
   // A room's TiBook price from its AirBnB price: TiMag shows it as the host
   // types, and the server saves it (graphql/resolvers/room.ts).
   "util/airbnbPrice.ts",
+  // One night's price with the price the host set on that room-night
+  // (2026-12-31): the booking, TiBook and TT price a night by one rule.
+  "util/nightPrice.ts",
   "util/cancellationPolicy.ts",
   // And TT's scrub, so the house rules and review summaries the connector
   // hands out are cleaned exactly as TT cleans them.

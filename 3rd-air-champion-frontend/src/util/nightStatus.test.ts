@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canWishListNight, cheapestNightPrice, nightStatus, openNightsIn, roomNightPrice } from "./nightStatus";
+import { canWishListNight, cheapestNightPrice, cheapestNightQuote, nightStatus, openNightsIn, roomNightPrice, roomNightQuote } from "./nightStatus";
 import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
 import { bookingType } from "./types/bookingType";
@@ -154,5 +154,45 @@ describe("the price under a night on the calendar", () => {
     expect(roomNightPrice(rooms[0], "2027-01-09")).toBe(90); // King, a Saturday
     expect(roomNightPrice(rooms[0], "2027-01-05", new Map([["king", 65]]), 5)).toBe(60);
     expect(roomNightPrice(room("x", 0), "2027-01-05")).toBeNull();
+  });
+});
+
+// The calendar once said "$55" on a night the deals strip sold Cozy at "$45"
+// (host, 2026-12-31: "It is inconsistent"). The calendar reads the same set
+// prices the strip does, and says when the price is a deal so it can be red
+// ("If it is a deal, please show it as red color in the calendar cell").
+describe("the price under a night, with prices the host set", () => {
+  const room = (id: string, price: number, peakPrice: number | null = null) =>
+    ({ id, name: id, price, peakPrice, roomCode: id, active: true }) as roomType;
+  const cozy = room("cozy", 55);
+  const king = room("king", 68);
+  const sat = "2027-01-09";
+
+  it("shows the strip's $45 deal on Cozy's night, and calls it a deal", () => {
+    const set = new Map([["cozy|" + sat, 45]]);
+    expect(cheapestNightQuote([cozy], sat, undefined, undefined, set)).toEqual({ price: 45, deal: true });
+    expect(cheapestNightPrice([king, cozy], sat, undefined, undefined, set)).toBe(45);
+    expect(roomNightQuote(cozy, sat, undefined, undefined, set)).toEqual({ price: 45, deal: true });
+  });
+
+  it("shows a higher set price as the night's price, not as a deal", () => {
+    const set = new Map([["cozy|" + sat, 80]]);
+    expect(roomNightQuote(cozy, sat, undefined, undefined, set)).toEqual({ price: 80, deal: false });
+    // King is cheaper now, and is no deal.
+    expect(cheapestNightQuote([king, cozy], sat, undefined, undefined, set)).toEqual({ price: 68, deal: false });
+  });
+
+  it("is no deal with nothing set", () => {
+    expect(cheapestNightQuote([king, cozy], sat)).toEqual({ price: 55, deal: false });
+  });
+
+  it("does not raise a guest's own rate, and lowers it with a lower set price", () => {
+    expect(roomNightPrice(cozy, sat, new Map([["cozy", 50]]), undefined, new Map([["cozy|" + sat, 80]]))).toBe(50);
+    expect(roomNightQuote(cozy, sat, new Map([["cozy", 50]]), undefined, new Map([["cozy|" + sat, 40]]))).toEqual({ price: 40, deal: true });
+  });
+
+  it("calls a tie a deal when either room at that price is one", () => {
+    const set = new Map([["king|" + sat, 55]]);
+    expect(cheapestNightQuote([cozy, king], sat, undefined, undefined, set)).toEqual({ price: 55, deal: true });
   });
 });

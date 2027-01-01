@@ -27,7 +27,7 @@ import RoomCards from "../components/tibook/RoomCards";
 import MyBookingsSheet, { GuestBooking } from "../components/tibook/MyBookingsSheet";
 import StayDetailPopup from "../components/tibook/StayDetailPopup";
 import RoomPickerPopup from "../components/tibook/RoomPickerPopup";
-import { roomNightPrice } from "../util/nightStatus";
+import { roomNightQuote } from "../util/nightStatus";
 import ReservedHoldsPopup from "../components/tibook/ReservedHoldsPopup";
 import HeldPayBar from "../components/tibook/HeldPayBar";
 import PayPopup from "../components/tibook/PayPopup";
@@ -620,6 +620,9 @@ const TiBookInner = () => {
   // Asking "what's my rate?" should not require starting a booking.
   const [myRates, setMyRates] = useState<Map<string, number>>(new Map());
   const [deals, setDeals] = useState<Deal[]>([]);
+  // The prices the host set on room-nights, for the calendar and the room
+  // picker to price a night by (util/nightPrice; host, 2026-12-31).
+  const setPrices = useMemo(() => new Map(deals.map((d) => [`${d.room}|${d.night}`, d.price] as const)), [deals]);
   // Dollars off every night for a guest who has earned it. Fetched with the
   // rates so the room cards can strike her rate through and print what she
   // actually pays — she was only ever told about it inside My Bookings.
@@ -1750,6 +1753,7 @@ const TiBookInner = () => {
                 reservedMap={reservedMap}
                 myRates={myRates}
                 loyaltyPerNight={myLoyaltyPerNight}
+                setPrices={setPrices}
                 scrollToTodayTrigger={scrollToTodayTrigger}
                 onTodayInViewChange={setTodayInList}
                 scrollToMonthTrigger={scrollToMonthTrigger ?? undefined}
@@ -2112,7 +2116,7 @@ const TiBookInner = () => {
           // and was stopped here because the night is a holiday.
           title={usHolidayOn(keyOfDate(roomPickerDate)) ? t("Add this holiday night?") : undefined}
           rooms={availableRoomsForDate(roomPickerDate)}
-          priceOf={(r) => roomNightPrice(r, keyOfDate(roomPickerDate), myRates, myLoyaltyPerNight)}
+          priceOf={(r) => roomNightQuote(r, keyOfDate(roomPickerDate), myRates, myLoyaltyPerNight, setPrices)}
           onPick={(roomId) => addCartDateForRoom(roomPickerDate, roomId)}
           onAny={() => addCartDateAny(roomPickerDate)}
           onClose={() => setRoomPickerDate(null)}

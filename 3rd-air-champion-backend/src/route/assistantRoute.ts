@@ -13,7 +13,7 @@ import { roomRates } from "../shared/generated/util/airbnbPrice";
 import { formatCancellationPolicy } from "../shared/generated/util/cancellationPolicy";
 import { addNights, houseToday, loadHouseNights } from "../util/houseNights";
 import { MAX_NIGHTS, dayWords, findRoomByName, phoneLooksReal, readBack, readStay } from "../util/assistantStay";
-import { liveDeals } from "../util/lastMinuteDeal";
+import { dealNights, isDealFor, liveDeals } from "../util/lastMinuteDeal";
 import { applyPreference, readRoomWords } from "../util/assistantRoomWords";
 import { createBookingRequest } from "../util/createBookingRequest";
 import { autoBookEnabled } from "../util/autoBookRequest";
@@ -219,11 +219,20 @@ const stayPriceText = (room: HouseRoom, nights: string[], deals: NightDeal[], to
   const on = deals.filter((d) => nights.includes(d.night));
   if (on.length === 0) return range;
   const each = on.map((d) => dealWords(d, today)).join(", ");
+  // A price the host set ABOVE the room's rate (since 2026-12-31) is that
+  // night's price, not a deal (util/nightPrice).
+  const allDeals = on.every((d) => isDealFor(room, d));
   if (on.length === nights.length)
     return on.every((d) => d.price === on[0].price)
-      ? `${money(on[0].price)} a night, a last-minute deal${range ? ` (usually ${range})` : ""}`
-      : `Last-minute deals: ${each}`;
-  return `Last-minute deal ${each}; ${range ?? "the host texts the price"} the other nights`;
+      ? allDeals
+        ? `${money(on[0].price)} a night, a last-minute deal${range ? ` (usually ${range})` : ""}`
+        : `${money(on[0].price)} a night, the host's price for these nights`
+      : allDeals
+        ? `Last-minute deals: ${each}`
+        : `The host's prices: ${each}`;
+  return allDeals
+    ? `Last-minute deal ${each}; ${range ?? "the host texts the price"} the other nights`
+    : `The host's price ${each}; ${range ?? "the host texts the price"} the other nights`;
 };
 
 // "Private room" and "private"/"shared", in the words a guest asks in. Muse,
@@ -293,8 +302,12 @@ const roomOption = (room: HouseRoom, nights: string[], deals: NightDeal[], today
 });
 
 /** What TiBook says about a room — nothing a stranger may not see. */
-const roomCard = (room: HouseRoom, deals: NightDeal[], today: string) => {
+const roomCard = (room: HouseRoom, allSet: NightDeal[], today: string) => {
   const facts = getRoomFacts(room.airbnbUrl);
+  // The deals TiBook's room tag speaks of: lower than the room's rate, in the
+  // last-minute window. Prices the host set further out, or above the rate,
+  // are those nights' prices and come with dates (util/nightPrice).
+  const deals = allSet.filter((d) => isDealFor(room, d) && dealNights(today).includes(d.night));
   const range = priceText(room);
   // No dates here, so this is the room's price in general; a deal is said
   // beside it for the nights it covers, as TiBook's room tag does. It said
@@ -599,7 +612,7 @@ export const prepareBookingRequestAction = async (
       autoBook: autoBookEnabled(),
       // The same deal nights the price below charges at the deal, so the
       // guest hears what TiBook would show them.
-      deals: dealsOf(room).filter((d) => stay.nights.includes(d.night)),
+      deals: dealsOf(room).filter((d) => stay.nights.includes(d.night)).map((d) => ({ ...d, deal: isDealFor(room, d) })),
       cancellation: cancellation ? cancellation.in_words.replace(/\.$/, "") : "",
     }),
     cancellation,

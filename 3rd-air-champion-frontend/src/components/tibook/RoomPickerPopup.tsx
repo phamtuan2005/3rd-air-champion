@@ -3,7 +3,7 @@ import { roomType } from "../../util/types/roomType";
 import { useTiBookTheme, useRoomChip } from "../../contexts/TiBookThemeContext";
 import RoomBadge from "../shared/RoomBadge";
 import { holidayLabelForGuest, usHolidayOn } from "../../util/usHolidays";
-import { nightKey } from "../../util/nightStatus";
+import { nightKey, type NightQuote } from "../../util/nightStatus";
 
 interface RoomPickerPopupProps {
   date: Date;
@@ -13,9 +13,9 @@ interface RoomPickerPopupProps {
   onClose: () => void;
   title?: string; // override "Pick your room" (e.g. "Book another room")
   subtitle?: string; // override the date line (e.g. a range)
-  // What a room costs this guest that night (util/nightStatus roomNightPrice),
-  // shown beside it; null hides it.
-  priceOf?: (room: roomType) => number | null;
+  // What a room costs this guest that night (util/nightStatus roomNightQuote),
+  // shown beside it, in the deals' red when it is a deal; null hides it.
+  priceOf?: (room: roomType) => NightQuote | null;
 }
 
 // Shown the moment a guest taps an open date: it discloses exactly which room(s)
@@ -79,10 +79,11 @@ const RoomPickerPopup = ({ date, rooms, onPick, onAny, onClose, title, subtitle,
               <RoomBadge room={r} rooms={rooms} override={roomChip(r)} className="text-sm" />
               <span className="flex shrink-0 items-center gap-2">
                 {(() => {
-                  const price = priceOf?.(r);
-                  if (price == null) return null;
+                  const quote = priceOf?.(r);
+                  if (quote == null) return null;
+                  const price = quote.price;
                   return (
-                    <span className={`text-sm font-extrabold ${theme.surfaceText}`}>
+                    <span className={`text-sm font-extrabold ${quote.deal ? theme.dealText : theme.surfaceText}`}>
                       {price > 0 ? t("${rate}/night", { rate: price }) : t("Family — no charge")}
                     </span>
                   );

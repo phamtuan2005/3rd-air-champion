@@ -49,9 +49,11 @@ import { dealLines } from "../components/tibook/LastMinuteDealsStrip";
 // "Last minute deals for Chill for only tomorrow", for every guest — a
 // returning one only where their own rate is above the deal (host, 2026-12-16).
 describe("the last-minute deals strip", () => {
+  // Priced, because since 2026-12-31 a stranger's strip shows only a set price
+  // UNDER the room's rate that night; a higher one is just the night's price.
   const rooms = [
-    { id: "chill", name: "Chill" },
-    { id: "king", name: "King" },
+    { id: "chill", name: "Chill", price: 70 },
+    { id: "king", name: "King", price: 90 },
   ] as never[];
   const all = [...deals, { room: "king", night: "2026-12-18", price: 70 }, { room: "chill", night: "2026-12-15", price: 50 }];
 
@@ -75,5 +77,17 @@ describe("the last-minute deals strip", () => {
     const rate = (room: string) => (room === "chill" ? 55 : 90);
     const lines = dealLines(all, rooms, "2026-12-16", rate);
     expect(lines.map((l) => (l.room as { name: string }).name)).toEqual(["King"]);
+  });
+});
+
+describe("the strip, once any price can go on any night", () => {
+  const rooms = [{ id: "chill", name: "Chill", price: 60 }] as never[];
+
+  it("leaves out a set price above the room's rate: no deal, just the night's price", () => {
+    expect(dealLines([{ room: "chill", night: "2026-12-17", price: 80 }], rooms, "2026-12-16")).toEqual([]);
+  });
+
+  it("leaves out a lower price set beyond the last-minute nights", () => {
+    expect(dealLines([{ room: "chill", night: "2027-01-20", price: 40 }], rooms, "2026-12-16")).toEqual([]);
   });
 });

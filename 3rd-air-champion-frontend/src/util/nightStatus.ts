@@ -1,8 +1,7 @@
 import { isBefore, startOfToday } from "date-fns";
 import { dayType } from "./types/dayType";
 import { roomType } from "./types/roomType";
-import { nightlyRate } from "./airbnbPrice";
-import { usualNightly } from "./loyaltyDiscount";
+import { nightPrice } from "./nightPrice";
 
 // What the guest calendar says about one night: free, partly taken, sold out,
 // blocked, gone, or not known yet.
@@ -97,40 +96,69 @@ export const openNightsIn = (
 export const canWishListNight = (status: TileStatus, ownNight: boolean): boolean =>
   !ownNight && (status === "full" || status === "blocked");
 
-/**
- * What the cheapest free room costs this guest on the night of `night`
- * (yyyy-MM-dd), for the calendar to show under the date; null when no free
- * room has a price. One figure for the night, not one per room (host,
- * 2026-12-31). A room the guest has their own rate for is that rate, loyalty
- * taken off (usualNightly); any other room its rate that night, Mon–Thu at its
- * busy-night rate (util/airbnbPrice). A $0 family rate counts, and is the least.
- */
-export const cheapestNightPrice = (
-  freeRooms: roomType[],
-  night: string,
-  myRates?: Map<string, number>,
-  loyaltyPerNight?: number,
-): number | null => {
-  const prices = freeRooms
-    .map((r) => roomNightPrice(r, night, myRates, loyaltyPerNight))
-    .filter((p): p is number => p != null);
-  return prices.length ? Math.min(...prices) : null;
-};
+// A night's price as the guest sees it, and whether it is a deal: a price the
+// host set LOWER than that night's usual price (util/nightPrice). TiBook draws a
+// deal's price in the deals' red (host, 2026-12-31: "If it is a deal, please
+// show it as red color in the calendar cell"). One answer carries both, so the
+// figure and its colour can never disagree.
+export interface NightQuote {
+  price: number;
+  deal: boolean;
+}
 
 /**
- * What one room costs this guest on the night of `night`, by the same rule as
- * cheapestNightPrice; null when the room has no price. The room picker shows
- * it beside each room, so the guest sees the price the moment they choose
- * (host, 2026-12-31: "the price should display right here when the user click").
+ * What one room costs this guest on the night of `night`, and whether that is
+ * a deal; null when the room has no price. The room picker shows it beside
+ * each room, so the guest sees the price the moment they choose (host,
+ * 2026-12-31: "the price should display right here when the user click").
  */
-export const roomNightPrice = (
+export const roomNightQuote = (
   room: roomType,
   night: string,
   myRates?: Map<string, number>,
   loyaltyPerNight?: number,
-): number | null => {
+  // The prices the host set on room-nights, keyed "roomId|yyyy-MM-dd" (util/
+  // lastMinuteDeal dealKey): since 2026-12-31 one can go on any night, higher
+  // or lower, and the calendar shows what the night then costs (util/nightPrice).
+  // Without them the calendar once said "$55" on a night the deals strip sold
+  // at "$45" (host, 2026-12-31: "It is inconsistent").
+  setPrices?: Map<string, number>,
+): NightQuote | null => {
   const mine = myRates?.get(room.id);
-  if (mine != null) return usualNightly(mine, loyaltyPerNight);
-  const rate = nightlyRate(room, night);
-  return rate > 0 ? rate : null;
+  const p = nightPrice(room, night, setPrices?.get(`${room.id}|${night}`), mine ?? null, loyaltyPerNight);
+  // A $0 own rate is family and counts; a $0 room price is a room not yet priced.
+  if (mine == null && !(p.price > 0)) return null;
+  return { price: p.price, deal: p.deal };
 };
+
+/**
+ * What the cheapest free room costs this guest on the night of `night`
+ * (yyyy-MM-dd), for the calendar to show under the date, and whether that
+ * price is a deal; null when no free room has a price. One figure for the
+ * night, not one per room (host, 2026-12-31). A room the guest has their own
+ * rate for is that rate, loyalty taken off (usualNightly); any other room its
+ * rate that night, Mon–Thu at its busy-night rate (util/airbnbPrice), or the
+ * price the host set on it. A $0 family rate counts, and is the least.
+ */
+export const cheapestNightQuote = (
+  freeRooms: roomType[],
+  night: string,
+  myRates?: Map<string, number>,
+  loyaltyPerNight?: number,
+  setPrices?: Map<string, number>,
+): NightQuote | null => {
+  let best: NightQuote | null = null;
+  for (const r of freeRooms) {
+    const q = roomNightQuote(r, night, myRates, loyaltyPerNight, setPrices);
+    if (!q) continue;
+    // Two rooms at the same price: it is a deal if either is one.
+    if (!best || q.price < best.price || (q.price === best.price && q.deal)) best = q;
+  }
+  return best;
+};
+
+export const cheapestNightPrice = (...args: Parameters<typeof cheapestNightQuote>): number | null =>
+  cheapestNightQuote(...args)?.price ?? null;
+
+export const roomNightPrice = (...args: Parameters<typeof roomNightQuote>): number | null =>
+  roomNightQuote(...args)?.price ?? null;

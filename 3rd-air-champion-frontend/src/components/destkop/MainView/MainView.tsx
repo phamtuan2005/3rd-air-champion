@@ -1,7 +1,7 @@
 import { PayWays } from "../../../util/payWays";
 import { fetchHostStayChanges } from "../../../util/stayChangeOperations";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Deal } from "../../../util/lastMinuteDeal";
+import { dealKey, type Deal } from "../../../util/lastMinuteDeal";
 import CalendarNavigator from "./CalendarView/CalendarNavigatorDesktop";
 import CustomCalendar from "./CalendarView/CustomCalendarDesktop";
 import { dayType } from "../../../util/types/dayType";
@@ -251,6 +251,19 @@ const MainView = ({
   // Last-minute prices as the To Do reads them, so an open night on the
   // calendar shows the deal price TiBook shows, without a second fetch.
   const [deals, setDeals] = useState<Map<string, Deal>>(new Map());
+  // A price the host sets from a tapped day shows at once, and the To Do reads
+  // its list again (dealsKey), so its "Last-minute" row and the calendar agree.
+  const [dealsKey, setDealsKey] = useState(0);
+  const onDealChange = useCallback((roomId: string, night: string, deal: Deal | null) => {
+    setDeals((prev) => {
+      const next = new Map(prev);
+      const k = dealKey(roomId, night);
+      if (deal) next.set(k, deal);
+      else next.delete(k);
+      return next;
+    });
+    setDealsKey((n) => n + 1);
+  }, []);
   const contactSheetRef = useRef<HTMLDivElement | null>(null);
   // The sheet element itself, as state: it mounts only once the contact
   // details load, and measuring has to start the moment it exists.
@@ -1917,6 +1930,7 @@ const MainView = ({
             onPaid={refreshAfterToDo}
             requestsKey={requestsKey}
             onDealsChange={setDeals}
+            dealsKey={dealsKey}
             onOpenRequests={() => {
               setIsTodoModalOpen(false);
               setIsRequestManagerOpen(true);
@@ -1991,6 +2005,8 @@ const MainView = ({
               onRequestUnbook={(b) => setUnbookBookings([b])}
               onPricingEdit={onPricingEdit}
               onExpectedPayDateChange={onExpectedPayDateChange}
+              deals={deals}
+              onDealChange={onDealChange}
             >
               <BookButton setIsModalOpen={setIsModalOpen} setSelectedRoom={setSelectedRoom} />
             </GuestView>
@@ -2048,6 +2064,8 @@ const MainView = ({
           onRequestUnbook={(b) => setUnbookBookings([b])}
           onPricingEdit={onPricingEdit}
           onExpectedPayDateChange={onExpectedPayDateChange}
+          deals={deals}
+          onDealChange={onDealChange}
         >
           <BookButton
             setIsModalOpen={setIsModalOpen}
@@ -2073,6 +2091,7 @@ const MainView = ({
           onPaid={refreshAfterToDo}
           requestsKey={requestsKey}
           onDealsChange={setDeals}
+          dealsKey={dealsKey}
           onOpenRequests={() => {
             setIsTodoModalOpen(false);
             setIsRequestManagerOpen(true);

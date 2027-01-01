@@ -90,7 +90,9 @@ export interface ReadBackInput {
   /** The cancellation headline, or "" when the host has not set the policy. */
   cancellation: string;
   /** Last-minute deals on nights of this stay, soonest first (util/lastMinuteDeal). */
-  deals?: { night: string; price: number }[];
+  // `deal: false` is a price the host set ABOVE the room's rate (since
+  // 2026-12-31): that night's price, said as the host's, not as a deal.
+  deals?: { night: string; price: number; deal?: boolean }[];
   /**
    * Requests are booked as they arrive (util/autoBookRequest, unless
    * AUTO_BOOK_REQUESTS=off), so the guest is told it will be booked, not that
@@ -117,14 +119,19 @@ const priceLine = (r: ReadBackInput): string => {
   const exactIn = `${r.hostFirstName}'s confirmation text gives the exact price`;
   if (r.autoBook) {
     const each = deals.map((d) => `${dollars(d.price)} the night of ${dayWords(d.night)}`).join(" and ");
+    const allDeals = deals.every((d) => d.deal !== false);
     if (deals.length > 0 && deals.length === r.nights.length) {
       const total = deals.reduce((s, d) => s + d.price, 0);
+      if (!allDeals)
+        return r.nights.length === 1
+          ? `The price is ${dollars(total)}, the host's price for the night of ${dayWords(deals[0].night)}.`
+          : `The price is ${dollars(total)} for the ${r.nights.length} nights, at the host's prices: ${each}.`;
       return r.nights.length === 1
         ? `The price is ${dollars(total)}, a last-minute deal for the night of ${dayWords(deals[0].night)}.`
         : `The price is ${dollars(total)} for the ${r.nights.length} nights, all on last-minute deals: ${each}.`;
     }
     const usual = r.priceRange ? `usually ${r.priceRange} a night` : "";
-    if (deals.length > 0) return `Last-minute deal: ${each}. The other nights are ${usual || "priced by the host"}; ${exactIn}.`;
+    if (deals.length > 0) return `${allDeals ? "Last-minute deal" : "The host's price"}: ${each}. The other nights are ${usual || "priced by the host"}; ${exactIn}.`;
     return usual ? `The price is ${usual}; ${exactIn}.` : `${exactIn[0].toUpperCase()}${exactIn.slice(1)}.`;
   }
   if (deals.length === 0)
