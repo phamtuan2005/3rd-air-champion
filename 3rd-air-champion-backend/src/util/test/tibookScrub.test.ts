@@ -1,4 +1,5 @@
 import { scrubBookingRequests, scrubDays, scrubHost, scrubRooms, tibookReadScrubber } from "../tibookScrub";
+import { nightPrice } from "../../shared/generated/util/nightPrice";
 
 // 2026-12-20: TiBook's login is in its public bundle, so whatever it can read,
 // every visitor can. These are the reads it keeps, and what is taken out.
@@ -50,6 +51,17 @@ describe("rooms as TiBook gets them", () => {
       { id: "r1", name: "King", price: 80, roomCode: "1224#", checkInInstructions: "Code {{roomCode}}", active: true },
     ]) as any[];
     expect(room).toEqual({ id: "r1", name: "King", price: 80, active: true });
+  });
+
+  // 2026-12-31: without the Mon-Thu rate TiBook drew the Fri-Sun one on every
+  // night: Queen read $68 on Jan 4, a Monday, and was booked at $85.
+  it("keeps the Mon-Thu rate, so TiBook shows the price the night is booked at", () => {
+    const [room] = scrubRooms([
+      { id: "r1", name: "Queen", price: 68, peakPrice: 85, airbnbPrice: 80, airbnbPeakPrice: 100, airbnbPriceAt: "2026-12-31T22:00:00.000Z", active: true },
+    ]) as any[];
+    expect(room).toEqual({ id: "r1", name: "Queen", price: 68, peakPrice: 85, active: true });
+    expect(nightPrice(room, "2027-01-04").price).toBe(85);
+    expect(nightPrice(room, "2027-01-08").price).toBe(68);
   });
 });
 

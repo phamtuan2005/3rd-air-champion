@@ -4,7 +4,7 @@ import { bathroomTypeOf, getRoomFacts, getRoomPhotos, roomTypeOf } from "./roomF
 import { priceRangeOf, priceRangeText } from "./priceRange";
 import { bookingActions } from "./tibookForAgents";
 import { roomPageUrl } from "./tibookSite";
-import { HOUSE_AMENITIES, HOUSE_CITY, spanOf } from "./tibookRoomPage";
+import { HOUSE_AMENITIES, HOUSE_CITY, nightlyOffer, spanOf } from "./tibookRoomPage";
 
 // TiBook described in schema.org terms, for software rather than people.
 //
@@ -53,7 +53,7 @@ const roomsInOneLine = (rooms: roomType[]) => {
 
 export const tibookStructuredData = (host: hostType | null, rooms: roomType[], pageUrl: string) => {
   const shown = rooms.filter((r) => r.active !== false);
-  const span = spanOf(shown.map((r) => ({ name: r.name, price: r.price, airbnbUrl: r.airbnbUrl ?? "", photos: [] })));
+  const span = spanOf(shown.map((r) => ({ name: r.name, price: r.price, peakPrice: r.peakPrice, airbnbUrl: r.airbnbUrl ?? "", photos: [] })));
   const feature = (name: string) => ({ "@type": "LocationFeatureSpecification", name, value: true });
 
   return {
@@ -118,13 +118,7 @@ export const tibookStructuredData = (host: hostType | null, rooms: roomType[], p
         {
           "@type": "Offer",
           itemOffered: { "@type": "HotelRoom", name: room.name },
-          priceSpecification: {
-            "@type": "UnitPriceSpecification",
-            priceCurrency: "USD",
-            price: range.min,
-            unitText: "night",
-          },
-          description: "The room's nightly rate; a free room is booked at it straight away. A returning guest's own rate, or a last-minute deal, can be lower.",
+          ...nightlyOffer(range),
         },
       ];
     }),

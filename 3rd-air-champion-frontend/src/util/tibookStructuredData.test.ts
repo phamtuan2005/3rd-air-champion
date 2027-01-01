@@ -73,6 +73,15 @@ describe("TiBook's structured data", () => {
     expect(data.makesOffer[0].priceSpecification).not.toHaveProperty("maxPrice");
   });
 
+  // Mon-Thu nights have their own rate (util/airbnbPrice). The lower one alone
+  // told an assistant $68 for a Monday booked at $85 (2026-12-31).
+  it("gives both rates of a room whose weeknights cost more", () => {
+    const two = tibookStructuredData(host, [room({ price: 68, peakPrice: 85 })], "https://example.com/book");
+    expect(two.makesOffer[0].priceSpecification).toMatchObject({ price: 68, minPrice: 68, maxPrice: 85 });
+    expect(two.makesOffer[0].description).toContain("$68 on Friday to Sunday nights, $85 on Monday to Thursday nights");
+    expect((two as { priceRange?: string }).priceRange).toBe("$68–$85");
+  });
+
   it("says the city, never the street, and the price range across the rooms", () => {
     expect(data.address).toEqual({ "@type": "PostalAddress", addressLocality: "Milpitas", addressRegion: "CA", addressCountry: "US" });
     // King from $75 and Cozy from $55; the inactive room counts for nothing.

@@ -63,6 +63,12 @@ import { getRefreshToken, getToken } from "../util/authSession";
 import { fillRate, habitsOf, lastStayOffer, seriesFor, Proposal } from "../util/bookingHabit";
 import UsualStayCard, { chosenStays, isSnoozed, snooze, UsualStaysButton } from "../components/tibook/UsualStayCard";
 
+// A re-read that brought nothing new keeps the list already on screen: the
+// rooms feed most of the page, and a new array with the same prices in it
+// would redraw all of it each time.
+const keepIfSame = <T,>(was: T[], fresh: T[]): T[] =>
+  !Array.isArray(fresh) || JSON.stringify(was) === JSON.stringify(fresh) ? was : fresh;
+
 // The nights held by "reserved" booking requests (unpaid holds), per night, as
 // room ids — they are taken, not free, everywhere TiBook offers a night.
 const heldNightsOf = (requests: any[] | undefined) => {
@@ -460,6 +466,13 @@ const TiBookInner = () => {
           setReservedMap(heldNightsOf(requests));
         })
         .catch(() => {});
+      // The prices too. They were read once, when TiBook opened, from when a
+      // room's price changed a few times a year. Since 2026-12-31 the host sets
+      // them about once a day, and a booking is charged the price of the moment
+      // it is sent, whatever a page opened yesterday still shows. Apart from
+      // the nights, so a failed read of one never costs the other.
+      fetchRooms(hostId, token).then((fresh) => setRooms((was) => keepIfSame(was, fresh))).catch(() => {});
+      fetchDeals(hostId, token).then((fresh) => setDeals((was) => keepIfSame(was, fresh))).catch(() => {});
     },
     [token, currentHost?.calendar],
   );
