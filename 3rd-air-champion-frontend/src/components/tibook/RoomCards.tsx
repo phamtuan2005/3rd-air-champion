@@ -6,7 +6,7 @@ import { getRoomPhotos } from "../../util/roomFacts";
 import { useTiBookTheme, useRoomChip } from "../../contexts/TiBookThemeContext";
 import RoomBadge from "../shared/RoomBadge";
 import { discountedNightly } from "../../util/loyaltyDiscount";
-import { priceRangeOf, priceRangeText } from "../../util/priceRange";
+import { priceRangeOf } from "../../util/priceRange";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 
 import { nightlyRate } from "../../util/airbnbPrice";
@@ -177,7 +177,10 @@ const RoomCard = ({
       )}
       {myRate == null && range && (
         <div className="px-2 pt-1 text-[10px] leading-tight sm:text-[11px]">
-          <span className={`font-semibold ${theme.surfaceText}`}>{priceRangeText(range)}</span>
+          {/* "from": each night has its own price (Mon-Thu busier), and one
+              figure read as every night's to a first-time guest (host,
+              2026-12-31). The calendar gives each night exactly. */}
+          <span className={`font-semibold ${theme.surfaceText}`}>{t("from {price}", { price: `$${range.min}` })}</span>
           <span className={theme.surfaceMuted}>{t("/night")}</span>
         </div>
       )}

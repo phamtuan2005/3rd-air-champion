@@ -18,7 +18,7 @@ import GuestCalendar, { MyStay } from "./Calendar/GuestCalendar";
 import TodayButton from "./Calendar/TodayButton";
 import CalendarViewToggle from "./Calendar/CalendarViewToggle";
 import { upcomingHolidaysInMonth } from "../../util/usHolidays";
-import { priceRangeOf, priceRangeText } from "../../util/priceRange";
+import { priceRangeOf } from "../../util/priceRange";
 import { openNightsIn } from "../../util/nightStatus";
 import { useTiBookLang } from "../../contexts/TiBookLanguageContext";
 import RoomStars, { RoomRating } from "./RoomStars";
@@ -836,7 +836,10 @@ const HeroShell = ({
                           </>
                         ) : priceRangeOf(room) ? (
                           <>
-                            <span className={`text-xl font-extrabold tracking-tight ${theme.textPrimary}`}>{priceRangeText(priceRangeOf(room)!)}</span>
+                            {/* "from" the quiet-night price: nights differ, and a bare
+                                "$68" read as every night's to a first-time guest
+                                (host, 2026-12-31). */}
+                            <span className={`text-xl font-extrabold tracking-tight ${theme.textPrimary}`}>{t("from {price}", { price: `$${priceRangeOf(room)!.min}` })}</span>
                             <span className="text-xs text-white/80">{t("/ night")}</span>
                           </>
                         ) : (
