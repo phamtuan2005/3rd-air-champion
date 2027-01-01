@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "crypto";
+import { firstName, LONG_WORDS } from "./reviewMatch";
 
 // Claude reads a page of reviews copied from AirBnB and hands back each review
 // on its own: who wrote it, how many stars, which month, and the words.
@@ -83,20 +84,11 @@ export const hashOf = (text: string) =>
  * review pasted twice. Counting copies keeps both and still adds nothing when
  * the same page is pasted again — both copies are already on file. The first
  * copy's key is the bare hash, so every review saved before this still matches.
+ * Two guests who wrote the same words take a number each the same way; which of
+ * them a new one is, util/reviewMatch decides.
  */
 export const occurrenceKey = (text: string, occurrence: number) =>
   occurrence > 0 ? `${hashOf(text)}#${occurrence}` : hashOf(text);
-
-/** Each review's copy number among identical reviews before it in the list. */
-export const occurrences = (texts: string[]): number[] => {
-  const seen = new Map<string, number>();
-  return texts.map((t) => {
-    const h = hashOf(t);
-    const n = seen.get(h) ?? 0;
-    seen.set(h, n + 1);
-    return n;
-  });
-};
 
 /** The text in chunks cut at line ends, each overlapping the one before. */
 export const chunkText = (text: string): string[] => {
@@ -224,18 +216,30 @@ export const splitReviews = async (
   // holds a review twice keeps it twice — a guest who posted it twice; the next
   // part re-reading the overlap holds it ONCE more and adds nothing. The most
   // copies seen in any one part is the number on the page.
+  //
+  // Counted per GUEST as well as per words: two guests who both wrote "Great",
+  // pages apart, are two reviews (Hakim on Cozy, 2027-01-01). Long words are
+  // one review whoever they are read as from, and so is a second reading that
+  // lost the name at the cut.
   const kept = new Map<string, number>();
+  const keysFor = (r: SplitReview) => {
+    const h = hashOf(r.text);
+    const who = r.text.length >= LONG_WORDS ? "" : firstName(r.guestName);
+    return who ? [h, `${h} ${who}`] : [h];
+  };
   const out: SplitReview[] = [];
   onProgress?.(0, chunks.length);
   for (let i = 0; i < chunks.length; i++) {
     const inThisPart = new Map<string, number>();
     for (const r of await readChunk(chunks[i], client, today)) {
       if (!r.text) continue;
-      const h = hashOf(r.text);
-      const n = (inThisPart.get(h) ?? 0) + 1;
-      inThisPart.set(h, n);
-      if (n > (kept.get(h) ?? 0)) {
-        kept.set(h, n);
+      // All copies of the words, and this guest's own. The last is what says
+      // whether it is new: the guest's where there is a name.
+      const keys = keysFor(r);
+      for (const k of keys) inThisPart.set(k, (inThisPart.get(k) ?? 0) + 1);
+      const own = keys[keys.length - 1];
+      if (inThisPart.get(own)! > (kept.get(own) ?? 0)) {
+        for (const k of keys) kept.set(k, (kept.get(k) ?? 0) + 1);
         out.push(r);
       }
     }

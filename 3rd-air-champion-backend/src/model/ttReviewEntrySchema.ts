@@ -21,6 +21,10 @@ const ttReviewEntrySchema = new mongoose.Schema(
     guest: { type: mongoose.Schema.ObjectId, ref: "Guest" },
     // As typed: AirBnB reviewers are often first names, not anyone on the list.
     guestName: { type: String, default: "", maxlength: 120 },
+    // The name it was first saved under, once the host has corrected it: the
+    // page it came from still says that one, and pasting the page again must
+    // find this review (util/reviewMatch).
+    postedName: { type: String, maxlength: 120 },
     // yyyy-MM-dd, the night the stay STARTED, when the host knows it. A review
     // itself only says a month; the host knows the night.
     stayDate: { type: String, default: "" },
@@ -34,8 +38,10 @@ const ttReviewEntrySchema = new mongoose.Schema(
     // one-at-a-time form does that; a split does not — its reviews came out of
     // the file). Deleting the review takes its block back out only when true.
     inFile: { type: Boolean },
-    // Of the words, lower-cased and spaces collapsed: the same review pasted
-    // twice is the same review.
+    // Of the words, lower-cased and spaces collapsed, and "#1", "#2" after it
+    // for a second and third review in the same words (another guest's, or a
+    // guest who posted twice). It only keeps rows apart and stops two saves at
+    // once; whether a review IS one on file is util/reviewMatch's to say.
     hash: { type: String, required: true },
   },
   { timestamps: true }
