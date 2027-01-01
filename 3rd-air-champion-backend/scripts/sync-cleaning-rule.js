@@ -55,6 +55,9 @@ const ENTRIES = [
   // One night's price with the price the host set on that room-night
   // (2026-12-31): the booking, TiBook and TT price a night by one rule.
   "util/nightPrice.ts",
+  // What a request nobody has answered will cost: TiMag's Requests list, the
+  // To Do and the matching of payments to requests name one figure.
+  "util/requestPrice.ts",
   "util/cancellationPolicy.ts",
   // And TT's scrub, so the house rules and review summaries the connector
   // hands out are cleaned exactly as TT cleans them.

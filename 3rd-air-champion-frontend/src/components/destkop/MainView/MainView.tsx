@@ -1950,6 +1950,7 @@ const MainView = ({
             rooms={rooms}
             guests={guests}
             monthMap={monthMap}
+            deals={deals}
             onClose={() => setIsRequestManagerOpen(false)}
             onAccept={(items) => {
               setPendingAcceptRequestIds(items.map((i) => i.requestId));
@@ -2170,6 +2171,7 @@ const MainView = ({
             rooms={rooms}
             guests={guests}
             monthMap={monthMap}
+            deals={deals}
             onClose={() => setIsRequestManagerOpen(false)}
             onAccept={(items) => {
               setPendingAcceptRequestIds(items.map((i) => i.requestId));

@@ -3,8 +3,7 @@ import BookingRequest from "../model/bookingRequestSchema";
 import Guest from "../model/guestSchema";
 import LastMinuteDeal from "../model/lastMinuteDealSchema";
 import Room from "../model/roomSchema";
-import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
-import { nightPrice } from "../shared/generated/util/nightPrice";
+import { requestPrice } from "../shared/generated/util/requestPrice";
 import { autoBookRequest } from "./autoBookRequest";
 import { unusedCredit } from "./guestCredit";
 import { redirectHost } from "./hostRedirect";
@@ -87,20 +86,15 @@ const findOpen = async (host: { _id: any; calendar?: any }, now: Date): Promise<
     const pending = r.status === "pending";
     let stay: OpenStay;
     if (pending) {
-      // Priced as booking it will price it (util/autoBookRequest), night by
-      // night by the shared rule (util/nightPrice): the guest's rate or the
-      // room's that night, Mon–Thu at its busy rate, the price the host set on
-      // the night where it counts, loyalty off the nights that are not deals.
-      // A $0 rate is family's, and stays $0.
-      const own = g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price;
-      const nights = Array.from({ length: r.duration }, (_, i) => addNights(start, i));
-      const loyaltyPerNight = Number(g?.loyaltyDiscountPerNight) || 0;
+      // Priced as booking it will price it (util/autoBookRequest), by the rule
+      // TiMag's Requests list and payments.loadAsked share.
       const setOn = new Map(deals.filter((d) => String(d.room) === String(r.room)).map((d) => [d.night as string, Number(d.price)] as const));
-      const priced = nights.map((n) => nightPrice(room ?? {}, n, setOn.get(n), typeof own === "number" ? own : null, loyaltyPerNight));
-      const dealCount = priced.filter((x) => x.deal).length;
-      const loyalty = loyaltyFee(loyaltyPerNight, r.duration - dealCount)?.amount ?? 0;
-      const owed = priced.reduce((s, x) => s + x.rate, 0) + loyalty;
-      stay = { id: "", room: room?.name ?? "Room", color: room?.color, start, nights: r.duration, guests: r.numberOfGuests, owed: round(owed) };
+      const owed = requestPrice({
+        room: room ?? {}, start, nights: r.duration, setOn: (n) => setOn.get(n),
+        ownRate: g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price,
+        loyaltyPerNight: g?.loyaltyDiscountPerNight,
+      });
+      stay = { id: "", room: room?.name ?? "Room", color: room?.color, start, nights: r.duration, guests: r.numberOfGuests, owed };
     } else {
       // The stay on hold that covers this night, in the room asked for or the
       // one the host moved them to. Covers, not starts: Book Rooms joins

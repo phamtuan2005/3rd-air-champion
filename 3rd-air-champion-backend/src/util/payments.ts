@@ -2,13 +2,14 @@ import { addDays, format } from "date-fns";
 import BookingRequest from "../model/bookingRequestSchema";
 import Day from "../model/daySchema";
 import Guest from "../model/guestSchema";
+import LastMinuteDeal from "../model/lastMinuteDealSchema";
 import Room from "../model/roomSchema";
 import Payment from "../model/paymentSchema";
 import PaymentPayer from "../model/paymentPayerSchema";
 import { dayResolvers } from "../graphql/resolvers/day";
 import { guestSignoff } from "../shared/generated/util/cleanerMessage";
 import { addNights, houseToday, keyOf } from "./houseNights";
-import { loyaltyFee } from "../shared/generated/util/loyaltyDiscount";
+import { requestPrice } from "../shared/generated/util/requestPrice";
 import { redirectHost } from "./hostRedirect";
 import { AskedFor, HandMarked, HeldGuest, HeldStay, KnownStay, nameFit, payable, payerKey, readPayment } from "./paymentMatch";
 import { AIRBNB_PAYOUT, PaymentText, PhoneMessage, paymentDedupeKey } from "./paymentText";
@@ -119,7 +120,7 @@ export const loadHeldGuests = async (host: { _id: any; calendar?: any }, now = n
  */
 export const loadAsked = async (host: { _id: any; calendar?: any }, now = new Date()): Promise<{ asked: AskedFor[]; paid: KnownStay[] }> => {
   const today = houseToday(now);
-  const [requests, rooms, people, days]: [any[], any[], any[], any[]] = await Promise.all([
+  const [requests, rooms, people, days, deals]: [any[], any[], any[], any[], any[]] = await Promise.all([
     BookingRequest.find({
       host: host._id,
       duration: { $gte: 1 }, // 0 nights is a wish-list request
@@ -128,7 +129,7 @@ export const loadAsked = async (host: { _id: any; calendar?: any }, now = new Da
         { status: "confirmed", createdAt: { $gte: new Date(now.getTime() - ASKED_BACK_DAYS * 24 * 60 * 60 * 1000) } },
       ],
     }).sort({ date: 1 }).lean(),
-    Room.find({ host: host._id }).select("name price").lean(),
+    Room.find({ host: host._id }).select("name price peakPrice").lean(),
     Guest.find({ host: redirectHost(String(host._id)) }).select("name alias phone pricing loyaltyDiscountPerNight").lean(),
     host.calendar
       ? Day.find({
@@ -142,6 +143,7 @@ export const loadAsked = async (host: { _id: any; calendar?: any }, now = new Da
           .sort({ date: 1 })
           .lean()
       : Promise.resolve([]),
+    LastMinuteDeal.find({ host: host._id, night: { $gte: today } }).lean(),
   ]);
   const booked = staysStarting(days, () => true);
   await takeOffCredit(host._id, [...new Set(booked.map((b) => String(b.guest._id)))], new Map(booked.map((b) => [b.key, b.stay])));
@@ -180,10 +182,16 @@ export const loadAsked = async (host: { _id: any; calendar?: any }, now = new Da
       if (!b) continue;
       stay = { ...b.stay, ...(b.held ? {} : { paid: true }) };
     } else {
-      // A $0 rate is family's, and stays $0.
-      const rate = Number(g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price ?? room?.price ?? 0);
-      const off = loyaltyFee(Number(g?.loyaltyDiscountPerNight) || 0, r.duration)?.amount ?? 0;
-      stay = { id: "", room: room?.name ?? "Room", start, nights: r.duration, owed: round(rate * r.duration + off), open: true };
+      // What booking it will charge, as the To Do prices it (util/openRequests).
+      // It was the room's Fri–Sun rate for every night, so the Mon–Thu total a
+      // guest was quoted and paid did not fit their own request.
+      const setOn = new Map(deals.filter((d) => String(d.room) === String(r.room)).map((d) => [d.night as string, Number(d.price)] as const));
+      const owed = requestPrice({
+        room: room ?? {}, start, nights: r.duration, setOn: (n) => setOn.get(n),
+        ownRate: g?.pricing?.find((x: any) => String(x.room) === String(r.room))?.price,
+        loyaltyPerNight: g?.loyaltyDiscountPerNight,
+      });
+      stay = { id: "", room: room?.name ?? "Room", start, nights: r.duration, owed, open: true };
     }
     const key = `${phoneKey(r.guestPhone)}|${keyOf(r.createdAt)}`;
     const at = new Date(r.createdAt).getTime();
