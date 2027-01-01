@@ -32,7 +32,7 @@ import DetailsModal from "./GuestView/DetailsModal";
 import { holdBookingNights, updateBookingGuest, updateBookingAirbnbPrice, updateBookingReserved, updateUnbookGuest } from "../../../util/bookingOperations";
 import { fetchAssignments, fetchCleaners, CleaningAssignmentType, CleanerType } from "../../../util/cleanerOperations";
 import { fetchSentReminders } from "../../../util/reminderOperations";
-import { CLEANING_FORECAST_DAYS, PLAN_DAYS_MAX, getCleaningForecast, getFullyBookedReach, isStaleCleaning } from "../../../util/cleaningTasks";
+import { CLEANING_FORECAST_DAYS, PLAN_DAYS_MAX, countDaysNeedingHours, getCleaningForecast, getFullyBookedReach, hoursWindowStart } from "../../../util/cleaningTasks";
 import { fetchHost, updateCleanPlanDays } from "../../../util/hostOperations";
 import UnbookingConfirmation from "./GuestView/UnbookingConfirmation";
 import ToDoList from "./ToDoList";
@@ -630,35 +630,22 @@ const MainView = ({
   );
   const effectivePlanDays = planReach ?? planDays;
 
-  // Clean button badges, refetched when the Clean modal opens/closes:
+  // Clean button badges, refetched when Clean opens/closes, and Staffing too —
+  // approving a cleaner's hours there records them here:
   //  • cleanTodoCount       = finished cleanings (<= today) still needing hours
-  //                           logged (per cleaner-day, matches Clean → Hours)
+  //                           logged (per cleaner-day, the count on Clean → Hours)
   //  • cleanUnassignedCount = upcoming forecast cleanings (the Plan tab's own
   //                           window, planDays) with no cleaner assigned yet
   //                           (matches Clean → Plan "Unassigned")
   useEffect(() => {
     if (!hostId || !token) return;
-    const monthStart = `${format(startOfToday(), "yyyy-MM")}-01`;
     const todayStr = format(startOfToday(), "yyyy-MM-dd");
     const end = format(addDays(startOfToday(), effectivePlanDays), "yyyy-MM-dd");
-    // Shared with Clean → Hours and the calendar's day sheet, so the badge
-    // counts the same cleaner-days those show rather than orphaned ones.
-    const isStale = (roomId: string, morningKey: string) =>
-      isStaleCleaning(monthMap, roomId, morningKey);
-    fetchAssignments(hostId, monthStart, end, token)
+    fetchAssignments(hostId, hoursWindowStart(startOfToday()), end, token)
       .then((assigns) => {
-        const days = new Set<string>();
-        assigns.forEach((a) => {
-          if (
-            a.date <= todayStr &&
-            a.hours == null &&
-            a.cleaner &&
-            a.room &&
-            !isStale(a.room.id, a.date)
-          )
-            days.add(`${a.cleaner.id}|${a.date}`);
-        });
-        setCleanTodoCount(days.size);
+        // The Hours tab's own rule over the Hours tab's own days, so the badge
+        // can never ask for something that tab does not show.
+        setCleanTodoCount(countDaysNeedingHours(assigns, monthMap, todayStr));
 
         let unassigned = 0;
         getCleaningForecast(monthMap, effectivePlanDays).forEach((day) =>
@@ -679,7 +666,7 @@ const MainView = ({
         setCleanUnassignedCount(0);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostId, token, isCleanersOpen, monthMap, effectivePlanDays]);
+  }, [hostId, token, isCleanersOpen, isStaffingOpen, monthMap, effectivePlanDays]);
 
   // Hours submitted from TiWork and not yet ruled on — the Staffing badge.
   // Refetched when the panel opens AND when it closes, so approving the last

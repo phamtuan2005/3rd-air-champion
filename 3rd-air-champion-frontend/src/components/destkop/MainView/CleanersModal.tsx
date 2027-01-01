@@ -21,6 +21,8 @@ import {
   isStaleCleaning as isStale,
   ARRIVAL_LOOKAHEAD_NIGHTS,
   chooseHeadcount,
+  cleaningsNeedingHours,
+  hoursWindowStart,
 } from "../../../util/cleaningTasks";
 import { generateAvatar } from "../../../util/avatarGen";
 import CleanerAvatarBase from "../../shared/CleanerAvatar";
@@ -798,16 +800,6 @@ const CleanersModal = ({ hostId, token, monthMap, rooms, initialTab, focusCleane
   const checkoutRoomsOn = (day: string) =>
     new Set(getCheckoutsOn(monthMap, day).map((b) => b.room!.id));
 
-  // "This room definitely did NOT turn over that morning." Only answerable when
-  // the previous night is actually loaded — monthMap holds one month, so a July
-  // date viewed in August has no bookings to judge by, and absence of evidence
-  // must not delete a real cleaning from the list.
-  const knownNoCheckout = (day: string, roomId: string) => {
-    const prevNight = format(addDays(new Date(day + "T00:00:00"), -1), "yyyy-MM-dd");
-    if (!monthMap.has(prevNight)) return false; // can't tell — keep it
-    return !checkoutRoomsOn(day).has(roomId);
-  };
-
   // ── Correcting what was actually cleaned ──
   // The plan is not always what happened: an outage, a phone left at home, or a
   // swap agreed in person means a cleaner did a room TiMag never assigned them.
@@ -883,8 +875,7 @@ const CleanersModal = ({ hostId, token, monthMap, rooms, initialTab, focusCleane
     // Three horizons, and the window is the widest of them: the month for hours
     // and pay, the fortnight for the fixed schedule, and the plan for whatever
     // the host has set it to.
-    const thisMonday = format(startOfWeek(startOfToday(), { weekStartsOn: WEEK_STARTS_ON }), "yyyy-MM-dd");
-    const start = thisMonday < `${monthKey}-01` ? thisMonday : `${monthKey}-01`;
+    const start = hoursWindowStart(startOfToday());
     const fortnightEnd = format(
       addDays(startOfWeek(startOfToday(), { weekStartsOn: WEEK_STARTS_ON }), 13),
       "yyyy-MM-dd",
@@ -924,8 +915,6 @@ const CleanersModal = ({ hostId, token, monthMap, rooms, initialTab, focusCleane
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hostId, token, planDays, monthKey]);
 
-  // Past (or today's) cleanings whose hours haven't been recorded yet — excluding
-  // stale ones (a room a continuous stay absorbed still needs no cleaning).
   // Cleaner-days that already carry a recorded total. A day's hours live on ONE
   // of its rooms (the rest hold 0), so "recorded" is a property of the DAY, not
   // of each row — a room added after the day was saved arrives with hours null
@@ -974,24 +963,9 @@ const CleanersModal = ({ hostId, token, monthMap, rooms, initialTab, focusCleane
     );
   }, [assignments, monthMap, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const needHours = assignments.filter(
-    (a) =>
-      a.date <= todayKey &&
-      a.hours == null &&
-      a.cleaner &&
-      a.room &&
-      !isStaleCleaning(a.room.id, a.date) &&
-      // Without this the day showed as pending AND recorded at once, and saving
-      // the pending card wrote only the null rows — leaving the existing total
-      // in place and inflating the day's pay.
-      !recordedDayKeys.has(`${a.cleaner.id}|${a.date}`) &&
-      // The auto-planner drafts PROBABLE gap turnovers. When the last-minute
-      // sale never happened the assignment survives with no checkout behind it,
-      // and asking the host to record hours for a cleaning that never occurred
-      // is how invented pay gets entered. Hidden, not deleted — if the booking
-      // shows up later the assignment reappears on its own.
-      !knownNoCheckout(a.date, a.room.id),
-  );
+  // Past (or today's) cleanings whose hours haven't been recorded yet. The rule
+  // lives in cleaningTasks because the number on Clean counts the same list.
+  const needHours = cleaningsNeedingHours(assignments, monthMap, todayKey);
 
   // A cleaner reports ONE daily total, not a figure per room — group the
   // finished cleanings by cleaner + date so the host enters a single number.
