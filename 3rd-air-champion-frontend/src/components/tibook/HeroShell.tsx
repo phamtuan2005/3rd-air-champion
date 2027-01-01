@@ -236,6 +236,15 @@ const HeroShell = ({
   // In the order TiBook gives (roomsForGuest: a returning guest's rooms
   // first, then by price) — not re-sorted here, or their rooms would sink.
   const activeRooms = useMemo(() => rooms.filter((r) => r.active), [rooms]);
+  // The host's set prices by room and night, for the month's prices, as the
+  // classic calendar gets them from TiBook. Hero's calendar was given none, so
+  // the deals strip said "Cozy $45 tomorrow" over a $55 in that night's cell
+  // (host, 2026-12-31: "It is inconsistent", then "Same" after the fix missed
+  // this calendar).
+  const setPrices = useMemo(
+    () => new Map((deals ?? []).map((d) => [`${d.room}|${d.night}`, d.price] as const)),
+    [deals],
+  );
 
   // The rooms the month is about — the same Set the classic banner toggles.
   const picked = selectedRoomIds ?? new Set<string>();
@@ -1027,6 +1036,7 @@ const HeroShell = ({
             reservedMap={reservedMap}
             myRates={myRates}
             loyaltyPerNight={loyaltyPerNight}
+            setPrices={setPrices}
             scrollToTodayTrigger={scrollToTodayTrigger}
             onTodayInViewChange={onTodayInViewChange}
             scrollToMonthTrigger={scrollToMonthTrigger}
