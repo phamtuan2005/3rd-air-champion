@@ -78,6 +78,15 @@ describe("splitReviews", () => {
     expect(await splitReviews(lines, undefined, client)).toHaveLength(2);
   });
 
+  it("keeps two guests' reviews in the same words, pages apart, and neither again from the overlap", async () => {
+    const lines = Array.from({ length: 4000 }, (_, i) => `line ${i} ${"x".repeat(20)}`).join("\n");
+    const great = (guestName: string) => ({ guestName, stars: 5, when: "", text: "Great" });
+    // Part three reads Ana's again, once with the name lost at the cut.
+    const client = fake([{ reviews: [great("Hakim")] }, { reviews: [great("Ana")] }, { reviews: [great(""), great("Ana")] }]);
+    const out = await splitReviews(lines, undefined, client);
+    expect(out.map((r) => r.guestName)).toEqual(["Hakim", "Ana"]);
+  });
+
   it("does not believe a star count outside 1–5 or a month that is not a month", async () => {
     const client = fake([
       {

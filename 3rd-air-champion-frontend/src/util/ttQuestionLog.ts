@@ -1,4 +1,5 @@
 import axios from "axios";
+import { format, parseISO } from "date-fns";
 import { getToken } from "./authSession";
 import { scrub, TTAnswer, TTCategory, TTReviews } from "./askTT";
 import { shouldCountVisit } from "./tibookVisitOperations";
@@ -182,9 +183,34 @@ export interface ReviewEntryInput {
 
 export const MAX_REVIEW_CHARS = 2000;
 
-export const addReviewEntry = async (entry: ReviewEntryInput): Promise<{ added: boolean }> => {
+// The review a new one was taken for. Absent from a server not yet updated.
+export interface ReviewOnFile {
+  guestName: string;
+  stayDate: string;
+  reviewMonth: string;
+}
+
+export const addReviewEntry = async (entry: ReviewEntryInput): Promise<{ added: boolean; onFile?: ReviewOnFile }> => {
   const response = await axios.post(`${BACKEND_ENDPOINT}/tt-host/reviews/entry`, entry, authed());
-  return { added: response.data?.added === true };
+  return { added: response.data?.added === true, onFile: response.data?.onFile };
+};
+
+/**
+ * Why a review was not added, naming the one it was taken for. "That review is
+ * already on file" left the host no way to see it was ANOTHER guest's "Great"
+ * (host, 2027-01-01). One on file with no name may still be someone else's, so
+ * that says how to tell the two apart.
+ */
+export const alreadyOnFile = (roomName: string, onFile?: ReviewOnFile): string => {
+  if (!onFile) return `That review is already on file for ${roomName} — not added again.`;
+  const first = onFile.guestName.trim().split(/\s+/)[0];
+  const when = onFile.stayDate
+    ? ` (stay from ${format(parseISO(onFile.stayDate), "MMM d, yyyy")})`
+    : onFile.reviewMonth
+      ? ` (${format(parseISO(`${onFile.reviewMonth}-01`), "MMMM yyyy")})`
+      : "";
+  if (first) return `${first}'s review in these words is already on file for ${roomName}${when} — not added again.`;
+  return `A review in these words is already on file for ${roomName}${when}, with no guest's name — not added again. If it is someone else's, add their name to it, then add this one.`;
 };
 
 export interface ReviewEntryRow {

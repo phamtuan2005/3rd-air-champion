@@ -6,8 +6,19 @@ import TTQuestion from "../model/ttQuestionSchema";
 import TTReviews from "../model/ttReviewsSchema";
 import TTReviewSource from "../model/ttReviewSourceSchema";
 import TTReviewEntry from "../model/ttReviewEntrySchema";
-import { fileBlock, latestFromEntries, MAX_ENTRY_CHARS, newestFirst, roomTextsFromEntries, saveEntry, withoutBlock } from "../util/reviewEntries";
-import { occurrenceKey, occurrences, splitReviews, SplitReview } from "../util/reviewSplit";
+import {
+  EntryInput,
+  fileBlock,
+  latestFromEntries,
+  MAX_ENTRY_CHARS,
+  newestFirst,
+  pageOnFile,
+  roomTextsFromEntries,
+  saveEntry,
+  savePage,
+  withoutBlock,
+} from "../util/reviewEntries";
+import { splitReviews, SplitReview } from "../util/reviewSplit";
 import { latestPerRoom, lowReviews, roomAverages, ReviewRow, topicMentions } from "../util/reviewStats";
 import { cleanerLeads } from "../util/reviewCleaners";
 import { parseReviewSearch, starsFit } from "../util/reviewSearch";
@@ -170,8 +181,9 @@ router.post("/reviews/upload", async (req: Request, res: any) => {
 //
 // Kept twice, on purpose: as its own record (guest, stay, stars — the part a
 // complaint or a 5-star reward is traced through) and appended to the room's
-// review file, which is what drafting and Ask TiMag read. The same words pasted
-// again are skipped, not added twice.
+// review file, which is what drafting and Ask TiMag read. The same review pasted
+// again is skipped, not added twice; another guest's in the same words is kept
+// (util/reviewMatch).
 router.post("/reviews/entry", async (req: Request, res: any) => {
   const hostId = hostOf(req);
   try {
@@ -204,7 +216,7 @@ router.post("/reviews/entry", async (req: Request, res: any) => {
       guest = String(guestId);
     }
 
-    const { added } = await saveEntry(
+    const { added, onFile } = await saveEntry(
       hostId,
       {
         roomId: String(roomId),
@@ -221,7 +233,7 @@ router.post("/reviews/entry", async (req: Request, res: any) => {
     // What guests see changed: put it into TiBook's other languages, in
     // the background (util/reviewTranslate).
     translateReviewsSoon(hostId);
-    res.status(200).json(added ? { added: true } : { added: false, duplicate: true });
+    res.status(200).json(added ? { added: true } : { added: false, duplicate: true, onFile });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -245,6 +257,17 @@ interface SplitJob {
 const splitJobs = new Map<string, SplitJob>();
 const JOB_TTL_MS = 60 * 60 * 1000;
 const jobKey = (host: string, room: string) => `${host}:${room}`;
+// A split's reviews as they would be kept: what the preview marks and what Add
+// saves are worked out from the same rows.
+const asEntries = (roomId: string, reviews: SplitReview[]): EntryInput[] =>
+  reviews.map((r) => ({
+    roomId,
+    guestName: r.guestName,
+    stayDate: "",
+    reviewMonth: r.month,
+    stars: r.stars,
+    text: r.text.slice(0, MAX_ENTRY_CHARS),
+  }));
 const sweepJobs = () => {
   const cutoff = Date.now() - JOB_TTL_MS;
   for (const [k, j] of splitJobs) if (j.at < cutoff) splitJobs.delete(k);
@@ -300,8 +323,8 @@ router.post("/reviews/split", async (req: Request, res: any) => {
 });
 
 // Where the split has got to, and — once ready — what it found, each marked if
-// the same words are already on file for the room (the host sees what an Add all
-// would skip before pressing it).
+// it is already on file for the room (the host sees what an Add all would skip
+// before pressing it).
 router.get("/reviews/split/:roomId", async (req: Request, res: any) => {
   const hostId = hostOf(req);
   try {
@@ -311,10 +334,7 @@ router.get("/reviews/split/:roomId", async (req: Request, res: any) => {
     if (job.status !== "ready") {
       return res.status(200).json({ status: job.status, done: job.done, total: job.total, error: job.error });
     }
-    const have = new Set(
-      (await TTReviewEntry.find({ host: hostId, room: req.params.roomId }, { hash: 1 }).lean()).map((e: any) => e.hash),
-    );
-    const copy = occurrences(job.reviews.map((r) => r.text));
+    const onFile = await pageOnFile(hostId, req.params.roomId, asEntries(req.params.roomId, job.reviews));
     res.status(200).json({
       status: "ready",
       done: job.done,
@@ -325,7 +345,7 @@ router.get("/reviews/split/:roomId", async (req: Request, res: any) => {
         month: r.month,
         when: r.when,
         snippet: r.text.slice(0, 160),
-        onFile: have.has(occurrenceKey(r.text, copy[i])),
+        onFile: onFile[i],
       })),
     });
   } catch (error: any) {
@@ -353,30 +373,14 @@ router.post("/reviews/split/:roomId/add", async (req: Request, res: any) => {
       const k = String(g.name ?? "").trim().toLowerCase();
       if (k) byName.set(k, [...(byName.get(k) ?? []), String(g._id)]);
     }
-    let added = 0;
-    let skipped = 0;
-    const copy = occurrences(job.reviews.map((r) => r.text));
-    for (const [i, r] of job.reviews.entries()) {
-      const ids = byName.get(r.guestName.trim().toLowerCase()) ?? [];
-      const { added: ok } = await saveEntry(
-        hostId,
-        {
-          roomId,
-          guest: ids.length === 1 ? ids[0] : undefined,
-          guestName: r.guestName,
-          stayDate: "",
-          reviewMonth: r.month,
-          stars: r.stars,
-          text: r.text.slice(0, MAX_ENTRY_CHARS),
-          occurrence: copy[i],
-        },
-        // The reviews came OUT of the room's file; writing them back would
-        // put each in it twice.
-        { appendToFile: false },
-      );
-      if (ok) added++;
-      else skipped++;
-    }
+    const { added, skipped } = await savePage(
+      hostId,
+      roomId,
+      asEntries(roomId, job.reviews).map((e) => {
+        const ids = byName.get(e.guestName.trim().toLowerCase()) ?? [];
+        return ids.length === 1 ? { ...e, guest: ids[0] } : e;
+      }),
+    );
     splitJobs.delete(key);
     // The page was only the way in: its reviews are on record now, each on its
     // own, so the page is cleared — the reviewers' words are kept once. The
@@ -572,7 +576,8 @@ router.get("/reviews/entry/:id", async (req: Request, res: any) => {
 //
 // The duplicate key (`hash`) is left as it was: it is what stops the same
 // review being added twice when the page is pasted again, and that page still
-// carries the words as first saved.
+// carries the words as first saved. The NAME as first saved is kept beside the
+// corrected one for the same reason (postedName), since the name now counts too.
 router.patch("/reviews/entry/:id", async (req: Request, res: any) => {
   const hostId = hostOf(req);
   try {
@@ -605,7 +610,11 @@ router.patch("/reviews/entry/:id", async (req: Request, res: any) => {
       stayDate,
       text,
     };
-    await TTReviewEntry.updateOne({ _id: entry._id, host: hostId }, { $set: next });
+    const renamed = entry.guestName && !entry.postedName && entry.guestName !== next.guestName;
+    await TTReviewEntry.updateOne(
+      { _id: entry._id, host: hostId },
+      { $set: { ...next, ...(renamed ? { postedName: entry.guestName } : {}) } },
+    );
 
     // Old reviews were also written into the room's file; keep that copy in
     // step, and only by swapping the exact block the form wrote.

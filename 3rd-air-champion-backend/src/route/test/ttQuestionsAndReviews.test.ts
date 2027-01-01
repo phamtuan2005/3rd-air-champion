@@ -8,6 +8,7 @@ import TTQuestion from "../../model/ttQuestionSchema";
 import TTReviews from "../../model/ttReviewsSchema";
 import TTReviewSource from "../../model/ttReviewSourceSchema";
 import TTReviewEntry from "../../model/ttReviewEntrySchema";
+import { reviewSummaryFor, roomRatingsFor } from "../../util/reviewSummary";
 import Guest from "../../model/guestSchema";
 import Cleaner from "../../model/cleanerSchema";
 import CleaningAssignment from "../../model/cleaningAssignmentSchema";
@@ -415,8 +416,39 @@ describe("review summaries", () => {
     const app = signedInAs({ hostId: host, role: "Host" });
     await request(app).post("/tt-host/reviews/entry").send({ roomId: king, text: "Great  stay!" });
     const again = await request(app).post("/tt-host/reviews/entry").send({ roomId: king, text: "great stay!  " });
-    expect(again.body).toEqual({ added: false, duplicate: true });
+    expect(again.body).toMatchObject({ added: false, duplicate: true });
     expect(await TTReviewEntry.countDocuments({ host })).toBe(1);
+  });
+
+  // Hakim's "Great" on Cozy was refused because an earlier guest had also
+  // written "Great" (host, 2027-01-01): only the room and the words were
+  // compared. These pin both halves — another guest's or another stay's review
+  // is kept, and the same one is still refused.
+  it("keeps two guests' reviews that say the same words, and still refuses either one again", async () => {
+    const host = String((await createMockHost("same-words@example.com"))._id);
+    const cozy = String((await roomFor(host, "Cozy"))._id);
+    const app = signedInAs({ hostId: host, role: "Host" });
+    const ana = { roomId: cozy, guestName: "Ana", stayDate: "2026-11-02", reviewMonth: "2026-11", stars: 4, text: "Great" };
+    const hakim = { roomId: cozy, guestName: "Hakim", stayDate: "2026-12-31", reviewMonth: "2027-01", stars: 5, text: "Great" };
+    const add = async (body: object) => (await request(app).post("/tt-host/reviews/entry").send(body)).body;
+    expect(await add(ana)).toEqual({ added: true });
+    expect(await add(hakim)).toEqual({ added: true });
+    expect(await add({ ...hakim, text: " great " })).toMatchObject({ added: false, duplicate: true });
+    // The refusal says whose it was taken for.
+    expect(await add(ana)).toEqual({
+      added: false,
+      duplicate: true,
+      onFile: { guestName: "Ana", stayDate: "2026-11-02", reviewMonth: "2026-11" },
+    });
+
+    // Both are counted, in the numbers TiBook shows too.
+    const kept: any[] = await TTReviewEntry.find({ host, room: cozy }).sort({ stayDate: 1 }).lean();
+    expect(kept.map((e) => [e.guestName, e.text])).toEqual([
+      ["Ana", "Great"],
+      ["Hakim", "Great"],
+    ]);
+    expect(await reviewSummaryFor(host)).toEqual({ count: 2, average: 4.5 });
+    expect(await roomRatingsFor(host)).toEqual({ [cozy]: { average: 4.5, count: 2 } });
   });
 
   it("refuses a review for another host's room or guest, an over-long one, and bad stars", async () => {
@@ -568,6 +600,49 @@ describe("review summaries", () => {
     expect(again.reviews.map((r: any) => r.onFile)).toEqual([true, true, true]);
     expect((await request(app).post(`/tt-host/reviews/split/${king}/add`)).body).toEqual({ added: 0, skipped: 3 });
     expect(await TTReviewEntry.countDocuments({ host, room: king })).toBe(3);
+  });
+
+  it("adds the new guest's review from a page, not a second copy of the one already on file in the same words", async () => {
+    const host = String((await createMockHost("split-same-words@example.com"))._id);
+    const cozy = String((await roomFor(host, "Cozy"))._id);
+    const app = signedInAs({ hostId: host, role: "Host" });
+    await request(app).post("/tt-host/reviews/entry").send({ roomId: cozy, guestName: "Ana", reviewMonth: "2026-11", stars: 4, text: "Great" });
+    // The name since corrected: the page still says the old one.
+    const ana: any = await TTReviewEntry.findOne({ host, room: cozy }).lean();
+    await request(app).patch(`/tt-host/reviews/entry/${ana._id}`).send({ guestName: "Anna Lee", reviewMonth: "2026-11", stars: 4, text: "Great" });
+    setReviewSplitter(async () => [
+      { guestName: "Hakim", stars: 5, month: "2026-12", when: "1 week ago", text: "Great" },
+      { guestName: "Ana", stars: 4, month: "2026-11", when: "November 2026", text: "Great" },
+    ]);
+    const split = async () => {
+      await keep(host, cozy, "raw");
+      await request(app).post("/tt-host/reviews/split").send({ roomId: cozy });
+      let preview: any = {};
+      await waitFor(async () => {
+        preview = (await request(app).get(`/tt-host/reviews/split/${cozy}`)).body;
+        return preview.status === "ready";
+      });
+      const marked = preview.reviews.map((r: any) => r.onFile);
+      return { marked, ...(await request(app).post(`/tt-host/reviews/split/${cozy}/add`)).body };
+    };
+    expect(await split()).toEqual({ marked: [false, true], added: 1, skipped: 1 });
+    expect(await split()).toEqual({ marked: [true, true], added: 0, skipped: 2 });
+    const names = (await TTReviewEntry.find({ host, room: cozy }).lean()).map((e: any) => e.guestName).sort();
+    expect(names).toEqual(["Anna Lee", "Hakim"]);
+  });
+
+  it("keeps one when the same review is sent twice at once", async () => {
+    const host = String((await createMockHost("same-moment@example.com"))._id);
+    const cozy = String((await roomFor(host, "Cozy"))._id);
+    const app = signedInAs({ hostId: host, role: "Host" });
+    // The index is what settles it; a test database builds it in the background.
+    await TTReviewEntry.init();
+    const body = { roomId: cozy, guestName: "Hakim", stayDate: "2026-12-31", stars: 5, text: "Great" };
+    const send = () => request(app).post("/tt-host/reviews/entry").send(body);
+    const both = await Promise.all([send(), send()]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(both.filter((r) => r.body.added)).toHaveLength(1);
+    expect(await TTReviewEntry.countDocuments({ host })).toBe(1);
   });
 
   it("does not guess which guest a first name is when two on the list share it", async () => {

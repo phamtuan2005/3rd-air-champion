@@ -1,7 +1,8 @@
 import TTReviewEntry from "../model/ttReviewEntrySchema";
 import TTReviewSource from "../model/ttReviewSourceSchema";
 import { LatestReview, MAX_TOTAL_PASTE } from "./reviewDraft";
-import { occurrenceKey } from "./reviewSplit";
+import { onFileFromPage, ReviewIdentity, sameReview } from "./reviewMatch";
+import { hashOf, occurrenceKey } from "./reviewSplit";
 
 // One guest's review, kept as its own record — the one place that does it, used
 // by the form (one review typed in) and by the splitter (a whole page found in a
@@ -21,8 +22,6 @@ export interface EntryInput {
   reviewMonth: string;
   stars: number | null;
   text: string;
-  /** Which copy of these words in the room this is (see occurrenceKey). 0 unless a page holds it twice. */
-  occurrence?: number;
 }
 
 /**
@@ -69,30 +68,94 @@ export const withoutBlock = (file: string, block: string): string | null => {
   return null;
 };
 
-/**
- * Keeps the review unless the same words are already on file for that room.
- *
- * `appendToFile` also adds it to the end of the room's review file (what drafting
- * and Ask TiMag read). The form wants that; the splitter does NOT, because it
- * reads its reviews OUT of that file — appending them back would write every
- * review twice.
- */
-export const saveEntry = async (hostId: string, e: EntryInput, opts: { appendToFile: boolean }): Promise<{ added: boolean }> => {
-  const hash = occurrenceKey(e.text, e.occurrence ?? 0);
-  if (await TTReviewEntry.exists({ host: hostId, room: e.roomId, hash })) return { added: false };
+// A room's reviews on record, with what says whether two in the same words are
+// one review. Read whole: a room has a couple of hundred, and the words on
+// record can be looked up only by reading them (see inTheseWords).
+const onRecord = (hostId: string, roomId: string): Promise<any[]> =>
+  TTReviewEntry.find(
+    { host: hostId, room: roomId },
+    { hash: 1, text: 1, guest: 1, guestName: 1, postedName: 1, stayDate: 1, reviewMonth: 1, createdAt: 1 },
+  ).lean() as any;
 
-  await TTReviewEntry.create({
-    host: hostId,
-    room: e.roomId,
-    ...(e.guest ? { guest: e.guest } : {}),
-    guestName: e.guestName,
-    stayDate: e.stayDate,
-    reviewMonth: e.reviewMonth,
-    ...(e.stars != null ? { stars: e.stars } : {}),
-    text: e.text,
-    hash,
-    inFile: opts.appendToFile,
-  });
+// Those in the same words — as first saved (the hash) or as they read now. An
+// edit keeps the hash, so a review whose words the host corrected is found
+// under both.
+const inTheseWords = (rows: any[], text: string) => {
+  const h = hashOf(text);
+  return rows.filter((r) => String(r.hash).split("#")[0] === h || hashOf(String(r.text ?? "")) === h);
+};
+
+const identity = (r: any): ReviewIdentity => ({
+  ...(r.guest ? { guest: String(r.guest) } : {}),
+  guestName: r.guestName ?? "",
+  postedName: r.postedName ?? "",
+  stayDate: r.stayDate ?? "",
+  reviewMonth: r.reviewMonth ?? "",
+  createdAt: r.createdAt ?? null,
+});
+
+/** The first key for these words not in `taken`: the bare hash, else the next copy's. */
+const freeKey = (taken: Set<string>, text: string) => {
+  let n = 0;
+  while (taken.has(occurrenceKey(text, n))) n++;
+  return occurrenceKey(text, n);
+};
+
+// False when that key was taken in the meantime — the unique index on it is
+// what stops two requests at once (a double tap) saving the review twice.
+const create = async (hostId: string, e: EntryInput, hash: string, inFile: boolean): Promise<boolean> => {
+  try {
+    await TTReviewEntry.create({
+      host: hostId,
+      room: e.roomId,
+      ...(e.guest ? { guest: e.guest } : {}),
+      guestName: e.guestName,
+      stayDate: e.stayDate,
+      reviewMonth: e.reviewMonth,
+      ...(e.stars != null ? { stars: e.stars } : {}),
+      text: e.text,
+      hash,
+      inFile,
+    });
+    return true;
+  } catch (error: any) {
+    if (error?.code === 11000) return false;
+    throw error;
+  }
+};
+
+/** Whose review is already there, so the host can see which one it was taken for. */
+export interface OnFile {
+  guestName: string;
+  stayDate: string;
+  reviewMonth: string;
+}
+
+/**
+ * Keeps ONE review, typed or pasted into the form, unless it is already on file
+ * for that room: the same words AND nothing to say it is another guest's or
+ * another stay's (util/reviewMatch has the rule).
+ *
+ * `appendToFile` also adds it to the end of the room's review file, which
+ * drafting and Ask TiMag once read.
+ */
+export const saveEntry = async (
+  hostId: string,
+  e: EntryInput,
+  opts: { appendToFile: boolean },
+): Promise<{ added: boolean; onFile?: OnFile }> => {
+  let added = false;
+  // Again only when another request took the key first: what it saved is on
+  // file now, and may be this very review.
+  for (let tries = 0; !added; tries++) {
+    const rows = await onRecord(hostId, e.roomId);
+    const there = inTheseWords(rows, e.text).map(identity).find((k) => sameReview(k, e, e.text));
+    if (there) {
+      return { added: false, onFile: { guestName: there.guestName, stayDate: there.stayDate, reviewMonth: there.reviewMonth } };
+    }
+    added = await create(hostId, e, freeKey(new Set(rows.map((r) => r.hash)), e.text), opts.appendToFile);
+    if (!added && tries >= 4) throw new Error("That review didn't save. Try again.");
+  }
 
   if (opts.appendToFile) {
     const block = fileBlock(e);
@@ -107,6 +170,53 @@ export const saveEntry = async (hostId: string, e: EntryInput, opts: { appendToF
     }
   }
   return { added: true };
+};
+
+const pagePlan = (rows: any[], page: EntryInput[]): boolean[] => {
+  const byWords = new Map<string, number[]>();
+  page.forEach((e, i) => byWords.set(hashOf(e.text), [...(byWords.get(hashOf(e.text)) ?? []), i]));
+  const onFile = page.map(() => false);
+  for (const at of byWords.values()) {
+    const text = page[at[0]].text;
+    onFileFromPage(at.map((i) => page[i]), inTheseWords(rows, text).map(identity), text).forEach((v, j) => {
+      onFile[at[j]] = v;
+    });
+  }
+  return onFile;
+};
+
+/** Which reviews of a split page the room already has — the preview, and by the same rule what Add skips. */
+export const pageOnFile = async (hostId: string, roomId: string, page: EntryInput[]): Promise<boolean[]> =>
+  pagePlan(await onRecord(hostId, roomId), page);
+
+/**
+ * Keeps what a split page holds that is not on file yet. Looked at as a whole,
+ * not one review at a time: each review on file accounts for one on the page.
+ * Never written to the room's file — that is where these came from.
+ *
+ * The keys are all chosen before the first is saved, so Add pressed twice at
+ * once chooses the same ones and the index lets only one of the two in.
+ */
+export const savePage = async (
+  hostId: string,
+  roomId: string,
+  page: EntryInput[],
+): Promise<{ added: number; skipped: number }> => {
+  const rows = await onRecord(hostId, roomId);
+  const onFile = pagePlan(rows, page);
+  const taken = new Set<string>(rows.map((r) => r.hash));
+  const keys = page.map((e, i) => {
+    if (onFile[i]) return null;
+    const key = freeKey(taken, e.text);
+    taken.add(key);
+    return key;
+  });
+  let added = 0;
+  for (const [i, e] of page.entries()) {
+    const key = keys[i];
+    if (key && (await create(hostId, e, key, false))) added++;
+  }
+  return { added, skipped: page.length - added };
 };
 
 /**

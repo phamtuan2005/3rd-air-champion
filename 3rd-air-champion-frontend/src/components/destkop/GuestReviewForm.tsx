@@ -11,6 +11,7 @@ import ReviewEntryItem from "./ReviewEntryItem";
 import RoomBadge from "../shared/RoomBadge";
 import {
   addReviewEntry,
+  alreadyOnFile,
   fetchReviewEntries,
   fetchReviewStay,
   MAX_REVIEW_CHARS,
@@ -283,7 +284,7 @@ const GuestReviewForm = ({
       // Nguyen" on the list, which a name match alone would miss.
       const fromStay = found && found !== "none" && stayAuto.current ? found.guestId : undefined;
       const guestId = fromStay ?? guests.find((g) => g.name.trim().toLowerCase() === name.toLowerCase())?.id;
-      const { added } = await addReviewEntry({
+      const { added, onFile } = await addReviewEntry({
         roomId: targetRoomId,
         guestId,
         guestName: name || undefined,
@@ -307,7 +308,7 @@ const GuestReviewForm = ({
         if (targetRoomId !== roomId) onRoomChange?.(targetRoomId);
         onAdded();
       } else {
-        setNote(`That review is already on file for ${target.name} — not added again.`);
+        setNote(alreadyOnFile(target.name, onFile));
       }
     } catch (e: any) {
       setNote(e?.response?.data?.error ?? "That didn't save. Check the connection and try again.");
