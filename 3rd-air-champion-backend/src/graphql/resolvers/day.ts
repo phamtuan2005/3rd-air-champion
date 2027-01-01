@@ -2,6 +2,9 @@ import Day from "../../model/daySchema";
 import Room from "../../model/roomSchema";
 import Calendar from "../../model/calendarSchema";
 import Guest from "../../model/guestSchema";
+import LastMinuteDeal from "../../model/lastMinuteDealSchema";
+import { NIGHT_FEE_LABELS, nightFees } from "../../util/nightFees";
+import { LOYALTY_FEE_LABEL } from "../../shared/generated/util/loyaltyDiscount";
 import { phoneRegex } from "../../util/usPhone";
 import { GraphQLDate } from "graphql-scalars";
 import mongoose from "mongoose";
@@ -26,6 +29,14 @@ import { splitStay } from "../../util/holdSplit";
 import { reservationCode, reservationMatch, sameReservation } from "../../util/reservationCode";
 import { keepStay, oneAirbnbStay } from "../../util/cancelledStays";
 import BookingRequest from "../../model/bookingRequestSchema";
+
+/** `count` night keys from `first`, yyyy-MM-dd. */
+const nightKeys = (first: string, count: number): string[] =>
+  Array.from({ length: count }, (_, i) => new Date(Date.parse(`${first}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
+
+/** The prices the host set on this room on those nights (model/lastMinuteDealSchema). */
+const setPricesOn = async (room: any, nights: string[]): Promise<Map<string, number>> =>
+  new Map((await LastMinuteDeal.find({ room, night: { $in: nights } }).lean()).map((x) => [x.night, Number(x.price)] as const));
 
 export const dayResolvers = {
   Date: GraphQLDate,
@@ -433,7 +444,7 @@ export const dayResolvers = {
     },
     bookDays: async (
       _: unknown,
-      { calendar, date, guest, isAirBnB, numberOfGuests, room, duration, reserved }: any
+      { calendar, date, guest, isAirBnB, numberOfGuests, room, duration, reserved, byNight }: any
     ) => {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const localDate = toZonedTime(date.split("T")[0], timeZone);
@@ -473,6 +484,30 @@ export const dayResolvers = {
       )?.price;
       const stampedPrice = guestRate ?? roomPrice ?? 0;
 
+      // A stay the host adds by hand costs what the same nights booked on TiBook
+      // do (util/nightFees): Mon–Thu nights at the room's Mon–Thu rate, and a
+      // night the host set a price on at that price. It was stamped at the
+      // Fri–Sun rate on every night, so a Monday in Queen came to $68 where
+      // TiMag's own calendar said $85 (host, 2026-12-31: "Yes, fix that too",
+      // then "Yes, use my price").
+      //
+      // Only when asked (`byNight`): TiBook's own booking adds its fees itself
+      // (util/autoBookRequest), an AirBnB stay is paid through AirBnB, and a
+      // stay modified on the same nights keeps what it was booked at. The
+      // loyalty discount is not put on here: TiMag's Apply does, below.
+      let priceFees: { label: string; amount: number }[] = [];
+      if (byNight && !isAirBnB && currentRoom && currentGuest && currentGuest.name !== "AirBnB") {
+        const nights = nightKeys(String(date).split("T")[0], duration);
+        priceFees = nightFees({
+          room: currentRoom,
+          nights,
+          setOn: await setPricesOn(room, nights),
+          ownRate: guestRate ?? null,
+          price: stampedPrice,
+          loyaltyPerNight: Number(currentGuest.loyaltyDiscountPerNight) || 0,
+        }).fees;
+      }
+
       const bulkOperation = dates.map((bookingDate) => ({
         updateOne: {
           filter: { calendar, date: bookingDate },
@@ -496,6 +531,7 @@ export const dayResolvers = {
                 startDate: dates[0],
                 endDate: dates[dates.length - 1],
                 reserved: reserved ?? false,
+                ...(priceFees.length > 0 ? { fees: priceFees } : {}),
               },
             },
           },
@@ -889,7 +925,7 @@ export const dayResolvers = {
     // Per-stay extra fees (parking, cleaning, cancellation, …). Written onto
     // every night of the stay via arrayFilters, exactly like the AirBnB payout,
     // so any night the frontend reads carries the same fee list.
-    updateBookingFees: async (_: unknown, { _id, fees }: any) => {
+    updateBookingFees: async (_: unknown, { _id, fees, loyaltyPerNight }: any) => {
       const dayOfBooking = await Day.findOne({ "bookings._id": _id });
       if (!dayOfBooking) throw new Error("Booking not found");
 
@@ -904,9 +940,35 @@ export const dayResolvers = {
       }
 
       // Normalize: keep labeled lines, coerce amounts to numbers.
-      const cleanFees = (Array.isArray(fees) ? fees : [])
+      let cleanFees: { label: string; amount: number }[] = (Array.isArray(fees) ? fees : [])
         .map((f: any) => ({ label: String(f?.label ?? "").trim(), amount: Number(f?.amount) || 0 }))
         .filter((f: any) => f.label !== "" || f.amount !== 0);
+
+      // With a loyalty discount per night given (0 for none), the stay's nights
+      // are priced again at it: its night fees and its discount are worked out
+      // here and `fees` holds only the rest, parking and the like. They belong
+      // together, because whether a price the host set is a deal depends on
+      // what the guest pays otherwise, and a deal night takes no discount
+      // (util/nightPrice). Without it the list is written as sent.
+      const guest: any = typeof loyaltyPerNight === "number" ? await Guest.findById(currentBooking?.guest).lean() : null;
+      const room: any = guest && guest.name !== "AirBnB" ? await Room.findById(currentBooking?.room).lean() : null;
+      if (room) {
+        const nights = nightKeys(new Date(startDate).toISOString().slice(0, 10), differenceInCalendarDays(endDate, startDate) + 1);
+        const own = guest.pricing?.find((p: any) => String(p.room) === String(room._id))?.price;
+        const worked = nightFees({
+          room,
+          nights,
+          setOn: await setPricesOn(room._id, nights),
+          ownRate: own == null ? null : Number(currentBooking?.price) || 0,
+          price: Number(currentBooking?.price) || 0,
+          loyaltyPerNight,
+        });
+        cleanFees = [
+          ...worked.fees,
+          ...cleanFees.filter((f) => f.label !== LOYALTY_FEE_LABEL && !NIGHT_FEE_LABELS.includes(f.label)),
+          ...(worked.loyalty ? [worked.loyalty] : []),
+        ];
+      }
 
       await Day.updateMany(
         {

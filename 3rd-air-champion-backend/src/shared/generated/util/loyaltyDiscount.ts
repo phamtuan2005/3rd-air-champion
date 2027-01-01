@@ -162,3 +162,23 @@ export const carryFeesToNewSpan = (
   const rebuilt = loyaltyFee(perNightCents / 100, newNights);
   return rebuilt ? [...otherFees, rebuilt] : otherFees;
 };
+
+// The loyalty discount per night behind a stay's whole-stay row, for a stay
+// whose nights CHANGE: the server prices the new nights with it (resolver
+// updateBookingFees).
+//
+// The row does not say how many nights it was for: a night sold as a deal takes
+// no discount (util/nightPrice), so $10 on a three-night stay can be $5 on two.
+// The rate agreed with the guest is taken when the row is a whole number of
+// nights at it; otherwise the row is spread over the stay, as above.
+export const loyaltyPerNightOn = (
+  fees: feeType[] | undefined,
+  nights: number,
+  agreed: number | undefined,
+): number => {
+  const cents = Math.round(-splitLoyalty(fees ?? []).loyaltySum * 100);
+  if (cents <= 0 || nights <= 0) return 0;
+  const rate = Math.round((Number(agreed) || 0) * 100);
+  if (rate > 0 && cents % rate === 0 && cents / rate <= nights) return rate / 100;
+  return Math.round(cents / nights) / 100;
+};

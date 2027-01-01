@@ -4,6 +4,7 @@ import {
   carryFeesToNewSpan,
   discountedNightly,
   loyaltyFee,
+  loyaltyPerNightOn,
   mergeAdjustments,
   splitAdjustments,
   splitLoyalty,
@@ -220,6 +221,26 @@ describe("a guest's nightly rate after her loyalty discount", () => {
 
   it("never goes below zero", () => {
     expect(discountedNightly(4, 5)).toBe(0);
+  });
+});
+
+describe("the discount per night behind a stay's row", () => {
+  const row = (amount: number) => [{ label: LOYALTY_FEE_LABEL, amount }];
+
+  it("is the agreed rate when one of the nights was a deal and took none", () => {
+    expect(loyaltyPerNightOn(row(-10), 3, 5)).toBe(5);
+  });
+
+  it("is spread over the stay when the row is not at the agreed rate", () => {
+    expect(loyaltyPerNightOn(row(-30), 6, undefined)).toBe(5);
+    expect(loyaltyPerNightOn(row(-21), 3, 5)).toBe(7);
+    // $30 on three nights is not six nights at $5.
+    expect(loyaltyPerNightOn(row(-30), 3, 5)).toBe(10);
+  });
+
+  it("is none without a row, whatever was agreed", () => {
+    expect(loyaltyPerNightOn(undefined, 3, 5)).toBe(0);
+    expect(loyaltyPerNightOn([{ label: "Parking", amount: 40 }], 3, 5)).toBe(0);
   });
 });
 

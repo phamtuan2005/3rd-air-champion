@@ -127,6 +127,7 @@ export const dayDefs = gql`
       room: String!
       duration: Int!
       reserved: Boolean
+      byNight: Boolean
     ): [Day]
 
     bookAirBnB(
@@ -165,6 +166,7 @@ export const dayDefs = gql`
     updateBookingFees(
       _id: String!
       fees: [FeeInput!]!
+      loyaltyPerNight: Float
     ): [Day]
 
     markAirBnBBlocked(_id: String!, blocked: Boolean!): [Day]

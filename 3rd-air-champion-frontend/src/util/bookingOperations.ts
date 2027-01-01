@@ -46,6 +46,8 @@ export const postBooking = async (
     room: string;
     duration: number;
     reserved?: boolean;
+    /** Each night at its own price, as TiBook books it (util/nightPrice). */
+    byNight?: boolean;
   },
   token: string
 ) => {
@@ -122,6 +124,8 @@ export const updateBookingFees = async (
   request: {
     id: string;
     fees: { label: string; amount: number }[];
+    /** Prices the nights again at this discount (0 for none); `fees` is then only the rest. */
+    loyaltyPerNight?: number;
   },
   token: string
 ) => {
